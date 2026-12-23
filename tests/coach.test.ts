@@ -4,15 +4,15 @@ import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays } from '@/domain/dates';
 import { decide, sessionMinutes, sessionReview, type History } from '@/domain/today';
 
-import { EMPTY_SET, PROFILE } from './support/db';
+import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
 const TODAY = '2026-03-06'; // a Friday
-const profile: Profile = { id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, ...PROFILE };
+const profile: Profile = SAVED_PROFILE;
 const check = (values: Partial<Record<TestId, number>>, pain: TestId[] = [], day = '2026-03-01') =>
   ({ id: 'c', day, finished_at: `${day}T09:00:00.000Z`, results: TESTS.map((t) => ({ test: t.id, value: values[t.id] ?? null, pain: pain.includes(t.id) })) });
 const FIT = { overhead_squat: 1, overhead_reach: 1, forward_fold: 1, balance_left: 40, balance_right: 40, plank: 45, push_ups: 22, dead_hang: 20, pull_ups: 0, run_1km: 400, skills: 0 };
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
-const history = (h: Partial<History>): History => ({ profile, checks: [check(FIT)], sessions: [], sets: [], today: TODAY, ...h });
+const history = (h: Partial<History>): History => ({ ...EMPTY_HISTORY, checks: [check(FIT)], today: TODAY, ...h });
 
 describe('coach', () => {
   it('asks for a Body Check instead of guessing a level', () => {

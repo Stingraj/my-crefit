@@ -23,7 +23,9 @@ export function useHistory() {
   return useRepo(async (repo): Promise<History | null> => {
     const profile = await repo.profile();
     if (!profile) return null;
-    const [checks, sessions, sets] = await Promise.all([repo.bodyChecks(), repo.sessions(), repo.sets()]);
-    return { profile, checks, sessions, sets, today };
+    const [checks, sessions, sets, nights, meals, weights, water] = await Promise.all([
+      repo.bodyChecks(), repo.sessions(), repo.sets(), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(),
+    ]);
+    return { profile, checks, sessions, sets, nights, meals, weights, water, today };
   }, today);
 }

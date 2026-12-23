@@ -1,5 +1,5 @@
 import { findStep, LADDER_BY_ID, LADDERS } from '@/content/path';
-import { MOVES } from '@/athlete/moves';
+import { MOVES } from '@/mo/moves';
 import { bestOf, describeRule, ladderProgress, qualifyingDays, stageOf, type SetEntry } from '@/domain/evidence';
 
 const step = (id: string) => findStep(id)!.step;

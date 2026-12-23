@@ -1,4 +1,4 @@
-import type { MoveName } from '@/athlete/moves';
+import type { MoveName } from '@/mo/moves';
 
 export const LEVELS = ['Foundation', 'Builder', 'Skilled', 'Advanced', 'Elite'] as const;
 export type LevelIndex = 0 | 1 | 2 | 3 | 4;

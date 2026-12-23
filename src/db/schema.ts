@@ -43,6 +43,33 @@ const MIGRATIONS: string[] = [
   -- Used only by the camera and GPS check in Settings. Never synced.
   CREATE TABLE gps_check_points (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL, in_background INTEGER NOT NULL DEFAULT 0);
   `,
+  // The daily coach: sleep, food, weight and chat. Everything saved before stays as it is.
+  `
+  ALTER TABLE profiles ADD COLUMN height_cm INTEGER;
+  ALTER TABLE profiles ADD COLUMN birth_year INTEGER;
+  ALTER TABLE profiles ADD COLUMN sex TEXT;
+  ALTER TABLE profiles ADD COLUMN food_goal TEXT NOT NULL DEFAULT 'maintain';
+  ALTER TABLE profiles ADD COLUMN coach_name TEXT NOT NULL DEFAULT 'Mo';
+  ALTER TABLE profiles ADD COLUMN sleep_goal_min INTEGER NOT NULL DEFAULT 480;
+  ALTER TABLE profiles ADD COLUMN wake_time TEXT NOT NULL DEFAULT '07:00';
+  ALTER TABLE training_sets ADD COLUMN kg REAL;
+
+  -- One night, saved under the day you woke up. Times are HH:MM on the phone's clock.
+  CREATE TABLE sleep_logs (${synced}, day TEXT NOT NULL, bed_time TEXT NOT NULL, wake_time TEXT NOT NULL, quality INTEGER NOT NULL);
+  CREATE INDEX sleep_logs_day ON sleep_logs(day);
+
+  -- Energy and nutrients are saved with the meal, for all its servings, so later changes to the food list never change the past.
+  CREATE TABLE meal_logs (${synced},
+    day TEXT NOT NULL, meal TEXT NOT NULL, food_id TEXT, name TEXT NOT NULL, servings REAL NOT NULL DEFAULT 1,
+    kcal INTEGER NOT NULL, protein REAL NOT NULL DEFAULT 0, carbs REAL NOT NULL DEFAULT 0, fat REAL NOT NULL DEFAULT 0);
+  CREATE INDEX meal_logs_day ON meal_logs(day);
+
+  CREATE TABLE weight_logs (${synced}, day TEXT NOT NULL, kg REAL NOT NULL);
+  CREATE INDEX weight_logs_day ON weight_logs(day);
+
+  CREATE TABLE chat_messages (${synced}, role TEXT NOT NULL, body TEXT NOT NULL, card TEXT NOT NULL DEFAULT 'null', source TEXT NOT NULL DEFAULT 'rules');
+  CREATE INDEX chat_messages_time ON chat_messages(created_at);
+  `,
 ];
 
 /** Tables that sync, parents before children. */
@@ -53,14 +80,19 @@ export const SYNCED = {
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
   water_logs: { json: [], bool: [] },
+  sleep_logs: { json: [], bool: [] },
+  meal_logs: { json: [], bool: [] },
+  weight_logs: { json: [], bool: [] },
+  chat_messages: { json: ['card'], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;
 export const SYNCED_TABLES = Object.keys(SYNCED) as SyncedTable[];
 
-export async function migrate(db: Db): Promise<void> {
+/** `until` is for tests that need a phone with an older version of the app. */
+export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> {
   const [row] = await db.all<{ user_version: number }>('PRAGMA user_version');
-  for (let version = row?.user_version ?? 0; version < MIGRATIONS.length; version++) {
+  for (let version = row?.user_version ?? 0; version < until; version++) {
     await db.transaction(async (tx) => {
       await tx.exec(MIGRATIONS[version]!);
       await tx.exec(`PRAGMA user_version = ${version + 1}`);

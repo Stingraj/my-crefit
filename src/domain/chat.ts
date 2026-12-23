@@ -1,0 +1,263 @@
+import { EXERCISES, findExercise } from '@/content/exercises';
+import { FOOD_BY_ID } from '@/content/foods';
+import { LADDERS, LEVELS, type BodyPart, type Step } from '@/content/path';
+import { findWorkout } from '@/content/workouts';
+import type { MoveName } from '@/mo/moves';
+
+import { describeDay, weekOf, weekStreak } from './dates';
+import { describeRule, formatAmount } from './evidence';
+import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
+import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
+import { allProgress, decide, trainedDays, type History } from './today';
+import { buildWorkout, planKcal, recordOf, targetFor, weekPlan } from './workouts';
+
+/** Something to tap below an answer. */
+export type Card =
+  | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
+  | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' };
+
+export type Topic = 'emergency' | 'support' | 'pain' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
+
+export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Plan my week', 'Show my records', 'How much water?'];
+
+/** "Push-ups" and "push up" are the same thing. */
+const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const NAMES: [string, string][] = [
+  ...[...LADDERS.flatMap((l) => l.steps), ...EXERCISES].map((s): [string, string] => [squash(s.title), s.id]),
+  ['plank', 'core-1'], ['deadlift', 'deadlift'], ['bicepcurl', 'curl'], ['dumbbellrow', 'row'], ['situp', 'sit-up'], ['stepup', 'step-up'], ['calfraise', 'calf-raise'],
+];
+const LADDER_WORDS: [RegExp, string][] = [
+  [/\bchin ?-?ups?\b/, 'pull'], [/\bhand ?stands?\b/, 'handstand'], [/\b(run|running|jog|jogging)\b/, 'engine'],
+  [/\b(ollie|skateboard|skating)\b/, 'skateboard'], [/\b(katana|sword)\b/, 'katana'],
+];
+const WORDS: [RegExp, string][] = [[/\blunges?\b/, 'lunge'], [/\bcurls?\b/, 'curl'], [/\bbridges?\b/, 'glute-bridge'], [/\bdips?\b/, 'chair-dip'], [/\bburpees?\b/, 'burpee'], [/\brows?\b/, 'row']];
+
+/** The exercise a message names. "Handstand" or "run" is the step they are on, because no step has that name. */
+export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets'>): Step | null {
+  const flat = squash(text);
+  const named = NAMES.filter(([name]) => name.length > 4 && flat.includes(name)).sort((a, b) => b[0].length - a[0].length)[0];
+  const lower = text.toLowerCase();
+  const ladder = LADDER_WORDS.find(([r]) => r.test(lower))?.[1];
+  const step = named ? findExercise(named[1])?.step ?? null : null;
+  if (step) return step;
+  if (ladder) { const p = allProgress(h)[ladder as keyof ReturnType<typeof allProgress>]; return p.ladder.steps[p.current]; }
+  const word = WORDS.find(([r]) => r.test(lower))?.[1];
+  return word ? findExercise(word)!.step : null;
+}
+
+const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne/, 'knee'], [/ankle|foot/, 'ankle']];
+
+/** What a message is about. Safety is checked first, whatever else the message says. */
+export function topicOf(text: string): Topic {
+  const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
+  const is = (r: RegExp) => r.test(t);
+  if (is(/chest (pain|hurt|tight|pressure)|(pain|tight|pressure)\w* (in|on) (my )?chest|chest is (hurting|tight)|cant breathe|cannot breathe|hard to breathe|faint(ed|ing)|passed out|numb(ness)? (in|on)|heart attack|stroke\b|seene me(in)? dard/)) return 'emergency';
+  if (is(/kill myself|suicid|end my life|want to die|hurt(ing)? myself|harm(ing)? myself|self.?harm|(stop|stopped|not) eating (for|anything|at all)|starv(e|ing) myself|throw(ing)? up (my )?(food|after)|make myself (sick|vomit)/)) return 'support';
+  if (is(/\b(pain|painful|hurts?|hurting|aches?|aching|injur\w*|swollen|sprain\w*|sore|soreness|dard)\b/)) return 'pain';
+  if (is(/\b(when|what time|kab)\b.*\b(sleep|bed)\b|\bbed ?time\b/)) return 'bedtime';
+  if (is(/\b(\d+|ten|five|fifteen|twenty)\s*-?\s*(mins?|minutes?)\b|\b(no|not much|short on|less|little) time\b|\bbusy\b|\bin a hurry\b/)) return 'time';
+  if (is(/\b(sleep|slept|tired|exhausted|sleepy|insomnia|rested|neend|thak\w*|nap)\b/)) return 'sleep';
+  if (is(/\bprotein\b/)) return 'protein';
+  if (is(/\b(water|drink|hydrat\w*|thirsty|pani|paani)\b/)) return 'water';
+  if (is(/\b(eat|eating|food|foods|meal|meals|breakfast|lunch|dinner|snack|snacks|hungry|calorie\w*|kcal|diet|recipe|cook|khana|khau|khaun)\b/)) return 'food';
+  if (is(/\b(weight|weigh|bmi|lose fat|kilos?)\b/)) return 'weight';
+  if (is(/\b(record|records|best|pr|prs|personal best|progress|level|levels|improv\w*)\b/)) return 'record';
+  if (is(/\b(week|weekly|schedule|routine)\b/)) return 'week';
+  if (is(/\b(how|teach|explain|show me|form|technique|kaise)\b.*\b(do|to|does|is|a|an|the|my|kare\w*)\b/) && exerciseIn(text, { checks: [], sets: [] })) return 'howto';
+  if (is(/\bstreak\b/)) return 'streak';
+  if (is(/\b(motivat\w*|lazy|dont feel like|dont want to|give up|quit|bored|sad|stress\w*|discipline)\b/)) return 'motivation';
+  if (is(/\b(today|train|training|workout|work out|exercise|exercises|gym|what should i do|start|aaj|kya karu)\b/)) return 'today';
+  if (exerciseIn(text, { checks: [], sets: [] })) return 'howto';
+  if (is(/\b(thanks|thank you|thx|great|nice|awesome|cool|shukriya)\b/)) return 'thanks';
+  if (is(/\b(who are you|your name|are you (an )?ai|are you real|robot|chatgpt)\b/)) return 'who';
+  if (is(/\b(hi|hii+|hello|hey|namaste|good (morning|evening|afternoon|night)|yo)\b/)) return 'hello';
+  return 'unknown';
+}
+
+const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+const minutesIn = (text: string) => { const words: Record<string, number> = { five: 5, ten: 10, fifteen: 15, twenty: 20 }; const m = /(\d+|ten|five|fifteen|twenty)\s*-?\s*(?:mins?|minutes?)/i.exec(text); return m ? (words[m[1]!.toLowerCase()] ?? Number(m[1])) : null; };
+
+function recordLine(step: Step, h: History): string | null {
+  const best = recordOf(step, h.sets);
+  return best ? `${step.title}: ${formatAmount(step, best.amount)}${best.kg ? ` with ${best.kg} kg` : ''}, ${describeDay(best.day, h.today)}` : null;
+}
+
+/** An answer from fixed rules. Every number in it is a saved record, a setting or part of a rule. */
+export function reply(text: string, h: History, now: Date): ChatReply {
+  const topic = topicOf(text);
+  const { profile, today } = h;
+  const night = h.nights.find((n) => n.day === today);
+  const say = (body: string, card: Card | null = null, mood: ChatReply['mood'] = 'happy', move: MoveName = 'idle'): ChatReply => ({ topic, body, card, mood, move });
+
+  switch (topic) {
+    case 'emergency':
+      return say('Stop training now and sit down. Chest pain, trouble breathing or fainting can be serious. Call 112 or get someone to take you to a hospital, even if it gets better.', null, 'worried', 'think');
+    case 'support':
+      return say('I’m glad you told me. This matters more than any workout, and you don’t have to handle it alone. Please talk to someone you trust today. In India you can call Tele-MANAS on 14416, free, day and night. If you’re in danger right now, call 112.', null, 'worried', 'sit');
+
+    case 'pain': {
+      const part = PARTS.find(([r]) => r.test(text.toLowerCase()))?.[1];
+      if (/\bsore(ness)?\b/i.test(text) && !/\b(pain|hurts?|injur|swollen|sharp|dard)/i.test(text)) {
+        return say('Sore muscles a day or two after training are normal. Move lightly, drink, eat enough and sleep. If it’s sharp, in a joint, or lasts more than a few days, that’s pain and not soreness.', { kind: 'workout', id: 'desk' }, 'worried', 'think');
+      }
+      if (part && profile.pain_areas.includes(part)) return say(`Your ${part} is marked as painful, so I leave out everything that loads it. If it gets worse, swells, or lasts more than two weeks, see a doctor or physiotherapist.`, { kind: 'today' }, 'worried', 'think');
+      return say(`Don’t train through pain. ${part ? `Mark your ${part} in your profile and I’ll leave out everything that loads it.` : 'Mark where it hurts in your profile and I’ll leave out everything that loads it.'} If it’s strong, swollen, or doesn’t get better in a few days, see a doctor or physiotherapist.`, { kind: 'profile' }, 'worried', 'think');
+    }
+
+    case 'time': {
+      const minutes = minutesIn(text);
+      const advice = decide(h);
+      if (minutes && minutes >= 25 && advice.kind === 'train' && advice.minutes <= minutes) return say(`${minutes} minutes is enough for today’s plan. It takes about ${advice.minutes}.`, { kind: 'today' }, 'focus', 'flex');
+      const id = minutes && minutes <= 7 ? 'morning' : 'quick-10';
+      const built = buildWorkout(findWorkout(id)!, h);
+      return built.plan.length ? say(`A short session still counts. ${findWorkout(id)!.title} takes about ${built.minutes} minutes and needs no equipment.`, { kind: 'workout', id }, 'joy', 'jumpingJack')
+        : say('With what hurts right now, rest is the better plan. A slow walk is fine if it feels good.', null, 'worried', 'think');
+    }
+
+    case 'bedtime': {
+      const bed = bedtimeFor(profile.wake_time, profile.sleep_goal_min);
+      return say(`Be in bed by ${sayTime(bed)}. You want to wake up at ${sayTime(profile.wake_time)} after ${sayLength(profile.sleep_goal_min)} of sleep, and I added 15 minutes to fall asleep.`, { kind: 'sleep' }, 'sleepy', 'sleep');
+    }
+
+    case 'sleep': {
+      const tired = /tired|exhausted|sleepy|thak/i.test(text);
+      if (!night) return say(tired ? 'Tell me how you slept last night, and I’ll adjust today’s training. If you’re worn out, a rest day is fine too.' : 'You haven’t logged last night yet. It takes ten seconds, and it sets how hard today should be.', { kind: 'sleep' }, 'sleepy', 'sit');
+      const length = sleepMinutes(night.bed_time, night.wake_time);
+      const level = readiness(night);
+      const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
+      const feel = `You slept ${sayLength(length)}, about ${cyclesOf(length)} sleep cycles, and it felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.`;
+      const next = level === 'light' ? 'Today should be light: one set less for each exercise. Go to bed earlier tonight.' : level === 'strong' ? 'That’s a good night. Today is a good day to go for a record.' : 'That’s fine for a normal session.';
+      const average = week.nights.length >= 3 ? ` Your average this week is ${sayLength(week.average!)}.` : '';
+      return say(`${feel} ${next}${average}`, { kind: 'sleep' }, level === 'light' ? 'sleepy' : 'happy', level === 'light' ? 'sit' : 'reach');
+    }
+
+    case 'protein':
+    case 'food': {
+      const kg = latestWeight(h.weights);
+      const target = targetOf(profile, kg, today);
+      const eaten = addUp(mealsOn(h.meals, today));
+      if (topic === 'protein') {
+        const ids = trainingFood(profile, today, 'after').map((x) => x.id);
+        const have = `You’ve logged ${Math.round(eaten.protein)} g of protein today.`;
+        return target ? say(`${have} Your target is about ${target.protein} g. ${eaten.protein >= target.protein ? 'You’re there, well done.' : 'These would help:'}`, eaten.protein >= target.protein ? null : { kind: 'food', ids }, 'happy', 'eat')
+          : say(`${have} I can work out a target when I know your ${list(missingForTarget(profile, kg))}. These are good sources that fit your diet:`, { kind: 'food', ids }, 'happy', 'eat');
+      }
+      const advice = decide(h);
+      if (/\b(before|pre)\b/i.test(text)) return say('About an hour before training, eat something small with quick energy. Keep it low in fat so it sits well.', { kind: 'food', ids: trainingFood(profile, today, 'before').map((x) => x.id) }, 'happy', 'eat');
+      if (/\b(after|post)\b/i.test(text)) return say('After training, eat protein with some carbs in the next couple of hours. These fit your diet:', { kind: 'food', ids: trainingFood(profile, today, 'after').map((x) => x.id) }, 'happy', 'eat');
+      const ideas = mealIdeas(profile, target, today);
+      const left = target ? target.kcal - eaten.kcal : null;
+      const so = left === null ? '' : left > 0 ? `You have about ${left} kcal left today. ` : 'You’ve reached your energy for today, so eat only if you’re hungry. ';
+      return say(`${so}Here are ideas for today that fit your diet${profile.food_budget_inr ? ` and cost about ₹${ideas.price}, within your ₹${profile.food_budget_inr}` : ''}.${advice.kind === 'train' ? ' You train today, so don’t skip the carbs.' : ''}`, { kind: 'food', ids: ideas.ideas.map((i) => i.food.id) }, 'happy', 'eat');
+    }
+
+    case 'water': {
+      const ml = h.water.find((w) => w.day === today)?.ml ?? 0;
+      const left = profile.water_target_ml - ml;
+      return say(left <= 0 ? `You drank ${ml} ml today and reached your target. Nice.` : `You drank ${ml} ml of ${profile.water_target_ml} ml today. ${left} ml to go. Have a glass now?`, { kind: 'water' }, left <= 0 ? 'joy' : 'happy', left <= 0 ? 'cheer' : 'point');
+    }
+
+    case 'weight': {
+      const last = h.weights.at(-1);
+      const first = h.weights[0];
+      if (!last) return say('You haven’t saved your weight. You don’t have to. If you do, I can estimate the energy you need and use.', { kind: 'profile' });
+      if (!first || first.day === last.day) return say(`Your last weight is ${last.kg} kg, ${describeDay(last.day, today)}. One number says little. The trend over weeks is what counts.`, { kind: 'progress' });
+      const change = Math.round((last.kg - first.kg) * 10) / 10;
+      return say(`You weighed ${last.kg} kg ${describeDay(last.day, today)}. ${change === 0 ? 'That’s the same as at the start.' : `That’s ${Math.abs(change)} kg ${change < 0 ? 'less' : 'more'} than your first entry.`} Water alone can move it by a kilo from day to day.`, { kind: 'progress' });
+    }
+
+    case 'record': {
+      const named = exerciseIn(text, h);
+      if (named) {
+        // "My best push-up" also means the harder or easier push-up they have a record for.
+        const ladder = LADDERS.find((l) => l.steps.some((s) => s.id === named.id));
+        const step = recordOf(named, h.sets) || !ladder ? named : [...ladder.steps].reverse().find((s) => recordOf(s, h.sets)) ?? named;
+        const line = recordLine(step, h);
+        return line ? say(`${line}. Next time aim for ${formatAmount(step, targetFor(step, h))} a set, and add one more when it still looks clean.`, { kind: 'exercise', id: step.id }, 'proud', step.move)
+          : say(`You have no record for ${step.title.toLowerCase()} yet. The first one you save is the one to beat.`, { kind: 'exercise', id: step.id }, 'focus', step.move);
+      }
+      const ids = [...new Set([...h.sets].reverse().map((s) => s.step_id))].slice(0, 4);
+      const lines = ids.flatMap((id) => { const found = findExercise(id); const line = found && recordLine(found.step, h); return line ? [`• ${line}`] : []; });
+      return lines.length ? say(`Your latest bests:\n${lines.join('\n')}`, { kind: 'progress' }, 'proud', 'flex') : say('No records yet. Finish one session and your first records are in.', { kind: 'today' }, 'focus', 'point');
+    }
+
+    case 'howto': {
+      const step = exerciseIn(text, h)!;
+      return say(`${step.title}. ${step.setup}\n${step.cues.map((c, i) => `${i + 1}. ${c}`).join('\n')}\nWatch out: ${step.mistake.charAt(0).toLowerCase()}${step.mistake.slice(1)}`, { kind: 'exercise', id: step.id }, 'focus', step.move);
+    }
+
+    case 'week': {
+      const ids = weekPlan(profile.days_per_week);
+      const done = weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length;
+      return say(`You train ${profile.days_per_week} ${profile.days_per_week === 1 ? 'day' : 'days'} a week, so I’d do it like this. Leave a day between hard ones when you can. ${done ? `You’ve done ${done} so far this week.` : 'This week is still open.'}`, { kind: 'week', ids }, 'focus', 'point');
+    }
+
+    case 'streak': {
+      const weeks = weekStreak(trainedDays(h.sets), today, profile.days_per_week);
+      return say(weeks ? `${weeks} ${weeks === 1 ? 'week' : 'weeks'} in a row with your ${profile.days_per_week} training days. Keep it going.` : `A week counts once you train ${profile.days_per_week} days in it. Today can be one of them.`, { kind: 'progress' }, weeks ? 'joy' : 'happy', weeks ? 'cheer' : 'point');
+    }
+
+    case 'motivation': {
+      const days = trainedDays(h.sets).length;
+      return say(`${days ? `You’ve already trained on ${days} ${days === 1 ? 'day' : 'days'} with me. ` : ''}You don’t need to feel like it. Do the first two minutes, and stop after that if you want. Most people keep going.`, { kind: 'workout', id: 'quick-10' }, 'happy', 'flex');
+    }
+
+    case 'today': {
+      const advice = decide(h);
+      const body = advice.kind === 'train' ? `${advice.message} It takes about ${advice.minutes} minutes.${advice.intensity === 'light' ? ' I made it lighter because of last night’s sleep.' : ''}` : advice.message;
+      return say(body, advice.kind === 'check' ? { kind: 'check' } : advice.plan.length ? { kind: 'today' } : advice.kind === 'done' ? { kind: 'progress' } : null, advice.kind === 'done' ? 'joy' : 'focus', advice.kind === 'done' ? 'cheer' : advice.kind === 'rest' ? 'sit' : 'point');
+    }
+
+    case 'hello': {
+      const hour = now.getHours();
+      return say(`${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}${profile.name ? `, ${profile.name}` : ''}! ${night ? 'Ask me about today’s training, food or your records.' : 'How did you sleep?'}`, night ? null : { kind: 'sleep' }, 'joy', 'wave');
+    }
+    case 'thanks': return say('Any time. I’m proud of you for showing up.', null, 'joy', 'cheer');
+    case 'who': return say(`I’m ${profile.coach_name}, your coach in MOTION. I’m a program and not a person. I answer from fixed training rules and from what you save here, and I’m not a doctor.`, null, 'happy', 'wave');
+    default: return say('I didn’t get that one. I know training, food, sleep, water, your records and how to do an exercise. Try one of these:', null, 'worried', 'think');
+  }
+}
+
+/** Everything the coach may say about you, as short lines. Sent to the AI only when you turned it on. No name and no email. */
+export function coachFacts(h: History): string[] {
+  const { profile, today } = h;
+  const advice = decide(h);
+  const kg = latestWeight(h.weights);
+  const target = targetOf(profile, kg, today);
+  const eaten = addUp(mealsOn(h.meals, today));
+  const night = h.nights.find((n) => n.day === today);
+  const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
+  const progress = allProgress(h);
+  const kcal = planKcal(advice.plan, kg);
+  const recent = [...new Set([...h.sets].reverse().map((s) => s.step_id))].slice(0, 10);
+  return [
+    `Today is ${today}.`,
+    `Goals: ${profile.goals.join(', ') || 'none chosen'}. Experience: ${profile.experience}. Time: ${profile.minutes_per_day} minutes a day, ${profile.days_per_week} days a week.`,
+    `Equipment: ${profile.equipment.join(', ') || 'none'}. Diet: ${profile.diet}.${profile.food_budget_inr ? ` Food budget: ${profile.food_budget_inr} rupees a day.` : ''}`,
+    profile.pain_areas.length ? `Painful areas, never load them: ${profile.pain_areas.join(', ')}.` : 'No painful areas marked.',
+    ...(profile.medical_flag ? ['A health condition limits training. Only light work is allowed.'] : []),
+    `Coach decision today: ${advice.kind}. ${advice.message}`,
+    ...advice.plan.map((p) => { const s = findExercise(p.step_id)!.step; return `Planned: ${p.sets} sets of ${formatAmount(s, p.amount)} ${s.title}.`; }),
+    ...(advice.plan.length ? [`Planned time: ${advice.minutes} minutes.${kcal ? ` About ${kcal} kcal.` : ''}`] : []),
+    `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length} of ${profile.days_per_week}.`,
+    ...LADDERS.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
+    ...recent.flatMap((id) => { const found = findExercise(id); const line = found && recordLine(found.step, h); return line ? [`Record. ${line}.`] : []; }),
+    night ? `Last night: ${sayLength(sleepMinutes(night.bed_time, night.wake_time))}, felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.` : 'Last night’s sleep is not logged.',
+    ...(week.average ? [`Average sleep this week: ${sayLength(week.average)}.`] : []),
+    `Bedtime idea: ${sayTime(bedtimeFor(profile.wake_time, profile.sleep_goal_min))} for waking up at ${sayTime(profile.wake_time)}.`,
+    `Eaten today: ${eaten.kcal} kcal, ${Math.round(eaten.protein)} g protein.${target ? ` Target: ${target.kcal} kcal, ${target.protein} g protein.` : ''}`,
+    `Food ideas today: ${mealIdeas(profile, target, today).ideas.map((i) => { const x = FOOD_BY_ID.get(i.food.id)!; return `${x.name} (${x.kcal} kcal, ${Math.round(x.protein)} g protein, ${x.price} rupees)`; }).join('; ')}.`,
+    `Water today: ${h.water.find((w) => w.day === today)?.ml ?? 0} of ${profile.water_target_ml} ml.`,
+  ];
+}
+
+const numbers = (text: string) => (text.replace(/(\d),(\d{3})\b/g, '$1$2').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+
+/** True when every number in an AI answer is in the facts or in the question. */
+export function numbersAreKnown(answer: string, facts: readonly string[], question: string): boolean {
+  const known = new Set([...numbers(facts.join('\n')), ...numbers(question), 112, 14416]);
+  // Numbering a list is fine.
+  const text = answer.replace(/^\s*\d[.)]\s/gm, '');
+  return numbers(text).every((n) => known.has(n));
+}

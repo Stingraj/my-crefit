@@ -1,14 +1,22 @@
-import { findStep, LADDER_BY_ID, LADDERS, LEVELS, type Equipment, type LadderId, type Step } from '@/content/path';
-import type { BodyCheck, PlanItem, Profile, Session, TrainingSet } from '@/db/repo';
+import { findExercise } from '@/content/exercises';
+import { LADDER_BY_ID, LADDERS, LEVELS, type Equipment, type LadderId, type Step } from '@/content/path';
+import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
-import { bestOf, formatAmount, ladderProgress, qualifyingDays, type LadderProgress } from './evidence';
+import { bestOf, formatAmount, ladderProgress, qualifyingDays, recordOf, type LadderProgress } from './evidence';
+import { QUALITIES, readiness, sayLength, sleepMinutes, type Intensity, type Night } from './sleep';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
 
-export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; today: Day };
+export type History = {
+  profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; today: Day;
+  /** Newest first. */
+  nights: Night[];
+  /** These three are oldest first. */
+  meals: Meal[]; weights: Weight[]; water: WaterDay[];
+};
 
 export type Advice = {
   kind: 'check' | 'train' | 'rest' | 'done';
@@ -21,6 +29,8 @@ export type Advice = {
   focus: LadderId | null;
   plan: PlanItem[];
   minutes: number;
+  /** Set by last night's sleep. */
+  intensity: Intensity;
 };
 
 const HARD: LadderId[] = ['push', 'pull', 'legs', 'engine', 'handstand', 'skateboard'];
@@ -54,13 +64,15 @@ export function sorePlaces(h: Pick<History, 'profile' | 'checks'>): { parts: Set
 
 /** Rough time for one plan item: work plus rest. */
 export function itemMinutes(item: PlanItem): number {
-  const step = findStep(item.step_id)!.step;
+  const step = findExercise(item.step_id)!.step;
   const sides = step.perSide ? 2 : 1;
   const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * 4 : step.measure === 'distance' ? item.amount * 0.42 : (step.rule.tries ?? 10) * 30;
   return (item.sets * (work * sides + item.rest)) / 60;
 }
 
 export function planItem(step: Step): PlanItem {
+  const extra = findExercise(step.id)?.extra;
+  if (extra) return { step_id: step.id, sets: step.rule.sets, amount: step.rule.amount, rest: extra.rest };
   const long = step.measure === 'distance' || (step.measure === 'hold' && step.rule.amount >= 600);
   return { step_id: step.id, sets: step.rule.sets, amount: step.rule.amount, rest: long && step.rule.sets === 1 ? 0 : step.measure === 'attempts' ? 0 : step.measure === 'hold' ? 60 : 90 };
 }
@@ -70,7 +82,9 @@ export function decide(h: History): Advice {
   const check = h.checks[0];
   const days = trainedDays(h.sets);
   const progress = allProgress(h);
-  const nothing = { plan: [], minutes: 0, focus: null, facts: [], reasons: [] } as const;
+  const night = h.nights.find((n) => n.day === today);
+  const intensity = readiness(night);
+  const nothing = { plan: [], minutes: 0, focus: null, facts: [], reasons: [], intensity } as const;
 
   if (days.includes(today)) {
     const session = h.sessions.find((s) => s.day === today);
@@ -153,6 +167,14 @@ export function decide(h: History): Advice {
 
   const facts: Fact[] = [];
   const reasons: string[] = [];
+  if (night && !restDay) {
+    const slept = `${sayLength(sleepMinutes(night.bed_time, night.wake_time))} of sleep, and it felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}`;
+    facts.push({ text: capital(slept), from: 'Your sleep, last night' });
+    if (intensity === 'light') {
+      for (const item of plan) if (item.sets > 1) { minutes -= itemMinutes({ ...item, sets: 1 }); item.sets--; }
+      reasons.push(`You had ${slept}. I took one set off each exercise, because tired muscles learn less and get hurt more easily.`);
+    } else if (intensity === 'strong') reasons.push(`You had ${slept}. That makes today a good day to go for a record.`);
+  }
   const level = place.find((p) => p.area === (main.ladder.id as Area));
   const name = NOUNS[main.ladder.id] ?? (profile.skill_names[main.ladder.id] ?? main.ladder.title).toLowerCase();
   const best = bestOf(main.step, h.sets);
@@ -188,7 +210,7 @@ export function decide(h: History): Advice {
   const age = daysBetween(check.day, today);
   if (age >= 28) reasons.push(`Your Body Check is ${age} days old. Repeat it soon so your levels stay true.`);
 
-  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => { const l = findStep(p.step_id)!.ladder; return profile.skill_names[l.id] ?? l.title; }))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
+  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => { const l = findExercise(p.step_id)!.ladder!; return profile.skill_names[l.id] ?? l.title; }))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, intensity, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
 }
 
 /** How long a session took. A run typed in afterwards counts with its own time, not the time it took to type. */
@@ -203,15 +225,17 @@ export function sessionReview(session: Session, sets: readonly TrainingSet[]): {
   const mine = sets.filter((s) => s.session_id === session.id);
   const before = sets.filter((s) => s.session_id !== session.id && s.day <= session.day);
   return [...new Set(mine.map((s) => s.step_id))].flatMap((id): { title: string; detail: string; record: boolean }[] => {
-    const found = findStep(id);
+    const found = findExercise(id);
     if (!found) return [];
     const { step } = found;
-    const now = bestOf(step, mine);
-    const old = bestOf(step, before);
+    const now = recordOf(step, mine);
+    const old = recordOf(step, before);
     const count = mine.filter((s) => s.step_id === id).length;
     const sets_ = `${count} ${count === 1 ? 'set' : 'sets'}`;
     if (!now) return [{ title: step.title, detail: `${sets_}, no clean one yet`, record: false }];
-    if (old && now.amount > old.amount) return [{ title: step.title, detail: `New best: ${formatAmount(step, now.amount)}, up from ${old.amount}`, record: true }];
-    return [{ title: step.title, detail: `${sets_}, best ${formatAmount(step, now.amount)}${old ? '' : '. Your first record here'}`, record: false }];
+    const text = (r: NonNullable<typeof now>) => formatAmount(step, r.amount) + (r.kg ? ` with ${r.kg} kg` : '');
+    if (old && (now.kg ?? 0) > (old.kg ?? 0)) return [{ title: step.title, detail: `New best: ${text(now)}${old.kg ? `, up from ${old.kg} kg` : ''}`, record: true }];
+    if (old && now.kg === old.kg && now.amount > old.amount) return [{ title: step.title, detail: `New best: ${text(now)}, up from ${old.amount}`, record: true }];
+    return [{ title: step.title, detail: `${sets_}, best ${text(now)}${old ? '' : '. Your first record here'}`, record: false }];
   });
 }
