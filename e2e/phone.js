@@ -1,0 +1,78 @@
+/** A phone-sized browser window, with small helpers to use the app the way a person does. */
+const { chromium } = require('playwright');
+const { mkdirSync } = require('node:fs');
+
+const URL = process.env.APP_URL ?? 'http://localhost:8081';
+const OUT = process.argv[2] ?? 'e2e/screenshots';
+mkdirSync(OUT, { recursive: true });
+
+const problems = [];
+let checks = 0;
+const ok = (condition, text) => { checks++; if (!condition) { problems.push(text); console.log('FAILED ', text); } else console.log('ok     ', text); };
+
+/** Runs a walk-through, prints the result and sets the exit code. */
+async function run(walk) {
+  const browser = await chromium.launch();
+  try { await walk(browser); } catch (e) { problems.push(e.message.slice(0, 600)); }
+  if (problems.length) for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await page.screenshot({ path: `${OUT}/stopped-${i}.png` }).catch(() => {});
+  await browser.close();
+  const unique = [...new Set(problems)];
+  console.log(unique.length ? `\n${unique.length} problems:\n${unique.join('\n')}` : `\nAll ${checks} checks passed.`);
+  process.exit(unique.length ? 1 : 0);
+}
+
+async function phone(browser, options = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, locale: 'en-IN', ...options });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.setDefaultNavigationTimeout(45000); // The first visit waits for the app to be bundled.
+  page.on('pageerror', (e) => problems.push(`Page error: ${e.message.slice(0, 300)}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) problems.push(`Console error: ${m.text().slice(0, 300)}`); });
+  // Screens below the top one stay in the page, so only look at what is visible.
+  const seen = (locator) => locator.filter({ visible: true }).last();
+  return {
+    context, page,
+    tap: (name, role = 'button') => seen(page.getByRole(role, { name, exact: typeof name === 'string' })).click(),
+    fill: (label, value) => seen(page.getByLabel(label, { exact: true })).fill(String(value)),
+    see: async (text, timeout = 8000) => { try { await seen(page.getByText(text)).waitFor({ timeout }); return true; } catch { return false; } },
+    shot: async (name, full) => { await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: !!full }); },
+    // Night background: whatever is painted near the bottom corner of the screen.
+    dark: async () => {
+      try {
+        await page.waitForFunction(() => {
+          let el = document.elementFromPoint(3, innerHeight - 3);
+          while (el && getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)') el = el.parentElement;
+          return !!el && getComputedStyle(el).backgroundColor === 'rgb(14, 19, 48)';
+        }, undefined, { timeout: 5000 });
+        return true;
+      } catch { return false; }
+    },
+    tab: (name) => seen(page.getByRole('tab', { name })).click(),
+  };
+}
+
+async function onboard(p) {
+  await p.tap('Set up my training');
+  await p.fill('Name', 'Asha');
+  await p.shot('02-name');
+  await p.tap('Continue');
+  await p.tap('Get stronger', 'checkbox');
+  await p.tap('Learn skills', 'checkbox');
+  await p.shot('03-goals');
+  await p.tap('Continue');
+  await p.tap('I train now and then', 'radio');
+  await p.tap('Continue');
+  await p.tap('More minutes a day');
+  await p.shot('04-time');
+  await p.tap('Continue');
+  await p.tap('Pull-up bar', 'checkbox');
+  await p.tap('Skateboard', 'checkbox');
+  await p.tap('Continue');
+  await p.tap('₹200', 'radio');
+  await p.shot('05-food');
+  await p.tap('Continue');
+  await p.shot('06-safety');
+  await p.tap('Finish setup');
+}
+
+module.exports = { URL, OUT, ok, run, phone, onboard };

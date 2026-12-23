@@ -1,0 +1,111 @@
+/**
+ * Runs against the local Supabase from `npx supabase start`, never against a real project.
+ * Two real accounts try to reach each other's data through the public API.
+ */
+import { execFileSync } from 'node:child_process';
+
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+import { SYNCED_TABLES } from '@/db/schema';
+import { syncOnce } from '@/sync/engine';
+import { supabaseRemote } from '@/sync/remote';
+
+import { EMPTY_SET, openTestDb, PROFILE } from '../support/db';
+
+const env = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { API_URL: string; PUBLISHABLE_KEY: string };
+if (!/127\.0\.0\.1|localhost/.test(env.API_URL)) throw new Error('These tests only run against a local Supabase.');
+
+const newClient = () => createClient(env.API_URL, env.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+const people: SupabaseClient[] = [];
+
+async function person() {
+  const client = newClient();
+  const email = `test-${crypto.randomUUID()}@example.com`;
+  const { data, error } = await client.auth.signUp({ email, password: 'correct-horse-battery' });
+  if (error || !data.session) throw new Error(error?.message ?? 'Local sign-up needs email confirmation turned off');
+  people.push(client);
+  return { client, email, id: data.user!.id };
+}
+
+/** A phone with one of everything on it, synced to the account. */
+async function trainedPhone(client: SupabaseClient) {
+  const phone = await openTestDb();
+  await phone.repo.saveProfile(PROFILE);
+  await phone.repo.saveBodyCheck([{ test: 'push_ups', value: 12, pain: false }]);
+  const session = await phone.repo.startSession('Push', [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }]);
+  await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12 });
+  await phone.repo.finishSession(session, 'right');
+  await phone.repo.addWater(250);
+  const { cursors } = await syncOnce(phone.db, supabaseRemote(client), {});
+  return { ...phone, session, cursors };
+}
+
+afterAll(async () => { for (const client of people) await client.rpc('delete_my_account'); });
+
+describe('server access', () => {
+  it('syncs a full phone and restores it on a new one', async () => {
+    const a = await person();
+    const { repo, session } = await trainedPhone(a.client);
+    const fresh = await openTestDb();
+    await syncOnce(fresh.db, supabaseRemote(a.client), {});
+    expect(await fresh.repo.profile()).toMatchObject({ name: 'Asha', equipment: ['bar'], medical_flag: false });
+    expect(await fresh.repo.bodyChecks()).toEqual(await repo.bodyChecks());
+    expect(await fresh.repo.session(session)).toEqual(await repo.session(session));
+    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }]);
+    expect(await fresh.repo.water('2026-03-04')).toBe(250);
+  });
+
+  it('hides every table from other accounts and from visitors', async () => {
+    const a = await person();
+    const b = await person();
+    await trainedPhone(a.client);
+    for (const table of SYNCED_TABLES) {
+      expect((await a.client.from(table).select('id')).data!.length).toBeGreaterThan(0);
+      expect(await b.client.from(table).select('id').eq('user_id', a.id)).toMatchObject({ data: [], error: null });
+      expect((await newClient().from(table).select('id')).error?.code).toBe('42501');
+    }
+  });
+
+  it('stops another account from changing, deleting, overwriting or handing over rows', async () => {
+    const a = await person();
+    const b = await person();
+    const { session } = await trainedPhone(a.client);
+    for (const table of SYNCED_TABLES) {
+      const { data } = await a.client.from(table).select('*').limit(1);
+      const row = data![0]! as Record<string, unknown> & { id: string };
+      const later = new Date(Date.now() + 1000).toISOString();
+      expect((await b.client.from(table).update({ updated_at: later }).eq('id', row.id).select()).data).toEqual([]);
+      expect((await b.client.from(table).delete().eq('id', row.id).select()).data).toEqual([]);
+      const { user_id: _owner, synced_at: _stamp, ...copy } = row;
+      expect((await b.client.from(table).upsert({ ...copy, updated_at: later })).error).not.toBeNull();
+      expect((await b.client.from(table).insert({ ...copy, id: crypto.randomUUID(), user_id: a.id })).error?.code).toBe('42501');
+      expect((await a.client.from(table).update({ user_id: b.id, updated_at: later }).eq('id', row.id)).error).not.toBeNull();
+      expect((await a.client.from(table).select('*').eq('id', row.id)).data).toEqual([row]);
+    }
+    // B cannot attach a set to A's session either.
+    const at = new Date().toISOString();
+    expect((await b.client.from('training_sets').insert({ id: crypto.randomUUID(), created_at: at, updated_at: at, session_id: session, step_id: 'push-2', position: 1, day: '2026-03-04', reps: 99 })).error?.code).toBe('23503');
+  });
+
+  it('ignores an older copy that arrives late', async () => {
+    const a = await person();
+    await trainedPhone(a.client);
+    const { data } = await a.client.from('profiles').select('*').single();
+    const { synced_at: _stamp, ...row } = data as Record<string, unknown>;
+    await a.client.from('profiles').upsert({ ...row, name: 'Stale', updated_at: '2020-01-01T00:00:00Z' });
+    expect((await a.client.from('profiles').select('name').single()).data).toEqual({ name: 'Asha' });
+  });
+
+  it('deletes an account with all its rows, and nobody else’s', async () => {
+    const a = await person();
+    const b = await person();
+    await trainedPhone(a.client);
+    await trainedPhone(b.client);
+    expect((await newClient().rpc('delete_my_account')).error?.code).toBe('42501');
+    expect((await a.client.rpc('delete_my_account')).error).toBeNull();
+    expect((await newClient().auth.signInWithPassword({ email: a.email, password: 'correct-horse-battery' })).error?.code).toBe('invalid_credentials');
+    // The old login token still works for a while. It must find nothing.
+    for (const table of SYNCED_TABLES) expect((await a.client.from(table).select('id')).data ?? []).toEqual([]);
+    expect((await b.client.from('profiles').select('id')).data).toHaveLength(1);
+  });
+});
