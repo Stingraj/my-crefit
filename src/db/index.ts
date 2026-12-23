@@ -11,4 +11,4 @@ export function useRepo<T>(read: (repo: Repo) => Promise<T>, key?: string) {
   return useLive(async () => read(await getRepo()), key);
 }
 
-export type { BodyCheck, Diet, Experience, Goal, PlanItem, Profile, Repo, Session, TrainingSet } from './repo';
+export type { BodyCheck, Diet, Experience, Goal, Note, PlanItem, Profile, Repo, Session, SessionDraft, TrainingSet, Video, Workout } from './repo';

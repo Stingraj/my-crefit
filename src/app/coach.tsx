@@ -3,17 +3,17 @@ import { View } from 'react-native';
 
 import { Athlete } from '@/athlete/Athlete';
 import { Waiting } from '@/components/State';
-import { findStep } from '@/content/path';
 import { space } from '@/design/tokens';
 import { goBack, Row, Screen, Section, Text } from '@/design/ui';
-import { decide } from '@/domain/today';
+import { decide, ladderName, neglected } from '@/domain/today';
 import { useHistory } from '@/lib/history';
 
 export default function Coach() {
   const { data: history, error, retry } = useHistory();
   if (!history) return <Waiting error={error} retry={retry} />;
   const advice = decide(history);
-  const first = advice.plan[0] && findStep(advice.plan[0].step_id)!.step;
+  const first = advice.plan[0] && history.library.find(advice.plan[0].step_id);
+  const waiting = neglected(history).slice(0, 3);
 
   return (
     <Screen onBack={goBack}>
@@ -33,9 +33,15 @@ export default function Coach() {
       {advice.plan.length ? (
         <Section title="Learn today’s exercises">
           {advice.plan.map((item, i) => {
-            const { step, ladder } = findStep(item.step_id)!;
-            return <Row key={step.id} title={step.title} detail={history.profile.skill_names[ladder.id] ?? ladder.title} last={i === advice.plan.length - 1} onPress={() => router.push(`/step/${step.id}`)} />;
+            const step = history.library.find(item.step_id)!;
+            return <Row key={step.id} title={step.title} detail={ladderName(history, step.ladder!)} last={i === advice.plan.length - 1} onPress={() => router.push(`/exercise/${step.id}`)} />;
           })}
+        </Section>
+      ) : null}
+
+      {waiting.length ? (
+        <Section title="Waiting for you">
+          {waiting.map((w, i) => <Row key={w.id} title={w.title} detail={`Last trained ${w.days} days ago`} last={i === waiting.length - 1} onPress={() => router.push(w.ladder ? `/ladder/${w.ladder}` : `/exercise/${w.id}`)} />)}
         </Section>
       ) : null}
 

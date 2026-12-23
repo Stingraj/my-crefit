@@ -1,14 +1,15 @@
-import { findStep, LADDER_BY_ID, LADDERS, LEVELS, type Equipment, type LadderId, type Step } from '@/content/path';
+import type { Exercise, Library } from '@/content/library';
+import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, PlanItem, Profile, Session, TrainingSet } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
-import { bestOf, formatAmount, ladderProgress, qualifyingDays, type LadderProgress } from './evidence';
+import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
 
-export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; today: Day };
+export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day };
 
 export type Advice = {
   kind: 'check' | 'train' | 'rest' | 'done';
@@ -35,14 +36,17 @@ const NOUNS: Partial<Record<LadderId, string>> = {
 };
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export function allProgress(h: Pick<History, 'checks' | 'sets'>): Record<LadderId, LadderProgress> {
+export function allProgress(h: Pick<History, 'checks' | 'sets' | 'library'>): Record<LadderId, LadderProgress> {
   const starts = ladderStarts(h.checks[0]?.results ?? []);
-  return Object.fromEntries(LADDERS.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
+  return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
 }
 
 export function trainedDays(sets: readonly TrainingSet[]): Day[] {
   return [...new Set(sets.map((s) => s.day))].sort();
 }
+
+/** A ladder's name, or what the user renamed it to. */
+export const ladderName = (h: Pick<History, 'profile' | 'library'>, id: LadderId) => h.profile.skill_names[id] ?? h.library.ladders.find((l) => l.id === id)!.title;
 
 const has = (profile: Profile, need: Equipment | undefined) => !need || profile.equipment.includes(need);
 
@@ -53,14 +57,21 @@ export function sorePlaces(h: Pick<History, 'profile' | 'checks'>): { parts: Set
 }
 
 /** Rough time for one plan item: work plus rest. */
-export function itemMinutes(item: PlanItem): number {
-  const step = findStep(item.step_id)!.step;
+export function itemMinutes(item: PlanItem, library: Library): number {
+  const step = library.find(item.step_id);
+  if (!step) return 0;
   const sides = step.perSide ? 2 : 1;
   const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * 4 : step.measure === 'distance' ? item.amount * 0.42 : (step.rule.tries ?? 10) * 30;
   return (item.sets * (work * sides + item.rest)) / 60;
 }
 
-export function planItem(step: Step): PlanItem {
+/** One plan line in words, such as "3 sets of 12 reps". */
+export function describePlan(step: Exercise, item: PlanItem): string {
+  if (step.measure === 'attempts') return `${step.rule.tries} tries`;
+  return `${item.sets > 1 ? `${item.sets} sets of ` : ''}${formatAmount(step, item.amount)}${step.perSide ? ' on each side' : ''}`;
+}
+
+export function planItem(step: Exercise): PlanItem {
   const long = step.measure === 'distance' || (step.measure === 'hold' && step.rule.amount >= 600);
   return { step_id: step.id, sets: step.rule.sets, amount: step.rule.amount, rest: long && step.rule.sets === 1 ? 0 : step.measure === 'attempts' ? 0 : step.measure === 'hold' ? 60 : 90 };
 }
@@ -99,12 +110,13 @@ export function decide(h: History): Advice {
   const restDay = inARow || weekDone >= Math.max(profile.days_per_week, 1);
 
   const lastDay = (id: LadderId) => {
-    const ids = new Set<string>(LADDER_BY_ID[id].steps.map((s) => s.id));
-    return h.sets.filter((s) => ids.has(s.step_id)).reduce<Day | null>((best, s) => (!best || s.day > best ? s.day : best), null);
+    // A bench press also counts as pushing, so the coach doesn't ask for push-ups the next day.
+    const trains = (stepId: string) => { const e = h.library.find(stepId); return e?.ladder === id || e?.area === id; };
+    return h.sets.filter((s) => trains(s.step_id)).reduce<Day | null>((best, s) => (!best || s.day > best ? s.day : best), null);
   };
   const wanted = new Set(profile.goals.flatMap((g) => GOAL_LADDERS[g]));
 
-  const usable = LADDERS.filter((ladder) => {
+  const usable = h.library.ladders.filter((ladder) => {
     const step = ladder.steps[progress[ladder.id].current];
     if (profile.medical_flag && HARD.includes(ladder.id)) return false;
     if (!has(profile, step.needs)) return false;
@@ -117,7 +129,7 @@ export function decide(h: History): Advice {
     const gap = last ? daysBetween(last, today) : 30;
     const isWeak = weak.includes(ladder.id as Area);
     const score = (isWeak ? 6 : 0) + (wanted.has(ladder.id) ? 4 : 0) + Math.min(gap, 10) - (HARD.includes(ladder.id) && gap < 2 ? 20 : 0);
-    return { ladder, last, gap, isWeak, score, step: ladder.steps[progress[ladder.id].current] };
+    return { ladder, last, gap, isWeak, score, step: h.library.find(ladder.steps[progress[ladder.id].current].id)! };
   }).sort((a, b) => b.score - a.score);
 
   const easyOnly = usable.filter((u) => !HARD.includes(u.ladder.id));
@@ -141,14 +153,14 @@ export function decide(h: History): Advice {
     if (plan.length && (isRun(pick.ladder.id) || isRun(main.ladder.id) && HARD.includes(pick.ladder.id))) continue;
     if (pick.score < -5 && plan.length) continue;
     const item = planItem(pick.step);
-    const cost = itemMinutes(item);
+    const cost = itemMinutes(item, h.library);
     if (plan.length && minutes + cost > limit) continue;
     plan.push(item);
     minutes += cost;
   }
   if (minutes > limit) {
     const first = plan[0]!;
-    while (first.sets > 1 && minutes > limit) { minutes -= itemMinutes({ ...first, sets: 1 }); first.sets--; }
+    while (first.sets > 1 && minutes > limit) { minutes -= itemMinutes({ ...first, sets: 1 }, h.library); first.sets--; }
   }
 
   const facts: Fact[] = [];
@@ -169,8 +181,8 @@ export function decide(h: History): Advice {
     message = `${main.step.title}: ${goalDays} of ${main.step.rule.days} days done. ${left === 1 ? 'One more good day and you move up.' : 'Match it again today.'}`;
     facts.push({ text: `You met the target for ${main.step.title.toLowerCase()} on ${goalDays} ${goalDays === 1 ? 'day' : 'days'}`, from: 'Your sets' });
   } else if (best) {
-    message = `Your best ${main.step.title.toLowerCase()} is ${formatAmount(main.step, best.amount)}. Aim for ${target} today, with clean form.`;
-    facts.push({ text: `Best ${main.step.title.toLowerCase()}: ${formatAmount(main.step, best.amount)}`, from: `Your sets, ${describeDay(best.day, today)}` });
+    message = `Your best ${main.step.title.toLowerCase()} is ${formatBest(main.step, best)}. Aim for ${target} today, with clean form.`;
+    facts.push({ text: `Best ${main.step.title.toLowerCase()}: ${formatBest(main.step, best)}`, from: `Your sets, ${describeDay(best.day, today)}` });
   } else if (main.isWeak && level?.level != null) {
     message = `Your weakest area is ${name}. Start with ${main.step.title.toLowerCase()} today.`;
   } else {
@@ -188,7 +200,7 @@ export function decide(h: History): Advice {
   const age = daysBetween(check.day, today);
   if (age >= 28) reasons.push(`Your Body Check is ${age} days old. Repeat it soon so your levels stay true.`);
 
-  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => { const l = findStep(p.step_id)!.ladder; return profile.skill_names[l.id] ?? l.title; }))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
+  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => ladderName(h, h.library.find(p.step_id)!.ladder!)))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
 }
 
 /** How long a session took. A run typed in afterwards counts with its own time, not the time it took to type. */
@@ -199,19 +211,68 @@ export function sessionMinutes(session: Pick<Session, 'id' | 'started_at' | 'fin
 }
 
 /** What changed because of one session. Compares it with everything recorded before. */
-export function sessionReview(session: Session, sets: readonly TrainingSet[]): { title: string; detail: string; record: boolean }[] {
+export function sessionReview(session: Session, sets: readonly TrainingSet[], library: Library): { id: string; title: string; detail: string; record: boolean }[] {
   const mine = sets.filter((s) => s.session_id === session.id);
   const before = sets.filter((s) => s.session_id !== session.id && s.day <= session.day);
-  return [...new Set(mine.map((s) => s.step_id))].flatMap((id): { title: string; detail: string; record: boolean }[] => {
-    const found = findStep(id);
-    if (!found) return [];
-    const { step } = found;
+  return [...new Set(mine.map((s) => s.step_id))].map((id) => {
+    const step = library.find(id);
+    const count = mine.filter((s) => s.step_id === id).length;
+    const amount = `${count} ${count === 1 ? 'set' : 'sets'}`;
+    if (!step) return { id, title: 'Unknown exercise', detail: amount, record: false };
     const now = bestOf(step, mine);
     const old = bestOf(step, before);
-    const count = mine.filter((s) => s.step_id === id).length;
-    const sets_ = `${count} ${count === 1 ? 'set' : 'sets'}`;
-    if (!now) return [{ title: step.title, detail: `${sets_}, no clean one yet`, record: false }];
-    if (old && now.amount > old.amount) return [{ title: step.title, detail: `New best: ${formatAmount(step, now.amount)}, up from ${old.amount}`, record: true }];
-    return [{ title: step.title, detail: `${sets_}, best ${formatAmount(step, now.amount)}${old ? '' : '. Your first record here'}`, record: false }];
+    if (!now) return { id, title: step.title, detail: `${amount}, no clean one yet`, record: false };
+    if (old && beats(now, old)) return { id, title: step.title, detail: `New best: ${formatBest(step, now)}, up from ${old.weight ? formatBest(step, old) : old.amount}`, record: true };
+    return { id, title: step.title, detail: `${amount}, best ${formatBest(step, now)}${old ? '' : '. Your first record here'}`, record: false };
   });
+}
+
+const REST_IS_LONG = 14;
+
+/** What was trained before and has been left alone for two weeks or more, longest first. */
+export function neglected(h: History): { id: string; ladder?: LadderId; title: string; last: Day; days: number }[] {
+  const last = new Map<string, Day>();
+  for (const set of h.sets) {
+    const e = h.library.find(set.step_id);
+    if (!e || e.deleted) continue;
+    const key = e.ladder ?? (e.skill ? e.id : e.area);
+    if (key && (last.get(key) ?? '') < set.day) last.set(key, set.day);
+  }
+  return [...last].flatMap(([key, day]) => {
+    const days = daysBetween(day, h.today);
+    if (days < REST_IS_LONG) return [];
+    const ladder = h.library.ladders.find((l) => l.id === key);
+    return [ladder ? { id: key, ladder: ladder.id, title: ladderName(h, ladder.id), last: day, days } : { id: key, title: h.library.find(key)!.title, last: day, days }];
+  }).sort((a, b) => b.days - a.days);
+}
+
+/** What to do next with one exercise, from its own records. */
+export function nextPractice(step: Exercise, sets: readonly TrainingSet[]): string {
+  const { rule } = step;
+  const mine = sets.filter((s) => s.step_id === step.id);
+  const harder = step.harder ? ` To go further: ${step.harder.charAt(0).toLowerCase()}${step.harder.slice(1)}` : '';
+  if (!mine.length) return step.measure === 'attempts' ? `Start with ${rule.tries} tries and count every one, clean or missed.` : 'Do one easy session first. It shows you where you start.';
+  const good = qualifyingDays(step, sets).length;
+  const stage = stageOf(step, sets);
+  if (stage === 'Mastered') return `You have ${good} good days. Practise it now and then to keep it.${harder}`;
+  if (stage === 'Consistent') return `You reach your target reliably.${harder}`;
+  if (good) return `${good} of ${rule.days} good days done. Reach your target again on another day.`;
+  if (step.measure === 'attempts') {
+    const day = mine.reduce((a, b) => (b.day > a ? b.day : a), '');
+    const last = mine.filter((s) => s.day === day);
+    const tries = last.reduce((n, s) => n + (s.attempts ?? 0), 0);
+    const clean = last.reduce((n, s) => n + (s.successes ?? 0), 0);
+    if (!clean) return `No clean one in your last ${tries} tries. ${step.easier ? `Make it easier: ${step.easier.charAt(0).toLowerCase()}${step.easier.slice(1)}` : 'Slow it down or split it into parts.'}`;
+    return `Last time ${clean} of ${tries} were clean. Your target is ${rule.amount} of ${rule.tries}.`;
+  }
+  const best = bestOf(step, mine);
+  if (!best) return 'Do one easy session first. It shows you where you start.';
+  if (best.amount < rule.amount) {
+    const next = Math.min(rule.amount, best.amount + Math.max(1, Math.ceil(best.amount * 0.1)));
+    return `Your best is ${formatBest(step, best)}. Aim for ${formatAmount(step, next)} next time.`;
+  }
+  const perDay = new Map<Day, number>();
+  for (const s of mine) if (amountOf(step, s) >= rule.amount) perDay.set(s.day, (perDay.get(s.day) ?? 0) + 1);
+  const most = Math.max(...perDay.values());
+  return `You did ${most === 1 ? 'one set' : `${most} sets`} of ${formatAmount(step, rule.amount)} in one day. Your target is ${rule.sets * (step.perSide ? 2 : 1)} sets.`;
 }

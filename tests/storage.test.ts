@@ -2,6 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { STANDARD } from '@/content/library';
+import { bestOf, qualifyingDays } from '@/domain/evidence';
+import { sessionMinutes, sessionReview } from '@/domain/today';
+
 import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
 
 const plan = [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }];
@@ -111,5 +115,115 @@ describe('storage on the phone', () => {
     await water;
     expect(await repo.water('2026-03-04')).toBe(250);
     expect(await db.all('SELECT * FROM settings')).toEqual([]);
+  });
+});
+
+describe('correcting the past', () => {
+  const reps = (n: number) => ({ ...EMPTY_SET, step_id: 'push-2', reps: n });
+  const best = async (repo: Awaited<ReturnType<typeof openTestDb>>['repo']) => bestOf(STANDARD.find('push-2')!, await repo.sets());
+
+  it('logs a past workout on its own day and length', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.saveSession(null, { title: 'Park', day: '2026-02-27', minutes: 40, sets: [reps(12), reps(10)] });
+    const session = (await repo.session(id))!;
+    const sets = await repo.sets(id);
+    expect(session).toMatchObject({ title: 'Park', day: '2026-02-27', plan: [] });
+    expect(sets.map((s) => [s.day, s.position, s.reps])).toEqual([['2026-02-27', 0, 12], ['2026-02-27', 1, 10]]);
+    expect(sessionMinutes(session, sets)).toBe(40);
+    expect(await repo.openSession()).toBeNull();
+  });
+
+  it('works out records again after a set is corrected, removed, or its session deleted', async () => {
+    const { repo } = await openTestDb();
+    const old = await repo.saveSession(null, { title: 'A', day: '2026-02-20', minutes: 20, sets: [reps(12)] });
+    const typo = await repo.saveSession(null, { title: 'B', day: '2026-02-27', minutes: 20, sets: [reps(150), reps(14)] });
+    expect(await best(repo)).toMatchObject({ amount: 150, day: '2026-02-27' });
+
+    const [wrong, right] = await repo.sets(typo);
+    await repo.saveSession(typo, { title: 'B', day: '2026-02-27', minutes: 20, sets: [{ ...wrong!, reps: 15 }, right!] });
+    expect(await best(repo)).toMatchObject({ amount: 15 });
+    expect(sessionReview((await repo.session(typo))!, await repo.sets(), STANDARD)[0]).toMatchObject({ record: true, detail: 'New best: 15 reps, up from 12' });
+
+    await repo.saveSession(typo, { title: 'B', day: '2026-02-27', minutes: 20, sets: [right!] });
+    expect(await best(repo)).toMatchObject({ amount: 14 });
+    expect(await repo.sets(typo)).toHaveLength(1);
+
+    await repo.deleteSession(typo);
+    expect(await best(repo)).toMatchObject({ amount: 12, day: '2026-02-20' });
+    await repo.deleteSession(old);
+    expect(await best(repo)).toBeNull();
+  });
+
+  it('moves the evidence when the day of a session changes', async () => {
+    const { repo } = await openTestDb();
+    const step = STANDARD.find('push-2')!;
+    const good = Array(step.rule.sets).fill(reps(step.rule.amount));
+    await repo.saveSession(null, { title: 'A', day: '2026-02-20', minutes: 20, sets: good });
+    const id = await repo.saveSession(null, { title: 'B', day: '2026-02-20', minutes: 20, sets: good });
+    expect(qualifyingDays(step, await repo.sets())).toEqual(['2026-02-20']);
+    await repo.saveSession(id, { title: 'B', day: '2026-02-21', minutes: 20, sets: await repo.sets(id) });
+    expect(qualifyingDays(step, await repo.sets())).toEqual(['2026-02-20', '2026-02-21']);
+    expect(await repo.session(id)).toMatchObject({ day: '2026-02-21' });
+  });
+
+  it('uploads only the sets that changed', async () => {
+    const { repo, db } = await openTestDb();
+    const id = await repo.saveSession(null, { title: 'A', day: '2026-02-20', minutes: 20, sets: [reps(10), reps(11)] });
+    await db.run('UPDATE training_sets SET dirty = 0');
+    const [first, second] = await repo.sets(id);
+    await repo.saveSession(id, { title: 'A', day: '2026-02-20', minutes: 20, sets: [first!, { ...second!, reps: 12 }] });
+    expect(await db.all('SELECT id FROM training_sets WHERE dirty = 1')).toEqual([{ id: second!.id }]);
+  });
+
+  it('refuses to edit a session that was deleted meanwhile', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.saveSession(null, { title: 'A', day: '2026-02-20', minutes: 20, sets: [reps(10)] });
+    await repo.deleteSession(id);
+    await expect(repo.saveSession(id, { title: 'A', day: '2026-02-20', minutes: 20, sets: [reps(10)] })).rejects.toThrow('deleted');
+  });
+});
+
+describe('own exercises, workouts and notes', () => {
+  const own = { title: 'Varial kickflip', category: 'skating' as const, measure: 'attempts' as const, level: 3 as const, rule: { sets: 1, tries: 10, amount: 4, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: ['ankle' as const], how: 'Scoop' };
+
+  it('keeps a removed exercise for old sessions, and in the export', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.saveExercise(null, own);
+    await repo.saveExercise(id, { ...own, title: 'Varial flip' });
+    await repo.deleteExercise(id);
+    expect(await repo.ownExercises()).toMatchObject([{ id, title: 'Varial flip', is_skill: true, loads: ['ankle'], deleted_at: expect.any(String) }]);
+    expect((await repo.exportAll() as unknown as Record<string, unknown[]>).exercises).toHaveLength(1);
+  });
+
+  it('keeps one target per skill and can go back to the standard', async () => {
+    const { repo } = await openTestDb();
+    await repo.saveSkillGoal('katana-1', { sets: 1, amount: 5, days: 2 });
+    await repo.saveSkillGoal('katana-1', { sets: 1, amount: 8, days: 2, mastered: 9 });
+    expect(await repo.skillGoals()).toMatchObject([{ step_id: 'katana-1', rule: { amount: 8, mastered: 9 } }]);
+    await repo.saveSkillGoal('katana-1', null);
+    expect(await repo.skillGoals()).toEqual([]);
+  });
+
+  it('saves, changes and deletes workouts and notes', async () => {
+    const { repo } = await openTestDb();
+    const workout = await repo.saveWorkout(null, { title: 'Morning', plan });
+    await repo.saveWorkout(workout, { title: 'Evening', plan });
+    expect(await repo.workouts()).toMatchObject([{ id: workout, title: 'Evening', plan }]);
+    await repo.deleteWorkout(workout);
+    expect(await repo.workouts()).toEqual([]);
+    const note = await repo.saveNote(null, 'push-2', 'Elbows in');
+    await repo.saveNote(note, 'push-2', 'Elbows closer');
+    expect(await repo.notes('push-2')).toMatchObject([{ body: 'Elbows closer', day: '2026-03-04' }]);
+    await repo.deleteNote(note);
+    expect(await repo.notes('push-2')).toEqual([]);
+  });
+
+  it('keeps videos out of the export and forgets them on a wipe', async () => {
+    const { repo } = await openTestDb();
+    await repo.addVideo('v1', 'katana-1', 'v1.mp4');
+    expect(await repo.videos('katana-1')).toMatchObject([{ id: 'v1', file: 'v1.mp4', day: '2026-03-04' }]);
+    expect(JSON.stringify(await repo.exportAll())).not.toContain('v1.mp4');
+    await repo.wipe();
+    expect(await repo.videos()).toEqual([]);
   });
 });

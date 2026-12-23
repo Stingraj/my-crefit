@@ -13,13 +13,15 @@ export type Pose = readonly [
   prop: number,
 ];
 
-export type Anchor = 'feet' | 'hands' | 'hip' | 'bar';
-export type Prop = 'bar' | 'board' | 'sword' | 'wall' | 'box' | 'none';
+export type Anchor = 'feet' | 'hands' | 'hip' | 'bar' | 'rail';
+export type Prop = 'bar' | 'rail' | 'board' | 'sword' | 'staff' | 'wall' | 'box' | 'bench' | 'plate' | 'bells' | 'balls' | 'none';
 
 export const BONES = { torso: 31, head: 13, arm: 15.5, forearm: 15.5, thigh: 23, shin: 23, foot: 6.5, sword: 40 };
 export const HEAD_RADIUS = 7.2;
 export const STROKE = 6.6;
 export const BAR_HEIGHT = 108;
+export const RAIL_HEIGHT = 53;
+export const PLATE_RADIUS = 8;
 
 const RAD = Math.PI / 180;
 
@@ -56,8 +58,8 @@ export function solve(pose: readonly number[], anchor: Anchor, shiftX: number, l
   const joints = [hip, neck, head, elbowA, wristA, elbowB, wristB, kneeA, ankleA, toeA, kneeB, ankleB, toeB, tip];
   let dx = shiftX;
   let dy = lift;
-  if (anchor === 'bar') {
-    dy += BAR_HEIGHT - wristA[1]!;
+  if (anchor === 'bar' || anchor === 'rail') {
+    dy += (anchor === 'bar' ? BAR_HEIGHT : RAIL_HEIGHT) - wristA[1]!;
     dx -= (wristA[0]! + wristB[0]!) / 2;
   } else {
     let low = Infinity;
@@ -101,4 +103,24 @@ export function bodyPath(j: ReturnType<typeof solve>): string {
     softLine([chest, j.neck, j.elbowA, j.wristA], 6) +
     softLine([chest, j.neck, j.elbowB, j.wristB], 6)
   );
+}
+
+/** Whatever the athlete holds or stands on, as one path. */
+export function propPath(j: ReturnType<typeof solve>, prop: Prop, t: number): string {
+  'worklet';
+  const ring = (x: number, y: number, r: number) => `M${x - r} ${-y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`;
+  const midX = (j.wristA[0]! + j.wristB[0]!) / 2;
+  const midY = (j.wristA[1]! + j.wristB[1]!) / 2;
+  if (prop === 'sword') return `M${j.wristB[0]} ${-j.wristB[1]!}L${j.tip[0]} ${-j.tip[1]!}`;
+  if (prop === 'staff') return `M${j.wristB[0]! * 1.8 - j.tip[0]! * 0.8} ${-(j.wristB[1]! * 1.8 - j.tip[1]! * 0.8)}L${j.wristB[0]! * 0.2 + j.tip[0]! * 0.8} ${-(j.wristB[1]! * 0.2 + j.tip[1]! * 0.8)}`;
+  if (prop === 'board') return `M${j.ankleA[0]! - 15} ${-j.ankleA[1]! + 4}Q${j.ankleA[0]! - 11} ${-j.ankleA[1]! + 7} ${j.ankleA[0]! - 7} ${-j.ankleA[1]! + 7}L${j.ankleB[0]! + 7} ${-j.ankleB[1]! + 7}Q${j.ankleB[0]! + 11} ${-j.ankleB[1]! + 7} ${j.ankleB[0]! + 15} ${-j.ankleB[1]! + 4}`;
+  if (prop === 'plate') return ring(midX, midY, PLATE_RADIUS);
+  if (prop === 'bells') return ring(j.wristA[0]!, j.wristA[1]! - 5, 5) + ring(j.wristB[0]!, j.wristB[1]! - 5, 5);
+  if (prop === 'bench') return `M${j.neck[0]! - 16} ${-j.hip[1]! + 6}H${j.hip[0]! + 4}M${j.neck[0]!} ${-j.hip[1]! + 6}V0M${j.hip[0]! - 4} ${-j.hip[1]! + 6}V0${ring(midX, midY, PLATE_RADIUS)}`;
+  if (prop === 'balls') return ring(j.wristA[0]!, j.wristA[1]! + 7 + 22 * t, 3) + ring(j.wristB[0]!, j.wristB[1]! + 29 - 22 * t, 3) + ring(-9 + 18 * t, 113 - 8 * Math.abs(t - 0.5), 3);
+  if (prop === 'bar') return `M-34 ${-BAR_HEIGHT}H34`;
+  if (prop === 'rail') return `M-16 ${-RAIL_HEIGHT}H20M20 ${-RAIL_HEIGHT}V0`;
+  if (prop === 'wall') return 'M26 0V-116';
+  if (prop === 'box') return 'M20 0V-26H52';
+  return 'M0 0';
 }

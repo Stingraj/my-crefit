@@ -1,4 +1,4 @@
-import type { SyncedTable } from '@/db/schema';
+import { SYNCED_TABLES, type SyncedTable } from '@/db/schema';
 import { syncOnce, unsyncedRows, type Cursors, type Remote } from '@/sync/engine';
 
 import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
@@ -113,5 +113,35 @@ describe('sync', () => {
     const b = await phone(server);
     await b.sync();
     expect(await b.repo.water('2026-03-04')).toBe(1203);
+  });
+
+  it('brings own exercises, targets, workouts and notes to a second phone, but not videos', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    const b = await phone(server);
+    const trick = await a.repo.saveExercise(null, { title: 'Varial kickflip', category: 'skating', measure: 'attempts', level: 3, rule: { sets: 1, tries: 10, amount: 4, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: [], how: '' });
+    await a.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2 });
+    await a.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
+    await a.repo.saveNote(null, trick, 'Scoop');
+    await a.repo.addVideo('v1', trick, 'v1.mp4');
+    await a.sync();
+    await b.sync();
+    expect(await b.repo.ownExercises()).toEqual(await a.repo.ownExercises());
+    expect(await b.repo.skillGoals()).toHaveLength(1);
+    expect(await b.repo.workouts()).toEqual(await a.repo.workouts());
+    expect(await b.repo.notes(trick)).toMatchObject([{ body: 'Scoop' }]);
+    expect(await b.repo.videos()).toEqual([]);
+    expect(JSON.stringify([...SYNCED_TABLES].map((t) => [...server.table(t).values()]))).not.toContain('v1.mp4');
+  });
+
+  it('keeps working when a newer app version stores more than this one knows', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    await a.repo.addWater(250);
+    await a.sync();
+    const [row] = [...server.table('water_logs').values()];
+    Object.assign(row!, { flavour: 'lemon', ml: 300, updated_at: '2026-03-04T10:00:00+00:00', synced_at: '2026-03-04T13:00:00.000Z' });
+    await a.sync();
+    expect(await a.repo.water('2026-03-04')).toBe(300);
   });
 });

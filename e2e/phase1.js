@@ -66,7 +66,7 @@ run(async (browser) => {
     }
     const finish = p.page.getByRole('button', { name: 'Finish session', exact: true }).filter({ visible: true });
     const extra = p.page.getByRole('button', { name: 'Save an extra set' }).filter({ visible: true });
-    if (await extra.count()) { if (await finish.count()) break; await p.tap('Next exercise'); continue; }
+    if (await extra.count()) { if (await finish.count()) break; await p.tap('Next exercise'); await p.page.waitForTimeout(400); continue; }
     if (sets === 2) {
       await p.page.reload();
       ok(await p.see('Saved'), 'a reload in the middle of a session keeps the saved sets');
@@ -92,10 +92,10 @@ run(async (browser) => {
   await p.page.reload();
   ok(await p.see('You trained today.', 60000) && await p.see('Water: 0.25 of 2.5 litres'), 'everything is still there after a reload');
 
-  await p.tab('Train'); ok(await p.see('Seven ladders for your body'), 'Train opens'); await p.shot('19-train');
+  await p.tab('Train'); ok(await p.see('Your workouts'), 'Train opens'); await p.shot('19-train'); await p.tap(/^Calisthenics/);
   await p.tap(/^Push, /); ok(await p.see('Below your Body Check level'), 'a ladder shows placed steps honestly'); await p.shot('20-ladder');
-  await p.tap(/Your current step/); ok(await p.see('How you move up'), 'a lesson opens'); await p.shot('21-lesson');
-  await p.tap('Go back'); await p.tap('Go back');
+  await p.tap(/Your current step/); ok(await p.see('How you move up') || await p.see('Think about'), 'an exercise opens'); await p.shot('21-lesson');
+  await p.tap('Go back'); await p.tap('Go back'); await p.tap('Go back');
 
   await p.tab('Skills'); ok(await p.see('Katana spin'), 'Skills opens'); await p.shot('22-skills');
   await p.tap(/^Katana spin/); await p.tap('Rename this skill'); await p.fill('Name of this skill', 'Moon spin'); await p.tap('Save name');

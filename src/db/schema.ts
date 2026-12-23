@@ -43,6 +43,22 @@ const MIGRATIONS: string[] = [
   -- Used only by the camera and GPS check in Settings. Never synced.
   CREATE TABLE gps_check_points (id INTEGER PRIMARY KEY AUTOINCREMENT, recorded_at INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL, in_background INTEGER NOT NULL DEFAULT 0);
   `,
+  `
+  ALTER TABLE training_sets ADD COLUMN weight_kg REAL;
+  ALTER TABLE training_sets ADD COLUMN rest_seconds INTEGER;
+
+  CREATE TABLE exercises (${synced},
+    title TEXT NOT NULL, category TEXT NOT NULL, measure TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0, rule TEXT NOT NULL,
+    is_skill INTEGER NOT NULL DEFAULT 0, per_side INTEGER NOT NULL DEFAULT 0, weighted INTEGER NOT NULL DEFAULT 0, loads TEXT NOT NULL DEFAULT '[]', how TEXT NOT NULL DEFAULT '');
+  CREATE TABLE skill_goals (${synced}, step_id TEXT NOT NULL, rule TEXT NOT NULL);
+  CREATE TABLE workouts (${synced}, title TEXT NOT NULL, plan TEXT NOT NULL DEFAULT '[]');
+  CREATE TABLE notes (${synced}, step_id TEXT NOT NULL, day TEXT NOT NULL, body TEXT NOT NULL);
+  CREATE INDEX notes_step ON notes(step_id, day);
+
+  -- Practice videos stay on this phone. This table is never synced and the file is never uploaded.
+  CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, step_id TEXT NOT NULL, day TEXT NOT NULL, file TEXT NOT NULL, created_at TEXT NOT NULL);
+  CREATE INDEX videos_step ON videos(step_id, created_at);
+  `,
 ];
 
 /** Tables that sync, parents before children. */
@@ -53,6 +69,10 @@ export const SYNCED = {
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
   water_logs: { json: [], bool: [] },
+  exercises: { json: ['rule', 'loads'], bool: ['is_skill', 'per_side', 'weighted'] },
+  skill_goals: { json: ['rule'], bool: [] },
+  workouts: { json: ['plan'], bool: [] },
+  notes: { json: [], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;

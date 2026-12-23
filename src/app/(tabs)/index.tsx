@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { MoveName } from '@/athlete/moves';
 import { Waiting } from '@/components/State';
 import { WeekLine } from '@/components/WeekLine';
-import { findStep, type LadderId } from '@/content/path';
+import type { LadderId } from '@/content/path';
 import { getRepo, useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Icon, IconButton, Screen, Stroke, Text } from '@/design/ui';
@@ -25,12 +25,12 @@ export default function Today() {
   const { data: water } = useRepo((repo) => repo.water(history?.today ?? ''), history?.today);
   if (!history) return <Waiting error={error} retry={retry} />;
 
-  const { profile, today } = history;
+  const { profile, today, library } = history;
   const advice = decide(history);
   const days = trainedDays(history.sets);
   const week = weekOf(today).filter((d) => days.includes(d)).length;
   const streak = weekStreak(days, today, profile.days_per_week);
-  const first = advice.plan[0] && findStep(advice.plan[0].step_id)!.step;
+  const first = advice.plan[0] && library.find(advice.plan[0].step_id);
   const move: MoveName = advice.kind === 'done' ? 'celebrate' : first ? first.move : 'stand';
 
   const start = async (title: string, plan = advice.plan) => {
@@ -39,7 +39,7 @@ export default function Today() {
   };
   const practise = (id: LadderId) => {
     const progress = allProgress(history)[id];
-    const step = progress.ladder.steps[progress.current];
+    const step = library.find(progress.ladder.steps[progress.current].id)!;
     void start(step.title, [planItem(step)]);
   };
 
@@ -64,7 +64,7 @@ export default function Today() {
       {advice.plan.length ? (
         <View style={styles.plan}>
           {advice.plan.map((item) => {
-            const { step } = findStep(item.step_id)!;
+            const step = library.find(item.step_id)!;
             return (
               <View key={item.step_id} style={styles.planRow}>
                 <Text>{step.title}</Text>

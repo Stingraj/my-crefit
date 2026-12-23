@@ -23,4 +23,4 @@ export const PROFILE = {
   diet: 'vegetarian' as const, food_budget_inr: 200, pain_areas: [], medical_flag: false, onboarded_at: '2026-03-01T09:00:00.000Z',
 };
 
-export const EMPTY_SET = { reps: null, seconds: null, metres: null, attempts: null, successes: null };
+export { EMPTY_SET } from '@/domain/evidence';

@@ -100,7 +100,7 @@ const ICONS = {
   food: 'M4 12h16c0 4.500-3.500 7.500-8 7.500S4 16.500 4 12zM9 8.500c-1-1.500 1-2 0-4M14 8.500c-1-1.500 1-2 0-4',
   progress: 'M4 18l5-6 4 3 7-9',
   speaker: 'M4 10v4h3.500L12 18V6L7.500 10H4zM15.500 9.500a4 4 0 010 5M18 7a7.500 7.500 0 010 10',
-  next: 'M9 5l7 7-7 7',
+  next: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7',
 } as const;
 export type IconName = keyof typeof ICONS;
 

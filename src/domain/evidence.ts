@@ -1,19 +1,27 @@
+import type { Exercise } from '@/content/library';
 import { type Ladder, type LevelIndex, type Rule, type Step } from '@/content/path';
 
-import type { Day } from './dates';
+import { clock, type Day } from './dates';
 
 /** One recorded set. Exactly the columns of `training_sets` that matter here. */
 export type SetEntry = {
   step_id: string; day: Day; reps: number | null; seconds: number | null; metres: number | null;
-  attempts: number | null; successes: number | null;
+  attempts: number | null; successes: number | null; weight_kg: number | null;
+  /** Rest taken before this set, when the rest timer ran. */
+  rest_seconds: number | null;
 };
+
+export const EMPTY_SET: Omit<SetEntry, 'step_id' | 'day'> = { reps: null, seconds: null, metres: null, attempts: null, successes: null, weight_kg: null, rest_seconds: null };
+
+/** The parts of an exercise that decide how its sets are counted. */
+export type Measured = Pick<Exercise, 'id' | 'measure' | 'rule' | 'perSide' | 'weighted'>;
 
 export function amountOf(step: Pick<Step, 'measure'>, set: SetEntry): number {
   return (step.measure === 'reps' ? set.reps : step.measure === 'hold' ? set.seconds : step.measure === 'distance' ? set.metres : set.successes) ?? 0;
 }
 
 /** Days on which the recorded sets meet the rule of a step. */
-export function qualifyingDays(step: Step, sets: readonly SetEntry[]): Day[] {
+export function qualifyingDays(step: Measured, sets: readonly SetEntry[]): Day[] {
   const byDay = new Map<Day, SetEntry[]>();
   for (const set of sets) if (set.step_id === step.id) byDay.set(set.day, [...(byDay.get(set.day) ?? []), set]);
   const { rule } = step;
@@ -23,7 +31,7 @@ export function qualifyingDays(step: Step, sets: readonly SetEntry[]): Day[] {
       const clean = list.reduce((n, x) => n + (x.successes ?? 0), 0);
       return tries >= rule.tries! && clean / tries >= rule.amount / rule.tries!;
     }
-    return list.filter((x) => amountOf(step, x) >= rule.amount).length >= rule.sets;
+    return list.filter((x) => amountOf(step, x) >= rule.amount).length >= rule.sets * (step.perSide ? 2 : 1);
   }).map(([day]) => day).sort();
 }
 
@@ -53,11 +61,13 @@ export function ladderProgress(ladder: Ladder, sets: readonly SetEntry[], start:
 
 export type Stage = 'Not started' | 'Learning' | 'Practicing' | 'Consistent' | 'Mastered';
 
-/** A skill's stage, from recorded sets only. The app shows this rule to the user. */
-export function stageOf(step: Step, sets: readonly SetEntry[]): Stage {
+export const masteredAfter = (rule: Rule) => Math.max(rule.days, rule.mastered ?? rule.days * 2);
+
+/** A skill's stage, from recorded sets only. The app shows this rule to the user, who can change it. */
+export function stageOf(step: Measured, sets: readonly SetEntry[]): Stage {
   if (!sets.some((set) => set.step_id === step.id)) return 'Not started';
   const days = qualifyingDays(step, sets).length;
-  if (days >= step.rule.days * 2) return 'Mastered';
+  if (days >= masteredAfter(step.rule)) return 'Mastered';
   if (days >= step.rule.days) return 'Consistent';
   return days > 0 ? 'Practicing' : 'Learning';
 }
@@ -70,20 +80,50 @@ export function formatAmount(step: Pick<Step, 'measure'>, amount: number): strin
   return amount >= 120 && amount % 60 === 0 ? `${amount / 60} minutes` : `${amount} seconds`;
 }
 
-export function describeRule(step: Step, rule: Rule = step.rule): string {
+export function describeRule(step: Measured, rule: Rule = step.rule): string {
   const days = rule.days === 1 ? 'on one day' : `on ${rule.days} different days`;
   if (step.measure === 'attempts') return `${rule.amount} clean out of ${rule.tries} tries, ${days}`;
   const sets = rule.sets === 1 ? '' : `${rule.sets} sets of `;
   return `${sets}${formatAmount(step, rule.amount)}${step.perSide ? ' on each side' : ''}, ${days}`;
 }
 
-/** Best single set of a step, with the day it happened. For attempts, the best day. */
-export function bestOf(step: Step, sets: readonly SetEntry[]): { amount: number; day: Day; tries?: number } | null {
-  const mine = sets.filter((set) => set.step_id === step.id);
-  let best: { amount: number; day: Day; tries?: number } | null = null;
-  for (const set of mine) {
+export type Best = { amount: number; day: Day; tries?: number; weight?: number };
+
+/** Best single set of an exercise, with the day it happened. For lifts, the heaviest one. */
+export function bestOf(step: Measured, sets: readonly SetEntry[]): Best | null {
+  let best: Best | null = null;
+  for (const set of sets) {
+    if (set.step_id !== step.id) continue;
     const amount = amountOf(step, set);
-    if (amount > 0 && (!best || amount > best.amount)) best = { amount, day: set.day, ...(step.measure === 'attempts' && { tries: set.attempts ?? 0 }) };
+    if (amount <= 0) continue;
+    const weight = step.weighted ? (set.weight_kg ?? 0) : 0;
+    if (!best || beats({ amount, weight }, best)) best = { amount, day: set.day, ...(step.measure === 'attempts' && { tries: set.attempts ?? 0 }), ...(weight > 0 && { weight }) };
   }
   return best;
 }
+
+/** Whether one best is better than another: more weight first, then more reps. */
+export function beats(a: Pick<Best, 'amount' | 'weight'>, b: Pick<Best, 'amount' | 'weight'>): boolean {
+  const weight = (a.weight ?? 0) - (b.weight ?? 0);
+  return weight > 0 || (weight === 0 && a.amount > b.amount);
+}
+
+export function formatBest(step: Measured, best: Pick<Best, 'amount' | 'tries' | 'weight'>): string {
+  if (step.measure === 'attempts' && best.tries) return `${best.amount} clean of ${best.tries}`;
+  return best.weight ? `${formatKg(best.weight)} for ${formatAmount(step, best.amount)}` : formatAmount(step, best.amount);
+}
+
+/** One recorded set in words. */
+export function setText(step: Measured & Pick<Exercise, 'category'>, set: SetEntry): string {
+  if (step.measure === 'attempts') return `${set.successes ?? 0} clean of ${set.attempts ?? 0}`;
+  const amount = formatAmount(step, amountOf(step, set));
+  const time = step.measure === 'distance' && set.seconds ? ` in ${clock(set.seconds)}` : '';
+  const pace = step.category === 'running' && set.seconds && set.metres && set.metres >= 1000 ? `, ${formatPace(set.seconds / (set.metres / 1000))}` : '';
+  const way = step.measure === 'hold' && set.metres ? `, ${Number((set.metres / 1000).toFixed(2))} km` : '';
+  return (set.weight_kg ? `${formatKg(set.weight_kg)}, ${amount}` : amount) + time + way + pace;
+}
+
+/** Seconds for one kilometre, the way runners say it. */
+export const formatPace = (secondsPerKm: number) => `${clock(secondsPerKm)} per km`;
+
+export const formatKg = (kg: number) => `${Number(kg.toFixed(2))} kg`;

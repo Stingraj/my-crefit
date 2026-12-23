@@ -26,7 +26,7 @@ export default function ProfileScreen() {
     try { await shareExport(await (await getRepo()).exportAll()); setExporting('idle'); } catch { setExporting('failed'); }
   };
   const wipe = async () => {
-    if (await confirm('Delete everything on this phone?', 'Your profile, Body Checks, sessions and water entries are deleted. There is no copy, so export your data first if you want to keep it.', 'Delete everything')) await account.wipePhone();
+    if (await confirm('Delete everything on this phone?', 'Your profile, Body Checks, training, own exercises, notes and videos are deleted. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
   };
   const signedIn = !!account.email;
 
