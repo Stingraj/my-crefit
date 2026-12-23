@@ -20,13 +20,14 @@ async function linkFor(address) {
   throw new Error('The email never arrived');
 }
 
-const figure = (page) => page.evaluate(() => [...document.querySelectorAll('svg path')].map((el) => el.getAttribute('d')).filter((d) => d?.length > 300).join());
+/** What Mo looks like right now. */
+const figure = async (page) => (await page.locator('canvas').first().screenshot()).toString('base64');
 
 async function offlineAndReset(browser) {
   const p = await phone(browser);
   p.page.on('dialog', (d) => d.accept());
   const email = `reset-${Date.now()}@example.com`;
-  await p.page.goto(URL); await p.see('Train your body. Master your skills.', 60000);
+  await p.page.goto(URL); await p.see('Hi, I’m Mo. Let’s move.', 60000);
   await onboard(p);
   await p.see('Start the Body Check');
   await p.tap('Profile and settings'); await p.tap(/^Back up your training/); await p.tap('Create an account instead');
@@ -35,7 +36,7 @@ async function offlineAndReset(browser) {
 
   await p.context.setOffline(true);
   await p.tap('Go to Today');
-  await p.tap(/250/);
+  await p.tap('Add 250 millilitres of water');
   ok(await p.see('Water: 0.25 of 2.5 litres'), 'logging works without internet');
   await p.tap('Profile and settings'); await p.tap(/^Account/); await p.tap('Sync now');
   ok(await p.see('Not finished', 20000), 'the app says that sync did not finish');
@@ -64,7 +65,7 @@ async function offlineAndReset(browser) {
 async function motion(browser) {
   for (const reducedMotion of ['no-preference', 'reduce']) {
     const p = await phone(browser, { reducedMotion });
-    await p.page.goto(URL); await p.see('Train your body. Master your skills.', 60000); await wait(600);
+    await p.page.goto(URL); await p.see('Hi, I’m Mo. Let’s move.', 60000); await wait(600);
     const before = await figure(p.page); await wait(350);
     const moved = before !== await figure(p.page);
     ok(before && moved === (reducedMotion === 'no-preference'), reducedMotion === 'reduce' ? 'the figure stands still when motion is reduced' : 'the figure moves');
@@ -74,12 +75,12 @@ async function motion(browser) {
 
 async function runLog(browser) {
   const p = await phone(browser);
-  await p.page.goto(URL); await p.see('Train your body. Master your skills.', 60000);
+  await p.page.goto(URL); await p.see('Hi, I’m Mo. Let’s move.', 60000);
   await onboard(p);
   await p.see('Start the Body Check');
   await p.page.goto(`${URL}/progress`); ok(await p.see('Your history starts with one entry'), 'an empty history says what to do'); await p.shot('50-progress-empty');
   await p.page.goto(`${URL}/nowhere`); ok(await p.see('This page doesn’t exist'), 'an unknown link explains itself'); await p.shot('51-unknown');
-  await p.tap('Go to Today'); await p.tap('Log a run');
+  await p.tap('Go to Today'); await p.tap('Log something'); await p.tap('Log a run');
   await p.fill('minutes', 22); await p.fill('distance', 2.9); await p.shot('52-run');
   await p.tap('Save this run');
   ok(await p.see('22 minutes, 2.9 km'), 'a run is saved with its time and distance'); await p.shot('53-run-saved');

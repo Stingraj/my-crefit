@@ -1,26 +1,35 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/design/theme';
 import { font } from '@/design/tokens';
 import { Icon, type IconName } from '@/design/ui';
+import { useRepo } from '@/db';
+import { MoFace } from '@/mo/Mo';
 
-const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Today', icon: 'today' }, { name: 'train', title: 'Train', icon: 'train' }, { name: 'skills', title: 'Skills', icon: 'skills' },
+const TABS: { name: string; title: string; icon: IconName | null }[] = [
+  { name: 'index', title: 'Today', icon: 'today' }, { name: 'train', title: 'Train', icon: 'train' }, { name: 'coach', title: 'Coach', icon: null },
   { name: 'food', title: 'Food', icon: 'food' }, { name: 'progress', title: 'Progress', icon: 'progress' },
 ];
 
 export default function TabsLayout() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { data: profile } = useRepo((repo) => repo.profile());
   return (
     <Tabs screenOptions={{
-      headerShown: false, tabBarActiveTintColor: theme.ink, tabBarInactiveTintColor: theme.soft,
-      tabBarStyle: { backgroundColor: theme.background, borderTopColor: theme.track, elevation: 0, height: 62 + insets.bottom, paddingTop: 5 },
-      tabBarLabelStyle: { fontFamily: font.medium, fontSize: 12, lineHeight: 17 }, tabBarAllowFontScaling: false, sceneStyle: { backgroundColor: theme.background },
+      headerShown: false, tabBarActiveTintColor: theme.hue.train.text, tabBarInactiveTintColor: theme.soft, tabBarHideOnKeyboard: true,
+      tabBarStyle: { backgroundColor: theme.card, borderTopColor: theme.track, elevation: 0, height: 64 + insets.bottom, paddingTop: 6 },
+      tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 12, lineHeight: 16 }, tabBarAllowFontScaling: false, sceneStyle: { backgroundColor: theme.background },
     }}>
       {TABS.map((tab) => (
-        <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title, tabBarIcon: ({ color, focused }) => <Icon name={tab.icon} color={color as string} width={focused ? 2.8 : 2} /> }} />
+        <Tabs.Screen key={tab.name} name={tab.name} options={{
+          title: tab.icon ? tab.title : (profile?.coach_name ?? tab.title),
+          tabBarAccessibilityLabel: tab.icon ? tab.title : 'Coach',
+          tabBarIcon: ({ color, focused }) => (tab.icon ? <Icon name={tab.icon} color={color as string} width={focused ? 2.6 : 2} />
+            : <View style={{ marginTop: -26, borderWidth: 4, borderColor: theme.card, borderRadius: 40 }}><View style={{ borderWidth: 3, borderColor: focused ? theme.accent : theme.sun, borderRadius: 36 }}><MoFace size={50} background={theme.sun} mood={focused ? 'joy' : 'happy'} /></View></View>),
+        }} />
       ))}
     </Tabs>
   );

@@ -1,6 +1,8 @@
-import { AnekLatin_400Regular } from '@expo-google-fonts/anek-latin/400Regular';
-import { AnekLatin_500Medium } from '@expo-google-fonts/anek-latin/500Medium';
-import { AnekLatin_600SemiBold } from '@expo-google-fonts/anek-latin/600SemiBold';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -20,10 +22,7 @@ import '@/device/gpsTask';
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [fontsReady, fontError] = useFonts({
-    AnekLatin_400Regular, AnekLatin_500Medium, AnekLatin_600SemiBold,
-    AnekLatinExpanded_600SemiBold: require('@assets/fonts/AnekLatinExpanded-SemiBold.ttf'),
-  });
+  const [fontsReady, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
   const [opened, setOpened] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -68,7 +67,10 @@ function Screens() {
           <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
           <Stack.Screen name="ladder/[id]" />
           <Stack.Screen name="step/[id]" />
-          <Stack.Screen name="coach" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="workout/[id]" />
+          <Stack.Screen name="sleep" />
+          <Stack.Screen name="food/add" />
+          <Stack.Screen name="why" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
           <Stack.Screen name="device-check" />
