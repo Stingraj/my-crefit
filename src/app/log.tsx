@@ -13,6 +13,7 @@ import { addDays, dayLabel } from '@/domain/dates';
 import { EMPTY_SET } from '@/domain/evidence';
 import { sessionMinutes } from '@/domain/today';
 import { readLibrary, useToday } from '@/lib/history';
+import { useLeaveForm } from '@/lib/leave';
 
 /** Types in a workout that already happened, or corrects a saved one. */
 export default function LogScreen() {
@@ -47,6 +48,7 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const back = useLeaveForm({ title, day, minutes, sets: groups.map((g) => [g.exercise.id, g.sets.map(values)]) });
 
   if (picking) return <ExercisePicker library={library} title="What did you do?" hide={groups.map((g) => g.exercise.id)} onClose={() => setPicking(false)} onPick={(exercise) => { setGroups([...groups, { exercise, sets: [firstSet(exercise)] }]); setPicking(false); }} />;
 
@@ -71,7 +73,7 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
   };
 
   return (
-    <Screen onBack={goBack} title={session ? 'Edit session' : 'Log a past workout'}
+    <Screen onBack={back} title={session ? 'Edit session' : 'Log a past workout'}
       footer={
         <>
           {message ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">{message}</Text> : null}

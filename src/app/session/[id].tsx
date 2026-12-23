@@ -18,6 +18,7 @@ import { amountOf, EMPTY_SET, setText } from '@/domain/evidence';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { readLibrary } from '@/lib/history';
+import { useBackButton } from '@/lib/leave';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -91,6 +92,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     await (await getRepo()).deleteSession(session.id);
     goBack();
   });
+
+  useBackButton(() => void close());
 
   if (adding) return <ExercisePicker library={library} title="Add an exercise" hide={session.plan.map((p) => p.step_id)} onClose={() => setAdding(false)} onPick={(e) => void add(e)} />;
   if (hurting) return <Hurting step={step} onBack={() => setHurting(false)} onDone={() => void (last ? finish() : move())} />;
@@ -230,6 +233,7 @@ function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number;
 
 function Hurting({ step, onBack, onDone }: { step: Exercise; onBack: () => void; onDone: () => void }) {
   const { data: profile } = useRepo((repo) => repo.profile());
+  useBackButton(onBack);
   const [chosen, setChosen] = useState<(typeof PARTS)[number]['value'][]>([]);
   const save = async () => {
     if (chosen.length && profile) await (await getRepo()).saveProfile({ pain_areas: [...new Set([...profile.pain_areas, ...chosen])] });

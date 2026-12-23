@@ -12,7 +12,8 @@ const gone = async (p, name) => { await p.page.waitForTimeout(600); return !(awa
 
 async function offlinePhone(browser) {
   const p = await phone(browser);
-  p.page.on('dialog', (d) => d.accept());
+  p.asked = [];
+  p.page.on('dialog', (d) => { p.asked.push(d.message()); return d.accept(); });
   await p.page.goto(URL, { timeout: 180000 });
   await p.see('Train your body. Master your skills.', 120000);
   await onboard(p);
@@ -31,6 +32,10 @@ async function records(browser) {
     await p.fill('Diamond push-up set 1, reps', reps[0]);
     for (let i = 1; i < reps.length; i++) { await p.tap('Add a set'); await p.fill(`Diamond push-up set ${i + 1}, reps`, reps[i]); }
   };
+  await p.tab('Train'); await p.tap('Log a past workout'); await p.tap('Go back'); ok(!p.asked.length, 'an untouched form closes without a question');
+  await p.tap('Log a past workout'); await p.tap('A week earlier'); await p.tap('Add an exercise'); await p.tap('Go back');
+  ok(await p.see('How long did it take?'), 'leaving the exercise list returns to the form'); await p.tap('Go back');
+  ok(p.asked.some((q) => q.startsWith('Leave without saving?')), 'a changed form asks before it is lost');
   await log(5, [6, 5]); await p.tap('Save workout'); ok(await p.see('Your first record here'), 'a past workout is saved'); await p.tap('Done');
   await log(1, [80, 7]); await p.shot('63-log'); await p.tap('Save workout');
   ok(await p.see('New best: 80 reps, up from 6'), 'a mistyped set becomes a record');

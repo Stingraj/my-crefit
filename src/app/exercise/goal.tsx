@@ -11,6 +11,7 @@ import { space } from '@/design/tokens';
 import { Button, goBack, Screen, Text } from '@/design/ui';
 import { describeRule } from '@/domain/evidence';
 import { useHistory } from '@/lib/history';
+import { useLeaveForm } from '@/lib/leave';
 
 export default function GoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,12 +25,13 @@ export default function GoalScreen() {
 function Editor({ exercise, standard }: { exercise: Exercise; standard: Rule }) {
   const [rule, setRule] = useState(exercise.rule);
   const [failed, setFailed] = useState(false);
+  const back = useLeaveForm(rule);
   const save = async (next: Rule | null) => {
     try { await (await getRepo()).saveSkillGoal(exercise.id, next); goBack(); } catch { setFailed(true); }
   };
   const changed = JSON.stringify(cleanRule(rule, exercise.measure)) !== JSON.stringify(cleanRule(standard, exercise.measure));
   return (
-    <Screen onBack={goBack} title={`What counts for ${exercise.title.toLowerCase()}?`}
+    <Screen onBack={back} title={`What counts for ${exercise.title.toLowerCase()}?`}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your change wasn’t saved. Try again.</Text> : null}

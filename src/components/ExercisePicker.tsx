@@ -5,10 +5,12 @@ import { CATEGORIES, type Exercise, type Library } from '@/content/library';
 import { LEVELS } from '@/content/path';
 import { space } from '@/design/tokens';
 import { Field, Row, Screen, Section, Text } from '@/design/ui';
+import { useBackButton } from '@/lib/leave';
 
 /** Finds one exercise by name or by category. Takes over the screen until something is chosen. */
 export function ExercisePicker({ library, hide = [], title, onPick, onClose }: { library: Library; hide?: readonly string[]; title: string; onPick: (exercise: Exercise) => void; onClose: () => void }) {
   const [search, setSearch] = useState('');
+  useBackButton(onClose);
   const words = search.trim().toLowerCase();
   const list = library.all.filter((e) => !hide.includes(e.id) && (!words || e.title.toLowerCase().includes(words)));
   return (

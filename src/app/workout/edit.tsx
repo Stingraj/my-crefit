@@ -13,6 +13,7 @@ import { Button, Field, goBack, IconButton, Screen, Text } from '@/design/ui';
 import { planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { readLibrary } from '@/lib/history';
+import { useLeaveForm } from '@/lib/leave';
 
 export default function EditWorkout() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -28,6 +29,7 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
   const [plan, setPlan] = useState<PlanItem[]>(() => (workout?.plan ?? []).filter((p) => library.find(p.step_id)));
   const [picking, setPicking] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const back = useLeaveForm({ title, plan });
 
   if (picking) return <ExercisePicker library={library} title="Add an exercise" hide={plan.map((p) => p.step_id)} onClose={() => setPicking(false)} onPick={(e) => { setPlan([...plan, planItem(e)]); setPicking(false); }} />;
 
@@ -48,7 +50,7 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
   };
 
   return (
-    <Screen onBack={goBack} title={workout ? 'Edit workout' : 'Build a workout'}
+    <Screen onBack={back} title={workout ? 'Edit workout' : 'Build a workout'}
       footer={
         <>
           {state === 'failed' ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">The workout wasn’t saved. Try again.</Text> : null}

@@ -11,6 +11,7 @@ import { getRepo, useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Choice, Field, goBack, Screen, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
+import { useLeaveForm } from '@/lib/leave';
 
 const MEASURES: { value: Measure; label: string; detail: string }[] = [
   { value: 'attempts', label: 'Tries', detail: 'Clean or missed' }, { value: 'reps', label: 'Reps', detail: 'How often' },
@@ -33,6 +34,7 @@ export default function EditExercise() {
 function Form({ id, start, used }: { id: string | null; start: Draft; used: boolean }) {
   const [draft, setDraft] = useState(start);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
+  const back = useLeaveForm(draft);
   const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const word = draft.is_skill ? 'skill' : 'exercise';
 
@@ -51,7 +53,7 @@ function Form({ id, start, used }: { id: string | null; start: Draft; used: bool
   };
 
   return (
-    <Screen onBack={goBack} title={id ? `Edit ${start.title}` : draft.is_skill ? 'Add a skill' : 'Create an exercise'}
+    <Screen onBack={back} title={id ? `Edit ${start.title}` : draft.is_skill ? 'Add a skill' : 'Create an exercise'}
       footer={
         <>
           {state === 'failed' ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">The {word} wasn’t saved. Try again.</Text> : null}
