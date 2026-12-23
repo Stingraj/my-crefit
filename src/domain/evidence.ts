@@ -92,7 +92,12 @@ export type BestSet = { amount: number; kg: number | null; day: Day };
 /** Your record for one exercise: the heaviest weight first, then the most in one set. */
 export function recordOf(step: Step, sets: readonly (SetEntry & { kg: number | null })[]): BestSet | null {
   const mine = sets.filter((s) => s.step_id === step.id);
-  const heavy = Math.max(0, ...mine.map((s) => s.kg ?? 0));
-  const best = bestOf(step, heavy ? mine.filter((s) => s.kg === heavy) : mine);
-  return best ? { amount: best.amount, day: best.day, kg: heavy || null } : null;
+  for (const kg of [...new Set(mine.map((s) => s.kg ?? 0))].sort((a, b) => b - a)) {
+    const best = bestOf(step, mine.filter((s) => (s.kg ?? 0) === kg));
+    if (best) return { amount: best.amount, day: best.day, kg: kg || null };
+  }
+  return null;
 }
+
+/** More weight always counts as better, then more reps, time or distance. */
+export const beats = (now: BestSet, old: BestSet) => (now.kg ?? 0) > (old.kg ?? 0) || (now.kg === old.kg && now.amount > old.amount);

@@ -15,7 +15,7 @@ import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, Card, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
-import { amountOf, formatAmount, recordOf } from '@/domain/evidence';
+import { amountOf, beats, formatAmount, recordOf, type BestSet } from '@/domain/evidence';
 import { confirm } from '@/lib/confirm';
 import { Mo, type Mood, type MoveName } from '@/mo/Mo';
 
@@ -46,7 +46,10 @@ function Player({ session, all }: { session: Session; all: TrainingSet[] }) {
   const last = index === session.plan.length - 1;
   const total = session.plan.reduce((n, p) => n + needed(p), 0);
   const count = session.plan.reduce((n, p) => n + Math.min(needed(p), setsFor(sets, p).length), 0);
-  const record = recordOf(step, all.filter((s) => s.session_id !== session.id));
+  const old = recordOf(step, all.filter((s) => s.session_id !== session.id));
+  const now = recordOf(step, all.filter((s) => s.session_id === session.id));
+  const say = (r: BestSet) => formatAmount(step, r.amount) + (r.kg ? ` with ${r.kg} kg` : '');
+  const record = now && (!old || beats(now, old)) ? `${old ? 'New record' : 'Your first record'}: ${say(now)}` : old ? `Record to beat: ${say(old)}` : 'No record yet. Your first set makes one.';
   // He cheers for a moment after every set.
   const [cheer, setCheer] = useState(false);
   useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2200); return () => clearTimeout(t); }, [cheer]);
@@ -95,11 +98,11 @@ function Player({ session, all }: { session: Session; all: TrainingSet[] }) {
       <Text kind="label" tone="soft" style={{ marginTop: space.m }}>Exercise {index + 1} of {session.plan.length}</Text>
       <Text kind="title">{step.title}</Text>
       <Text>{targetText(step, item)}</Text>
-      <Text tone="soft">{record ? `Record to beat: ${formatAmount(step, record.amount)}${record.kg ? ` with ${record.kg} kg` : ''}` : 'No record yet. Your first set makes one.'}</Text>
+      <Text tone="soft">{record}</Text>
 
       <Card style={styles.work}>
         {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={() => setRestUntil(null)} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} lastKg={done.at(-1)?.kg ?? record?.kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} onSave={save} />}
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} lastKg={done.at(-1)?.kg ?? old?.kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} onSave={save} />}
       </Card>
 
       {done.length ? (

@@ -96,7 +96,7 @@ async function assets() {
   const big = (o) => page.evaluate((x) => window.shot(x), { move: 'idle', spin: -0.1, width: 1024, height: 1024, ...o });
   save(path.join(root, 'assets/icon.png'), await big({ background: '#FFE2C4', zoom: { from: [0, 1.4, 3.35], to: [0, 1.36, 0] } }));
   save(path.join(root, 'assets/android-icon-foreground.png'), await big({ zoom: { from: [0, 1.42, 4.9], to: [0, 1.38, 0] } }));
-  save(path.join(root, 'assets/splash-icon.png'), await big({ zoom: { from: [0, 1.42, 3.4], to: [0, 1.38, 0] } }));
+  save(path.join(root, 'assets/splash-icon.png'), await big({ move: 'wave', zoom: { from: [0, 1.05, 6.4], to: [0, 0.98, 0] } }));
   save(path.join(root, 'assets/favicon.png'), await big({ width: 96, height: 96, zoom: { from: [0, 1.42, 3.05], to: [0, 1.38, 0] } }));
   // One flat shape for Android's single-colour icons.
   save(path.join(root, 'assets/android-icon-monochrome.png'), await page.evaluate(async (url) => {

@@ -14,6 +14,8 @@ const FIT = { overhead_squat: 1, overhead_reach: 1, forward_fold: 1, balance_lef
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
 const history = (h: Partial<History>): History => ({ ...EMPTY_HISTORY, checks: [check(FIT)], today: TODAY, ...h });
 
+const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null });
+
 describe('coach', () => {
   it('asks for a Body Check instead of guessing a level', () => {
     const advice = decide(history({ checks: [] }));
@@ -78,11 +80,19 @@ describe('coach', () => {
   });
 
   it('reviews a session against earlier ones', () => {
-    const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null });
     const first = [set('pull-2', '2026-03-01', { reps: 4 })];
     const next = [...first, set('pull-2', '2026-03-04', { reps: 6 }), set('pull-2', '2026-03-04', { reps: 7 })];
     expect(sessionReview(session('2026-03-01'), first)).toEqual([{ title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false }]);
     expect(sessionReview(session('2026-03-04'), next)).toEqual([{ title: 'Pull-up', detail: 'New best: 7 reps, up from 4', record: true }]);
     expect(sessionReview(session('2026-03-01'), next)[0]!.record).toBe(false);
+  });
+
+  it('counts a heavier weight as a new best, even with fewer reps', () => {
+    const light = set('row', '2026-03-01', { reps: 12, kg: 10 });
+    const heavy = set('row', '2026-03-04', { reps: 8, kg: 12.5 });
+    expect(sessionReview(session('2026-03-04'), [light, heavy])).toEqual([{ title: 'Bent-over row', detail: 'New best: 8 reps with 12.5 kg, up from 10 kg', record: true }]);
+    expect(sessionReview(session('2026-03-04'), [heavy, { ...light, session_id: 'x' }, set('row', '2026-03-04', { reps: 20, kg: 10 })])[0]!.detail).toContain('12.5 kg');
+    // A heavier try that went wrong doesn't hide the good ones.
+    expect(sessionReview(session('2026-03-01'), [light, set('row', '2026-03-01', { reps: 0, kg: 20 })])[0]!.detail).toContain('12 reps with 10 kg');
   });
 });

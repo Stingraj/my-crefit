@@ -17,7 +17,7 @@
     "android": {
       "package": "com.stingraj.motion",
       "adaptiveIcon": {
-        "backgroundColor": "#1A2148",
+        "backgroundColor": "#FFE2C4",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -51,10 +51,10 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#F5F7FA",
+          "backgroundColor": "#FAF6F0",
           "dark": {
-            "image": "./assets/splash-icon-dark.png",
-            "backgroundColor": "#0E1330"
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#12100E"
           }
         }
       ],
