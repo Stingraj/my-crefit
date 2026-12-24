@@ -11,7 +11,6 @@ import { Waiting } from '@/components/State';
 import { focusTint } from '@/components/workout';
 import { comboMove } from '@/content/combos';
 import { EXPERT } from '@/content/expert';
-import { FOOD_BY_ID } from '@/content/foods';
 import { findWorkout } from '@/content/workouts';
 import { getRepo, useRepo, type ChatMessage } from '@/db';
 import { getSetting } from '@/db/settings';
@@ -24,6 +23,8 @@ import { decide, type History } from '@/domain/today';
 import { buildWorkout } from '@/domain/workouts';
 import { askAi } from '@/lib/ai';
 import { confirm } from '@/lib/confirm';
+import { asMeal, ideaPrice } from '@/domain/food';
+import { bookOf } from '@/domain/kitchen';
 import { useHistory } from '@/lib/history';
 import { Mo, MoFace, MoPicture, type Mood, type MoveName } from '@/mo/Mo';
 
@@ -147,7 +148,15 @@ function ChatCard({ card, history }: { card: Card; history: History }) {
     case 'workout': return workout(card.id, card.id);
     case 'week': return <View style={{ gap: space.s }}>{card.ids.map((id, i) => workout(id, `${id}${i}`))}</View>;
     case 'exercise': { const step = history.library.find(card.id); return step ? link(<Thumb move={step.move} size={52} />, step.title, step.own ? 'Open it' : 'See Mo do it', () => router.push(`/exercise/${step.id}`)) : null; }
-    case 'food': return <View style={{ gap: space.s }}>{card.ids.flatMap((id) => { const f = FOOD_BY_ID.get(id); return f ? [link(<FoodIcon look={f.look} size={52} />, f.name, `${f.kcal} kcal, ${Math.round(f.protein)} g protein, ₹${f.price}`, () => router.push('/food'))] : []; })}</View>;
+    case 'food': {
+      const book = bookOf(history.kitchen);
+      return <View style={{ gap: space.s }}>{card.ids.flatMap((id, i) => {
+        const food = book.food(id), servings = card.servings?.[i] ?? 1;
+        if (!food) return [];
+        const x = asMeal(food, 'lunch', servings);
+        return [link(<FoodIcon look={food.look} size={52} />, food.name, `${servings === 1 ? '' : `${servings} servings, `}${x.kcal} kcal, ${Math.round(x.protein)} g protein, ₹${ideaPrice({ food, servings })}`, () => router.push('/food'))];
+      })}</View>;
+    }
     case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => { void getRepo().then((r) => r.addWater(250)); bump('success'); }} />;
     case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
     case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;

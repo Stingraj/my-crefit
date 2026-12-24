@@ -50,6 +50,27 @@ describe('opening the app during a run', () => {
     expect(mockPhone.measuring).toBe(true);
   });
 
+  it('starts measuring again by itself after less than a minute', async () => {
+    await startRecording('run', 'run-easy', null);
+    await test.repo.addFixes(fixes(START, 60));
+    restart();
+    mockPhone.measuring = false; // The phone closed everything.
+    at(START + 100_000);
+    await open();
+    expect(mockPhone.measuring).toBe(true);
+    expect(await test.repo.track()).toMatchObject({ stopped_at: null, legs: [{ ended_at: null }] });
+  });
+
+  it('stops after a short interruption when GPS doesn’t start again', async () => {
+    await startRecording('run', 'run-easy', null);
+    await test.repo.addFixes(fixes(START, 60));
+    restart();
+    Object.assign(mockPhone, { measuring: false, fail: true });
+    at(START + 100_000);
+    await open();
+    expect(await test.repo.track()).toMatchObject({ stopped_at: START + 59_000 });
+  });
+
   it('waits for positions that were held back while the screen was locked', async () => {
     await startRecording('run', 'run-easy', null);
     await test.repo.addFixes(fixes(START, 60));

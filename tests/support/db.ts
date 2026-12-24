@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createDb } from '@/db/queue';
 import { STANDARD } from '@/content/library';
 import { createRepo, type Profile } from '@/db/repo';
+import { EMPTY_KITCHEN } from '@/domain/kitchen';
 import type { History } from '@/domain/today';
 import { migrate } from '@/db/schema';
 
@@ -36,4 +37,4 @@ export const SAVED_PROFILE: Profile = {
 };
 
 /** Someone with a profile and nothing saved yet. */
-export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], running: { plans: [], goals: [], challenges: [], shoes: [] }, official: [] };
+export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], running: { plans: [], goals: [], challenges: [], shoes: [] }, official: [], kitchen: EMPTY_KITCHEN };

@@ -79,8 +79,38 @@ export const COMBOS = `
     unit TEXT NOT NULL, value REAL NOT NULL, lower_wins INTEGER NOT NULL DEFAULT 0, beat REAL, day TEXT, note TEXT NOT NULL DEFAULT '', ready TEXT NOT NULL DEFAULT '[]');
   `;
 
-/** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
+/** Friends. */
+export const ACTIVITY_SHARES = `
+  -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
+  CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
+  `;
+
+/** Whether standing still stops the clock, and how many kilometres the voice has already said. */
+export const AUTO_PAUSE = `
+  ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;
+  `;
+
+/** Your own foods and prices, the meals you planned, and what you ticked on the shopping list. */
+export const KITCHEN = `
+  -- A food with typed numbers, or a recipe. A recipe is worked out from its ingredients, so its numbers stay empty here.
+  CREATE TABLE own_foods (${synced},
+    name TEXT NOT NULL, serving TEXT NOT NULL DEFAULT '1 serving', slots TEXT NOT NULL DEFAULT '[]', portions REAL NOT NULL DEFAULT 1,
+    kcal REAL, protein REAL, carbs REAL, fat REAL, price REAL, recipe TEXT NOT NULL DEFAULT '[]');
+
+  -- What you pay for one pack. The pack is in grams, millilitres or pieces, like the ingredient.
+  CREATE TABLE food_prices (${synced}, ingredient_id TEXT NOT NULL, pack REAL NOT NULL, price REAL NOT NULL);
+
+  -- The shopping list is not stored. It is added up from these meals.
+  CREATE TABLE planned_meals (${synced}, day TEXT NOT NULL, meal TEXT NOT NULL, food_id TEXT NOT NULL, servings REAL NOT NULL DEFAULT 1);
+  CREATE TABLE shopping_marks (${synced}, ingredient_id TEXT NOT NULL, state TEXT NOT NULL);
+  `;
+
+/** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. `table.column` asks for a column. */
 type Migration = string | Record<string, string>;
+
+/** Test apps with Friends, with walks and with the shopping list numbered their versions the same way. Each phone gets what it is missing. */
+const LATEST: Migration = { sleep_logs: DAILY_COACH, shoes: RUNNING, activity_shares: ACTIVITY_SHARES, 'tracks.auto_pause': AUTO_PAUSE, own_foods: KITCHEN };
 
 const MIGRATIONS: Migration[] = [
   `
@@ -134,6 +164,9 @@ const MIGRATIONS: Migration[] = [
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
   { shoes: RUNNING },
+  // Twice, because some of those test apps had already counted one version further.
+  LATEST,
+  LATEST,
   { official_records: COMBOS },
 ];
 
@@ -145,6 +178,7 @@ export const SYNCED = {
   shoes: { json: [], bool: [] },
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
+  activity_shares: { json: ['results'], bool: [] },
   water_logs: { json: [], bool: [] },
   sleep_logs: { json: [], bool: [] },
   meal_logs: { json: [], bool: [] },
@@ -159,6 +193,10 @@ export const SYNCED = {
   run_challenges: { json: [], bool: [] },
   outings: { json: ['splits', 'efforts'], bool: [] },
   official_records: { json: ['ready'], bool: ['lower_wins'] },
+  own_foods: { json: ['slots', 'recipe'], bool: [] },
+  food_prices: { json: [], bool: [] },
+  planned_meals: { json: [], bool: [] },
+  shopping_marks: { json: [], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;
@@ -172,7 +210,8 @@ export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> 
       const step = MIGRATIONS[version]!;
       if (typeof step === 'string') await tx.exec(step);
       else for (const [table, sql] of Object.entries(step)) {
-        const known = await tx.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table]);
+        const [name, column] = table.split('.');
+        const known = await tx.all(column ? 'SELECT name FROM pragma_table_info(?) WHERE name = ?' : "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", column ? [name!, column] : [name!]);
         if (!known.length) await tx.exec(sql);
       }
       await tx.exec(`PRAGMA user_version = ${version + 1}`);

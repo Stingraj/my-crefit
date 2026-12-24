@@ -95,11 +95,15 @@ function Screens() {
           <Stack.Screen name="running/shoe" options={{ gestureEnabled: false }} />
           <Stack.Screen name="sleep" />
           <Stack.Screen name="food/add" />
+          <Stack.Screen name="food/own" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="food/plan" />
+          <Stack.Screen name="food/list" />
           <Stack.Screen name="why" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
           <Stack.Screen name="profile/location" />
           <Stack.Screen name="device-check" />
+          <Stack.Screen name="friends" />
         </Stack.Protected>
         <Stack.Screen name="account" />
         <Stack.Screen name="auth-callback" />

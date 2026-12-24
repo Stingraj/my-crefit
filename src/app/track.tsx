@@ -12,21 +12,22 @@ import { areasOf, type Exercise } from '@/content/library';
 import { getRepo, useRepo, type Track } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space } from '@/design/tokens';
-import { Button, Choice, goBack, Icon, IconButton, Screen, Section, Stroke, tap, Text } from '@/design/ui';
+import { Button, Card, Choice, goBack, Icon, IconButton, Screen, Section, Segments, Stroke, tap, Text, Toggle } from '@/design/ui';
+import { useSetting } from '@/db/settings';
 import { access, ask, watch, type Access, type Spot } from '@/device/tracking';
 import { clock } from '@/domain/dates';
 import { allProgress, describePlan, planItem, type History } from '@/domain/today';
 import { formatAmount, km } from '@/domain/evidence';
 import { kmh, outdoorKind, pace, WORDS } from '@/domain/outings';
 import { logStep, runToday } from '@/domain/runPlan';
-import { countedSeconds, hasSignal, isAway, speedNow, topSpeed, type Kind } from '@/domain/track';
+import { countedSeconds, hasSignal, isAway, isResting, KINDS, speedNow, topSpeed, usesSpeed, type Kind } from '@/domain/track';
 import { targetFor } from '@/domain/workouts';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
 import { discardRecording, finishRecording, pauseRecording, resumeRecording, startRecording, useTrace } from '@/lib/recording';
 import { RouteMap } from '@/map/RouteMap';
 
-/** Records a run or skate with GPS. Leaving this screen does not stop it. */
+/** Records a run, walk, ride or skate with GPS. Leaving this screen does not stop it. */
 export default function TrackScreen() {
   const params = useLocalSearchParams<{ kind?: Kind; step?: string; session?: string }>();
   const { data: history, error, retry } = useHistory();
@@ -36,16 +37,19 @@ export default function TrackScreen() {
   const progress = allProgress(history);
   const day = runToday(history);
   const current = (kind: Kind) => {
-    if (kind === 'run' && day) return history.library.find(logStep(day))!;
-    const { ladder, current: i } = progress[WORDS[kind].ladder];
-    return history.library.find(ladder.steps[i].id)!;
+    if (kind === 'run' && day) return history.library.find(logStep(day));
+    const id = WORDS[kind].ladder; // Walks and rides have no path with steps.
+    return id ? history.library.find(progress[id].ladder.steps[progress[id].current].id) : null;
   };
-  if (track) return <Recording key={track.id} track={track} history={history} trick={current('skate')} onClosing={setClosing} />;
-  const kind = params.kind === 'skate' ? 'skate' : 'run';
-  return <Ready kind={kind} history={history} ladderStep={current(kind)} fixed={params.step} session={params.session ?? null} />;
+  if (track) return <Recording key={track.id} track={track} history={history} trick={current('skate')!} onClosing={setClosing} />;
+  return <Ready first={KINDS.find((k) => k === params.kind) ?? 'run'} history={history} current={current} fixed={params.step} session={params.session ?? null} />;
 }
 
-function Ready({ kind, history, ladderStep, fixed, session }: { kind: Kind; history: History; ladderStep: Exercise; fixed?: string; session: string | null }) {
+function Ready({ first, history, current, fixed, session }: { first: Kind; history: History; current: (kind: Kind) => Exercise | null; fixed?: string; session: string | null }) {
+  const [kind, setKind] = useState(first);
+  // On a skateboard you stand still between tricks, and that is part of the session.
+  const [autoPause, setAutoPause] = useSetting(`autoPause:${kind}`, kind !== 'skate');
+  const [voice, setVoice] = useSetting('voice', true);
   const [state, setState] = useState<Access | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,8 +58,10 @@ function Ready({ kind, history, ladderStep, fixed, session }: { kind: Kind; hist
   const { width } = useWindowDimensions();
   const { one } = WORDS[kind];
   const { library } = history;
-  const choices = fixed ? [library.find(fixed)!] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
-  const [step, setStep] = useState((choices.find((e) => e.id === ladderStep.id) ?? choices[0]!).id);
+  const ladderStep = current(kind);
+  const choices = fixed ? [library.find(fixed)!] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep?.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
+  const [picked, setPicked] = useState('');
+  const step = (choices.find((e) => e.id === picked) ?? choices.find((e) => e.id === ladderStep?.id) ?? choices[0]!).id;
 
   // Someone may come back from the phone's settings with a different answer.
   useEffect(() => {
@@ -71,7 +77,7 @@ function Ready({ kind, history, ladderStep, fixed, session }: { kind: Kind; hist
   const start = async () => {
     setBusy(true);
     setFailed(false);
-    try { await startRecording(kind, step, session); tap('success'); } catch { setFailed(true); setBusy(false); }
+    try { await startRecording(kind, step, session, autoPause); tap('success'); } catch { setFailed(true); setBusy(false); }
   };
   const good = spot?.accuracy != null && spot.accuracy <= 20;
 
@@ -86,6 +92,7 @@ function Ready({ kind, history, ladderStep, fixed, session }: { kind: Kind; hist
         </>
       )}>
       <Text kind="title" style={{ marginTop: space.xl, marginBottom: space.s }}>Start a {one}</Text>
+      {fixed ? null : <View style={{ marginBottom: space.l }}><Segments options={KINDS.map((k) => ({ value: k, label: WORDS[k].title }))} value={kind} onChange={setKind} /></View>}
       {state === 'ok' ? (
         <Text accessibilityLiveRegion="polite">
           {!spot ? 'Finding GPS. This works best outside, with a clear view of the sky.'
@@ -108,8 +115,14 @@ function Ready({ kind, history, ladderStep, fixed, session }: { kind: Kind; hist
 
       {choices.length > 1 && state === 'ok' ? (
         <Section title="What are you doing?">
-          <Choice options={choices.map((e) => ({ value: e.id, label: e.title, detail: goalText(e, targetFor(e, history)) }))} selected={[step]} onToggle={setStep} />
+          <Choice options={choices.map((e) => ({ value: e.id, label: e.title, detail: goalText(e, targetFor(e, history)) }))} selected={[step]} onToggle={setPicked} />
         </Section>
+      ) : null}
+      {state === 'ok' ? (
+        <Card style={{ marginTop: space.l, paddingVertical: space.xs }}>
+          <Toggle title="Auto-pause" detail="Time stops while you stand still" value={autoPause} onChange={setAutoPause} />
+          <Toggle title="Voice" detail={`Says your time and ${usesSpeed(kind) ? 'speed' : 'pace'} every kilometre`} value={voice} onChange={setVoice} last />
+        </Card>
       ) : null}
     </Screen>
   );
@@ -165,6 +178,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
   const signal = hasSignal(trace, legs, now);
   const average = pace(trace.metres, seconds);
   const top = kind === 'skate' ? topSpeed(trace) : null;
+  const resting = isResting(trace, legs);
   // A planned run has its own distance or time.
   const planned = guided?.plan.find((p) => p.step_id === track.step_id);
   const aim = step ? planned?.amount ?? targetFor(step, history) : 0;
@@ -206,6 +220,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
     : !on ? 'Paused. Moving now isn’t counted.'
       : blocked ? BLOCKED[blocked]
       : isAway(trace) ? `Too fast for a ${one}. This part isn’t counted, neither its distance nor its time.`
+      : resting ? 'Paused by itself. Move on and your time runs again.'
       : signal ? ''
         : trace.signal[legs.length - 1] ? 'No GPS signal. Time goes on, and the distance continues when the signal is back.' : 'Finding GPS. Your time is running.';
   const tried = library.find(chosen ?? track.tries.at(-1)?.step_id ?? '') ?? trick;
@@ -229,7 +244,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
         {planned?.note ? <Text center>{planned.note}</Text> : null}
         <View style={styles.figures}>
           <Figure value={clock(Math.floor(seconds))} label="time" />
-          {kind === 'run' ? (
+          {!usesSpeed(kind) ? (
             <>
               <Figure value={speed && speed > 0.5 ? clock(1000 / speed) : '–'} label="per km now" />
               <Figure value={average ? clock(average) : '–'} label="per km average" />
@@ -237,7 +252,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
           ) : (
             <>
               <Figure value={speed === null ? '–' : (speed * 3.6).toFixed(1)} label="km/h now" />
-              <Figure value={top ? (top * 3.6).toFixed(1) : '–'} label="top km/h" />
+              {kind === 'ride' ? <Figure value={average ? (3600 / average).toFixed(1) : '–'} label="km/h average" /> : <Figure value={top ? (top * 3.6).toFixed(1) : '–'} label="top km/h" />}
             </>
           )}
         </View>

@@ -34,13 +34,15 @@ export function bodyAreas(e: Exercise): Area[] {
   const areas = new Set<Area>(areasOf(e).map(areaOf));
   const kind = kindOf(e);
   if (e.parts) areas.add('skill');
-  else if (!areas.size && !e.restful) areas.add(kind === 'cardio' ? 'engine' : e.skill || e.category === 'balance' ? 'skill' : kind);
+  else if (!areas.size && !e.restful && e.category !== 'walking') areas.add(kind === 'cardio' ? 'engine' : e.skill || e.category === 'balance' ? 'skill' : kind);
   return [...areas];
 }
 
-/** Ten minutes on a board or on foot also train your heart and lungs. */
+/** Ten minutes of running, riding or skating also train your heart and lungs. */
 const LONG = 600;
-const outside = (e: Exercise) => e.category === 'running' || e.category === 'skating' || (!!e.parts && areasOf(e).some((a) => a === 'engine' || a === 'skateboard'));
+const outside = (e: Exercise) => e.category === 'running' || e.category === 'skating' || e.category === 'cycling' || (!!e.parts && areasOf(e).some((a) => a === 'engine' || a === 'skateboard'));
+/** A walk is no training session here, but its minutes are good for your heart. */
+const walks = (e: Exercise) => e.category === 'walking' || !!e.parts?.includes('walk-easy');
 const areasOfSet = (e: Exercise, set: TrainingSet) => [...new Set([...bodyAreas(e), ...(outside(e) && (set.seconds ?? 0) >= LONG ? ['engine' as const] : [])])];
 
 const GROW: Partial<Record<Area, number>> = { engine: 3 };
@@ -76,11 +78,11 @@ export function bodyState(h: History): BodyRow[] {
   });
 }
 
-/** Minutes of running, skating and cardio in the last seven days, from recorded times only. */
+/** Minutes of running, walking, riding, skating and cardio in the last seven days, from recorded times only. */
 export function movingMinutes(h: Pick<History, 'sets' | 'library' | 'today'>): number {
   const seconds = h.sets.reduce((n, s) => {
     const ago = daysBetween(s.day, h.today), e = ago >= 0 && ago < 7 ? h.library.find(s.step_id) : null;
-    return e && (outside(e) || kindOf(e) === 'cardio') ? n + (s.seconds ?? 0) : n;
+    return e && (outside(e) || walks(e) || kindOf(e) === 'cardio') ? n + (s.seconds ?? 0) : n;
   }, 0);
   return Math.round(seconds / 60);
 }

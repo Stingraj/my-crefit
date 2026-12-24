@@ -21,7 +21,7 @@ type Key = {
   knees?: number | readonly [number, number];
 };
 
-export type Prop = 'bar' | 'board' | 'sword' | 'wall' | 'box' | 'dumbbells' | 'oneDumbbell' | 'mat' | 'balls' | 'staff';
+export type Prop = 'bar' | 'board' | 'sword' | 'wall' | 'box' | 'dumbbells' | 'oneDumbbell' | 'mat' | 'balls' | 'staff' | 'bike';
 
 export type Move = {
   keys: readonly Key[];
@@ -160,6 +160,15 @@ const SINGLE = {
     { hip: [0, 0.66, 0], lean: 12, hands: two([0.3, 1.0, 0.34], [-0.36, 0.84, -0.3]), feet: two([0.12, 0.24, -0.4], [-0.12, 0.2, 0.36]), toes: [75, -15] },
     { hip: [0, 0.58, 0], lean: 12, hands: two([0.36, 0.8, 0], [-0.36, 0.8, 0]), feet: two([0.12, 0.3, -0.14], [-0.12, 0, 0.02]), toes: [50, 0] },
   ], time: 0.74, turn: SIDE - 6, flow: true, best: 0 },
+  walk: { keys: [
+    { hip: [0, 0.6, 0], lean: 3, hands: two([0.38, 0.72, -0.24], [-0.36, 0.8, 0.28]), feet: two([0.12, 0.03, 0.24], [-0.12, 0.07, -0.26]), toes: [-16, 42] },
+    { hip: [0, 0.64, 0], lean: 3, hands: two([0.42, 0.66, 0.04], [-0.42, 0.66, 0.04]), feet: two([0.12, 0, 0], [-0.12, 0.13, -0.05]), toes: [0, 24] },
+    { hip: [0, 0.6, 0], lean: 3, hands: two([0.36, 0.8, 0.28], [-0.38, 0.72, -0.24]), feet: two([0.12, 0.07, -0.26], [-0.12, 0.03, 0.24]), toes: [42, -16] },
+    { hip: [0, 0.64, 0], lean: 3, hands: two([0.42, 0.66, 0.04], [-0.42, 0.66, 0.04]), feet: two([0.12, 0.13, -0.05], [-0.12, 0, 0]), toes: [24, 0] },
+  ], time: 1.15, turn: SIDE - 12, flow: true, best: 0 },
+  ride: { keys: ([[0.32, -0.13], [0.45, 0], [0.32, 0.13], [0.19, 0]] as const).map(([y, z]) => (
+    { hip: [0, 0.84, -0.2] as const, lean: 24, head: [-6, 0, 0] as const, hands: [0.27, 0.98, 0.42] as const, feet: two([0.14, 0.64 - y, -z - 0.04], [-0.14, y, z - 0.04]) }
+  )), time: 1.1, turn: SIDE - 14, props: ['bike'], flow: true, best: 0 },
   highKnees: { keys: [{ ...down, hip: [0, 0.66, 0], hands: two([0.34, 0.8, -0.18], [-0.3, 1.06, 0.34]), feet: two([0.12, 0.42, 0.24], [-0.12, 0.03, 0]), toes: [20, 20] }, { ...down, hip: [0, 0.66, 0], hands: two([0.3, 1.06, 0.34], [-0.34, 0.8, -0.18]), feet: two([0.12, 0.03, 0], [-0.12, 0.42, 0.24]), toes: [20, 20] }], time: 0.62, turn: 40, best: 0 },
   jumpingJack: { keys: [{ ...down, hands: [0.4, 0.6, 0], feet: [0.09, 0, 0] }, { ...down, hip: [0, 0.7, 0], hands: [0.62, 1.66, 0.02], feet: [0.4, 0.08, 0], toes: 20 }], time: 0.9, turn: 0, best: 1 },
   hop: { keys: [{ ...down, hip: [0, 0.55, 0], hands: [0.46, 0.7, 0.16] }, { ...down, hip: [0, 0.78, 0], head: [-3, 0, 0], hands: [0.48, 0.92, 0.14], feet: [0.12, 0.16, 0], toes: 38 }], time: 0.62, turn: 26, best: 1 },

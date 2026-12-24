@@ -7,7 +7,9 @@ import { withDays, type RunPlan } from '@/domain/runPlan';
 import { currentShoe, type DistanceGoal, type Shoe } from '@/domain/running';
 import type { Running } from '@/domain/today';
 import type { RaceId } from '@/content/runPlans';
+import type { SharedCopy } from '@/domain/share';
 import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
+import type { Recipe } from '@/content/foods';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
 import type { Card } from '@/domain/chat';
@@ -41,6 +43,16 @@ export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; s
 export type TrainingSet = SetEntry & { id: string; session_id: string; position: number };
 /** `kcal` and the nutrients are for all servings together. */
 export type Meal = { id: string; day: Day; meal: MealSlot; food_id: string | null; name: string; servings: number; kcal: number; protein: number; carbs: number; fat: number; created_at: string };
+/** A food you added. It has typed numbers for one serving, or a recipe for all `portions` together. */
+export type OwnFood = {
+  id: string; name: string; serving: string; slots: MealSlot[]; portions: number;
+  kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; price: number | null; recipe: Recipe;
+};
+export type FoodPrice = { id: string; ingredient_id: string; pack: number; price: number };
+export type PlannedMeal = { id: string; day: Day; meal: MealSlot; food_id: string; servings: number };
+/** `have`: you have enough at home. `bought`: it is in your basket. */
+export type ShoppingMark = { ingredient_id: string; state: 'have' | 'bought' };
+export type Kitchen = { own: OwnFood[]; prices: FoodPrice[]; plan: PlannedMeal[]; marks: ShoppingMark[] };
 export type Weight = { id: string; day: Day; kg: number };
 export type WaterDay = { day: Day; ml: number };
 export type ChatMessage = { id: string; role: 'user' | 'coach'; body: string; card: Card | null; source: 'rules' | 'ai'; created_at: string };
@@ -49,13 +61,20 @@ export type Note = { id: string; step_id: string; day: Day; body: string };
 export type Video = { id: string; step_id: string; day: Day; file: string; created_at: string };
 /** A finished session as it is typed in or corrected by hand. Sets without an id are new. */
 export type SessionDraft = { title: string; day: Day; minutes: number; sets: (Omit<TrainingSet, 'id' | 'session_id' | 'position' | 'day'> & { id?: string })[] };
-/** A run or skate that is being recorded on this phone. */
+/** A run, walk, ride or skate that is being recorded on this phone. */
 export type Track = {
   id: string; kind: Kind; step_id: string; /** The guided session it belongs to, if any. */ session_id: string | null; started_at: number;
   /** Set when recording ended without the user, for example because the phone closed the app. */
-  stopped_at: number | null; legs: Leg[]; tries: { step_id: string; attempts: number; successes: number }[];
+  stopped_at: number | null;
+  /** Standing still stops the clock. */
+  auto_pause: boolean;
+  /** Full kilometres the voice has already said. */
+  spoken: number;
+  legs: Leg[]; tries: { step_id: string; attempts: number; successes: number }[];
 };
 export type Outing = Summary & { id: string; session_id: string; kind: Kind };
+/** Whether followers can see a session. The two in between wait for the next sync. */
+export type ShareState = 'private' | 'sharing' | 'shared' | 'stopping';
 export type BodyCheck = { id: string; day: Day; finished_at: string | null; results: { test: TestId; value: number | null; pain: boolean }[] };
 
 /** Turns a stored row into app values: JSON text into objects, 0 and 1 into booleans. */
@@ -214,10 +233,32 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         await tx.run('UPDATE training_sets SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('UPDATE outings SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('UPDATE training_sessions SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?', [at, at, id]);
+        await tx.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('DELETE FROM routes WHERE session_id = ?', [id]);
       });
       changed();
       removed();
+    },
+
+    async shareState(id: string): Promise<ShareState> {
+      const [row] = await db.all<{ deleted_at: string | null; dirty: number }>('SELECT deleted_at, dirty FROM activity_shares WHERE id = ?', [id]);
+      if (!row) return 'private';
+      if (row.deleted_at) return row.dirty ? 'stopping' : 'private';
+      return row.dirty ? 'sharing' : 'shared';
+    },
+    async saveShare(id: string, copy: SharedCopy) {
+      await insert('activity_shares', { id, ...copy });
+      changed();
+    },
+    async stopSharing(id: string) {
+      const at = now().toISOString();
+      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
+      changed();
+    },
+    async stopSharingAll() {
+      const at = now().toISOString();
+      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
+      changed();
     },
 
     /** Exercises added while training. */
@@ -267,6 +308,15 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const id = await insert('training_sets', { ...set, day: session?.day ?? toDay(now()) });
       changed();
       return id;
+    },
+    /** Corrects the repetitions or seconds of a saved set. It adds to what is stored, so quick taps all count. */
+    async correctSet(id: string, by: { reps?: number; seconds?: number }) {
+      await db.transaction(async (tx) => {
+        const [set] = await tx.all<Pick<TrainingSet, 'reps' | 'seconds'>>('SELECT reps, seconds FROM training_sets WHERE id = ? AND deleted_at IS NULL', [id]);
+        if (!set) return;
+        await update('training_sets', id, { ...(by.reps && { reps: Math.max(1, (set.reps ?? 0) + by.reps) }), ...(by.seconds && { seconds: Math.max(1, (set.seconds ?? 0) + by.seconds) }) }, tx);
+      });
+      changed();
     },
     async deleteSet(id: string) {
       await db.transaction((tx) => removeSet(id, tx));
@@ -341,23 +391,23 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
     },
 
-    /** The run or skate that is being recorded. There is never more than one. */
+    /** What is being recorded. There is never more than one. */
     async track(): Promise<Track | null> {
-      const [track] = await db.all<Omit<Track, 'legs' | 'tries'>>('SELECT * FROM tracks ORDER BY started_at LIMIT 1');
+      const [track] = await db.all<Omit<Track, 'legs' | 'tries' | 'auto_pause'> & { auto_pause: number }>('SELECT * FROM tracks ORDER BY started_at LIMIT 1');
       if (!track) return null;
       return {
-        ...track, legs: await db.all<Leg>('SELECT started_at, ended_at FROM track_legs WHERE track_id = ? ORDER BY leg', [track.id]),
+        ...track, auto_pause: track.auto_pause === 1, legs: await db.all<Leg>('SELECT started_at, ended_at FROM track_legs WHERE track_id = ? ORDER BY leg', [track.id]),
         tries: await db.all('SELECT step_id, COUNT(*) AS attempts, SUM(clean) AS successes FROM track_tries WHERE track_id = ? GROUP BY step_id ORDER BY MIN(id)', [track.id]),
       };
     },
     /** Starts recording, or returns the recording that is already open. */
-    async startTrack(kind: Kind, stepId: string, sessionId: string | null = null): Promise<string> {
+    async startTrack(kind: Kind, stepId: string, sessionId: string | null = null, autoPause = false): Promise<string> {
       const open = await repo.track();
       if (open) return open.id;
       const id = tools.newId();
       const at = now().getTime();
       await db.transaction(async (tx) => {
-        await tx.run('INSERT INTO tracks (id, kind, step_id, session_id, started_at) VALUES (?, ?, ?, ?, ?)', [id, kind, stepId, sessionId, at]);
+        await tx.run('INSERT INTO tracks (id, kind, step_id, session_id, started_at, auto_pause) VALUES (?, ?, ?, ?, ?, ?)', [id, kind, stepId, sessionId, at, Number(autoPause)]);
         await tx.run('INSERT INTO track_legs (track_id, leg, started_at) VALUES (?, 0, ?)', [id, at]);
       });
       changed();
@@ -382,6 +432,10 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     /** Positions saved after a given one, so a screen only has to read what is new. */
     async fixes(trackId: string, after = 0): Promise<(LegFix & { id: number })[]> {
       return db.all('SELECT id, leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? AND id > ? ORDER BY id', [trackId, after]);
+    },
+    /** Remembers which kilometres were said, so none is said twice after a restart. */
+    async setSpoken(trackId: string, kilometres: number) {
+      await db.run('UPDATE tracks SET spoken = ? WHERE id = ?', [kilometres, trackId]);
     },
     async pauseTrack() {
       await db.run('UPDATE track_legs SET ended_at = ? WHERE ended_at IS NULL', [now().getTime()]);
@@ -435,7 +489,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       if (!track) throw new Error('Nothing is being recorded.');
       const end = now().getTime();
       const legs = track.legs.map((leg) => ({ ...leg, ended_at: leg.ended_at ?? end }));
-      const trace = extend(newTrace(track.kind), await db.all<LegFix>('SELECT leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? ORDER BY leg, at, id', [track.id])); // Batches can arrive out of order.
+      const trace = extend(newTrace(track.kind, track.auto_pause), await db.all<LegFix>('SELECT leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? ORDER BY leg, at, id', [track.id])); // Batches can arrive out of order.
       const summary = summarise(trace, legs, end);
       const route = keepRoute ? routeOf(trace, legs) : [];
       const guided = track.session_id ? await repo.session(track.session_id) : null;
@@ -588,8 +642,79 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
       return id;
     },
+    /** Several meals at once, such as yesterday's breakfast. All of them or none. */
+    async addMeals(meals: (Omit<Meal, 'id' | 'created_at'>)[]) {
+      await db.transaction(async (tx) => { for (const meal of meals) await insert('meal_logs', meal, tx); });
+      changed();
+    },
+    async updateMeal(id: string, values: Partial<Omit<Meal, 'id' | 'food_id' | 'created_at'>>) {
+      await update('meal_logs', id, values);
+      changed();
+    },
     async deleteMeal(id: string) {
       await update('meal_logs', id, { deleted_at: now().toISOString() });
+      changed();
+    },
+
+    /** Your own foods, prices, plan and shopping ticks. The newest wins if two phones each made one. */
+    async kitchen(): Promise<Kitchen> {
+      const [own, prices, plan, marks] = await Promise.all([
+        live<OwnFood>('own_foods', 'ORDER BY created_at'), live<FoodPrice>('food_prices', 'ORDER BY updated_at'),
+        live<PlannedMeal>('planned_meals', 'ORDER BY day, created_at'), live<ShoppingMark>('shopping_marks', 'ORDER BY updated_at'),
+      ]);
+      const newest = <T>(rows: T[], key: (row: T) => string) => [...new Map(rows.map((row) => [key(row), row])).values()];
+      return {
+        own: own.map(({ id, name, serving, slots, portions, kcal, protein, carbs, fat, price, recipe }) => ({ id, name, serving, slots, portions, kcal, protein, carbs, fat, price, recipe })),
+        prices: newest(prices, (p) => p.ingredient_id).map(({ id, ingredient_id, pack, price }) => ({ id, ingredient_id, pack, price })),
+        plan: newest(plan, (p) => `${p.day}/${p.meal}`).map(({ id, day, meal, food_id, servings }) => ({ id, day, meal, food_id, servings })),
+        marks: newest(marks, (m) => m.ingredient_id).map(({ ingredient_id, state }) => ({ ingredient_id, state })),
+      };
+    },
+    saveOwnFood: (id: string | null, values: Omit<OwnFood, 'id'>) => save('own_foods', id, values),
+    /** Meals you logged keep their numbers. Planned meals with this food are taken off the plan. */
+    async deleteOwnFood(id: string) {
+      const at = now().toISOString();
+      await db.transaction(async (tx) => {
+        await remove('own_foods', id, tx);
+        await tx.run('UPDATE planned_meals SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE food_id = ? AND deleted_at IS NULL', [at, at, id]);
+      });
+      changed();
+    },
+    /** Your price for an ingredient, or null to go back to the estimate. */
+    async savePrice(ingredientId: string, values: { pack: number; price: number } | null) {
+      const [first, ...extra] = await live<{ id: string }>('food_prices', 'AND ingredient_id = ? ORDER BY updated_at DESC', [ingredientId]);
+      await db.transaction(async (tx) => {
+        if (values && first) await update('food_prices', first.id, values, tx);
+        else if (values) await insert('food_prices', { ingredient_id: ingredientId, ...values }, tx);
+        for (const row of values ? extra : [first, ...extra]) if (row) await remove('food_prices', row.id, tx);
+      });
+      changed();
+    },
+    /** A new plan takes the place of the old one. What you have at home stays ticked, what was in your basket doesn't. */
+    async replacePlan(meals: Omit<PlannedMeal, 'id'>[]) {
+      const at = now().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run('UPDATE planned_meals SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
+        await tx.run("UPDATE shopping_marks SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE state = 'bought' AND deleted_at IS NULL", [at, at]);
+        for (const meal of meals) await insert('planned_meals', meal, tx);
+      });
+      changed();
+    },
+    async updatePlanned(id: string, values: Partial<Omit<PlannedMeal, 'id'>>) {
+      await update('planned_meals', id, values);
+      changed();
+    },
+    async deletePlanned(id: string) {
+      await remove('planned_meals', id);
+      changed();
+    },
+    async markShopping(ingredientId: string, state: ShoppingMark['state'] | null) {
+      const [first, ...extra] = await live<{ id: string }>('shopping_marks', 'AND ingredient_id = ? ORDER BY updated_at DESC', [ingredientId]);
+      await db.transaction(async (tx) => {
+        if (state && first) await update('shopping_marks', first.id, { state }, tx);
+        else if (state) await insert('shopping_marks', { ingredient_id: ingredientId, state }, tx);
+        for (const row of state ? extra : [first, ...extra]) if (row) await remove('shopping_marks', row.id, tx);
+      });
       changed();
     },
 

@@ -22,6 +22,7 @@ const GEAR: Equipment[] = ['bar', 'weights', 'skateboard', 'practice_sword'];
 const person = (change: Partial<History['profile']> = {}, rest: Partial<History> = {}): History => ({ ...EMPTY_HISTORY, today: '2026-03-10', ...rest, profile: { ...SAVED_PROFILE, equipment: GEAR, experience: 'regular', ...change } });
 let n = 0;
 const set = (step_id: string, day: string, values: Partial<SetEntry>): TrainingSet => ({ ...EMPTY_SET, id: `s${++n}`, session_id: `x-${day}`, position: 0, step_id, day, ...values });
+const sameIds = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join();
 const key = (i: Idea) => [...i.parts].sort().join('+');
 
 describe('a combo as an exercise', () => {
@@ -138,6 +139,32 @@ describe('what fits together', () => {
   });
   it('describes only exercises that exist', () => {
     for (const id of Object.keys(FITS)) expect([id, !!STANDARD.find(id)]).toEqual([id, true]);
+  });
+});
+
+describe('walks and bike rides', () => {
+  const find = (id: string) => STANDARD.find(id)!;
+  it('lets your hands be busy on a walk, but not with something long or heavy', () => {
+    expect(clash(['walk-easy', 'bal-juggle'])).toBeNull();
+    expect(clash(['walk-easy', 'spin-staff'])).toMatch(/on the move/);
+    expect(clash(['walk-easy', 'str-press'])).toMatch(/weight/i);
+  });
+  it('never combines anything with riding a bike', () => {
+    for (const other of ['bal-juggle', 'cal-boxing', 'cal-wall-sit', 'push-2']) expect([other, clash(['ride-easy', other])]).toEqual([other, expect.stringMatching(/both hands/)]);
+    const mine = buildLibrary([{ ...own, id: 'tour', title: 'My tour', category: 'cycling', measure: 'distance', parts: [], style: null }]);
+    expect(clash(['tour', 'bal-juggle'], mine)).toMatch(/both hands/);
+    for (let turn = 0; turn < 60; turn++) for (const idea of ideas(person(), turn)) if (idea.style === 'together') expect(idea.parts).not.toContain('ride-easy');
+  });
+  it('offers juggling on a walk', () => {
+    const all = Array.from({ length: 60 }, (_, turn) => ideas(person(), turn)).flat();
+    expect(all.some((i) => i.style === 'together' && sameIds(i.parts, ['walk-easy', 'bal-juggle']))).toBe(true);
+  });
+  it('counts juggling on a walk as a walk', () => {
+    const draft = comboDraft('together', ['walk-easy', 'bal-juggle'], person());
+    expect(draft.title).toMatch(/while walking/);
+    const mine = buildLibrary([{ ...own, id: 'stroll', title: 'Juggling walk', measure: 'distance', rule: { sets: 1, amount: 1000, days: 3 }, parts: ['walk-easy', 'bal-juggle'], style: 'together' }]);
+    expect(outdoorKind(mine.find('stroll')!)).toBe('walk');
+    expect(outdoorKind(find('walk-easy'))).toBe('walk');
   });
 });
 

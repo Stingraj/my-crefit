@@ -8,7 +8,7 @@ import type { Kind } from '@/domain/track';
 
 import { RouteShape } from './Outdoor';
 
-/** Runs or skates as a list, with the shape of each route. */
+/** Runs, walks, rides or skates as a list, with the shape of each route. */
 export function Trips({ kind, trips, shapes, today }: { kind: Kind; trips: readonly Trip[]; shapes: Record<string, string>; today: Day }) {
   return (
     <View>

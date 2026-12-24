@@ -7,9 +7,9 @@ import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
 import { reply } from '@/domain/chat';
 import { placeWeek, runToday, type RunPlan } from '@/domain/runPlan';
-import { allProgress, decide, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, type History } from '@/domain/today';
+import { allProgress, decide, itemMinutes, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, trainedDays, type History } from '@/domain/today';
 import { sorePlaces } from '@/domain/sore';
-import { buildWorkout, targetFor, tooHard } from '@/domain/workouts';
+import { buildWorkout, planKcal, targetFor, tooHard } from '@/domain/workouts';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
@@ -75,6 +75,34 @@ describe('coach', () => {
     expect(decide(history({ sets: [set('push-3', TODAY, { reps: 3 })] })).kind).toBe('done');
   });
 
+  it('still has a plan after a walk, and doesn’t plan runs from one', () => {
+    const walk = set('walk-easy', TODAY, { metres: 8000, seconds: 6000 });
+    expect(decide(history({ sets: [walk] })).kind).toBe('train');
+    expect(decide(history({ sets: [set('ride-easy', TODAY, { metres: 8000, seconds: 1500 })] })).kind).toBe('done');
+    expect(nextRun(history({ sets: [walk] }))).toEqual(nextRun(history({})));
+    expect(tooHard(STANDARD.find('walk-easy')!, { medical_flag: true })).toBe(false);
+  });
+
+  it('counts the same training days as Today and Progress', () => {
+    const walks = [1, 2, 3].map((n) => set('walk-easy', addDays(TODAY, -n), { metres: 3000, seconds: 2100 }));
+    expect(trainedDays(walks, STANDARD)).toEqual([]);
+    expect(decide(history({ sets: walks })).kind).toBe('train');
+    // The walk before a workout is not one of its sets.
+    const both = [set('walk-easy', TODAY, { metres: 3000, seconds: 2100 }), set('push-2', TODAY, { reps: 12 })];
+    expect(trainedDays(both, STANDARD)).toEqual([TODAY]);
+    expect(decide(history({ sets: both })).facts[0]!.text).toBe('1 set recorded today');
+  });
+
+  it('knows that walking takes longer and cycling is quicker than running', () => {
+    const minutes = (step_id: string, amount: number) => itemMinutes({ step_id, sets: 1, amount, rest: 0 }, STANDARD);
+    expect(minutes('walk-easy', 3000)).toBeCloseTo(36, 0);
+    expect(minutes('ride-easy', 10000)).toBeCloseTo(40, 0);
+    expect(minutes('run-easy', 3000)).toBeCloseTo(21, 0);
+    const kcal = (step_id: string, amount: number) => planKcal([{ step_id, sets: 1, amount, rest: 0 }], 70, STANDARD)!;
+    expect(kcal('walk-easy', 3000)).toBeLessThan(kcal('run-easy', 3000));
+    expect(kcal('ride-easy', 10000)).toBeLessThan(300);
+  });
+
   it('does not repeat a hard area on the next day', () => {
     const advice = decide(history({ sets: [set('pull-1', '2026-03-05', { seconds: 24 })] }));
     expect(advice.plan.some((p) => p.step_id.startsWith('pull'))).toBe(false);
@@ -89,8 +117,8 @@ describe('coach', () => {
   it('reviews a session against earlier ones', () => {
     const first = [set('pull-2', '2026-03-01', { reps: 4 })];
     const next = [...first, set('pull-2', '2026-03-04', { reps: 6 }), set('pull-2', '2026-03-04', { reps: 7 })];
-    expect(sessionReview(session('2026-03-01'), first, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false }]);
-    expect(sessionReview(session('2026-03-04'), next, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: 'New best: 7 reps, up from 4', record: true }]);
+    expect(sessionReview(session('2026-03-01'), first, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false, first: true }]);
+    expect(sessionReview(session('2026-03-04'), next, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: 'New best: 7 reps, up from 4', record: true, first: false }]);
     expect(sessionReview(session('2026-03-01'), next, STANDARD)[0]!.record).toBe(false);
   });
 });
@@ -116,7 +144,7 @@ describe('what to practise', () => {
   it('counts a heavier weight as a new best, even with fewer reps', () => {
     const light = set('str-row', '2026-03-01', { reps: 12, weight_kg: 10 });
     const heavy = set('str-row', '2026-03-04', { reps: 8, weight_kg: 12.5 });
-    expect(sessionReview(session('2026-03-04'), [light, heavy], STANDARD)).toEqual([{ id: 'str-row', title: 'Bent-over row', detail: 'New best: 12.5 kg for 8 reps, up from 10 kg for 12 reps', record: true }]);
+    expect(sessionReview(session('2026-03-04'), [light, heavy], STANDARD)).toEqual([{ id: 'str-row', title: 'Bent-over row', detail: 'New best: 12.5 kg for 8 reps, up from 10 kg for 12 reps', record: true, first: false }]);
     expect(sessionReview(session('2026-03-04'), [heavy, { ...light, session_id: 'x' }, set('str-row', '2026-03-04', { reps: 20, weight_kg: 10 })], STANDARD)[0]!.detail).toContain('12.5 kg');
     // A heavier try that went wrong doesn't hide the good ones.
     expect(sessionReview(session('2026-03-01'), [light, set('str-row', '2026-03-01', { reps: 0, weight_kg: 20 })], STANDARD)[0]!.detail).toContain('10 kg for 12 reps');

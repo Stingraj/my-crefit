@@ -47,7 +47,7 @@ export function RunCard({ history, card, main, busy, onStart }: { history: Histo
   return (
     <>
       {card && main ? (
-        <Press label={`${card.action!.title}. ${card.title}. ${card.text}`} onPress={() => onStart(card.action!.run!)} face={theme.stage} edge={theme.accentEdge} round={radius.l} inner={styles.stage}>
+        <Press label={`${card.action!.title}. ${card.label}. ${card.title}. ${card.text}`} onPress={() => onStart(card.action!.run!)} face={theme.stage} edge={theme.accentEdge} round={radius.l} inner={styles.stage}>
           <View style={{ flex: 1, gap: 3 }}>
             <Text kind="label" tone="onStageSoft">{card.label}</Text>
             <Text kind="heading" tone="onStage" style={{ fontSize: 23, lineHeight: 28 }}>{card.title}</Text>

@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,10 +11,9 @@ import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, Card, Chip, Chips, Icon, IconButton, Row, Screen, Section, Segments, Text } from '@/design/ui';
 import { currentLevels, latestResults, weakLinks } from '@/domain/bodyCheck';
-import { series, type Metric } from '@/domain/charts';
+import { averageTarget, series, type Metric } from '@/domain/charts';
 import { dayLabel, weekStreak } from '@/domain/dates';
 import { bestOf, formatBest, formatPace, stageOf } from '@/domain/evidence';
-import { latestWeight, targetOf } from '@/domain/food';
 import { heldText } from '@/domain/officialRecords';
 import { improvements, rangeOf, sameStretchBefore, totals, type Period, type Totals } from '@/domain/stats';
 import { allProgress, sessionMinutes, trainedDays, type History } from '@/domain/today';
@@ -33,14 +32,17 @@ export default function Progress() {
   const { data: history, error, retry } = useHistory();
   const [period, setPeriod] = useState<Period>('week');
   const [back, setBack] = useState(0);
-  const [metric, setMetric] = useState<Metric>('training');
+  // The address says which chart is open, so Today can link straight to one.
+  const asked = useLocalSearchParams<{ metric?: string }>().metric;
+  const metric = METRICS.find((m) => m.value === asked)?.value ?? 'training';
+  const setMetric = (next: Metric) => router.setParams({ metric: next });
   const [shown, setShown] = useState(PAGE);
   const [bests, setBests] = useState(PAGE);
   if (!history) return <Waiting error={error} retry={retry} />;
   const { sessions, sets, checks, profile, today, library } = history;
   const check = checks[0];
   const minutes = sessions.reduce((n, s) => n + sessionMinutes(s, sets), 0);
-  const streak = weekStreak(trainedDays(sets), today, profile.days_per_week);
+  const streak = weekStreak(trainedDays(sets, library), today, profile.days_per_week);
   const levels = check ? currentLevels(latestResults(checks), allProgress(history)) : [];
   const records = [...new Set(sets.map((s) => s.step_id))].flatMap((id) => {
     const step = library.find(id);
@@ -54,7 +56,7 @@ export default function Progress() {
   const sum = known.reduce((a, b) => a + b, 0);
   const total = metric === 'training', last = metric === 'weight';
   const summary = !known.length || (total && !sum) ? null : total ? sum : last ? known.at(-1)! : Math.round((sum / known.length) * 10) / 10;
-  const target = targetOf(profile, latestWeight(history.weights), today);
+  const target = metric === 'energy' || metric === 'protein' ? averageTarget(history, range) : null;
   const goal = metric === 'sleep' ? profile.sleep_goal_min / 60 : metric === 'water' ? profile.water_target_ml / 1000 : metric === 'energy' ? target?.kcal : metric === 'protein' ? target?.protein : null;
   const color = metric === 'training' || metric === 'weight' ? theme.accent : metric === 'sleep' ? theme.hue.sleep.main : metric === 'water' ? theme.hue.water.main : theme.hue.food.main;
   const { label, unit } = METRICS.find((m) => m.value === metric)!;
@@ -143,6 +145,8 @@ function Compared({ history, period, back }: { history: History; period: Period;
     { title: 'Training days', now: String(now.days), then: String(then.days), show: true },
     { title: 'Running', now: km(now.runMetres), then: km(then.runMetres), show: now.runMetres + then.runMetres > 0 },
     { title: 'Running pace', now: now.pace ? formatPace(now.pace) : 'No timed run', then: then.pace ? formatPace(then.pace) : 'no timed run', show: !!(now.pace || then.pace) },
+    { title: 'Walked', now: km(now.walkMetres), then: km(then.walkMetres), show: now.walkMetres + then.walkMetres > 0 },
+    { title: 'Cycled', now: km(now.rideMetres), then: km(then.rideMetres), show: now.rideMetres + then.rideMetres > 0 },
     { title: 'Skate sessions', now: String(now.skates), then: String(then.skates), show: now.skates + then.skates > 0 },
     { title: 'Skated', now: km(now.skateMetres), then: km(then.skateMetres), show: now.skateMetres + then.skateMetres > 0 },
     { title: 'Clean tries', now: rate(now), then: rate(then), show: now.tries + then.tries > 0 },

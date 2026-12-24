@@ -75,6 +75,8 @@ export type Fit = {
   /** Long things that swing. */
   swings?: true;
   heavy?: true;
+  /** Holds a handlebar and needs your eyes on the road, so nothing goes with it. */
+  alone?: true;
 };
 
 /** Only exercises that work as one half of a pair. Everything else is combined in a row. */
@@ -88,6 +90,8 @@ export const FITS: Readonly<Record<string, Fit>> = {
   'sk8-cruise': { busy: 'feet', words: 'while skating', moving: true },
   'skateboard-2': { busy: 'feet', words: 'in a manual', moving: true },
   'run-easy': { busy: 'feet', words: 'while jogging', moving: true },
+  'walk-easy': { busy: 'feet', words: 'while walking', moving: true },
+  'ride-easy': { busy: 'feet', words: 'while cycling', moving: true, alone: true },
   'cal-high-knees': { busy: 'feet', words: 'with high knees', moving: true },
   'balance-1': { busy: 'feet', words: 'on one leg' },
   'yoga-tree': { busy: 'feet', words: 'in tree pose' },

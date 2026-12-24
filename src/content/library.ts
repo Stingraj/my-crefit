@@ -1,7 +1,7 @@
 import { comboMove, READY, type Style } from './combos';
 import { LADDERS, type BodyPart, type Equipment, type Ladder, type LadderId, type LevelIndex, type Rule, type Step } from './path';
 
-export type CategoryId = 'combos' | 'calisthenics' | 'strength' | 'skating' | 'running' | 'mobility' | 'balance' | 'flexibility' | 'yoga' | 'spins';
+export type CategoryId = 'combos' | 'calisthenics' | 'strength' | 'skating' | 'running' | 'walking' | 'cycling' | 'mobility' | 'balance' | 'flexibility' | 'yoga' | 'spins';
 
 export const CATEGORIES: { id: CategoryId; title: string; summary: string; move: Step['move'] }[] = [
   { id: 'combos', title: 'Combos', summary: 'Two or more skills at once, or in a row without a break.', move: 'skateJuggle' },
@@ -9,6 +9,8 @@ export const CATEGORIES: { id: CategoryId; title: string; summary: string; move:
   { id: 'strength', title: 'Strength', summary: 'Lifts with dumbbells, a barbell or anything heavy.', move: 'deadlift' },
   { id: 'skating', title: 'Skating', summary: 'Sessions with GPS, and tricks counted by clean landings.', move: 'ollie' },
   { id: 'running', title: 'Running', summary: 'Recorded with GPS, or typed in by hand.', move: 'run' },
+  { id: 'walking', title: 'Walking', summary: 'Distance, pace and route, counted apart from your runs.', move: 'walk' },
+  { id: 'cycling', title: 'Cycling', summary: 'Rides with distance, speed and climbing.', move: 'ride' },
   { id: 'mobility', title: 'Mobility', summary: 'Range you can control.', move: 'deepSquat' },
   { id: 'balance', title: 'Balance and coordination', summary: 'Steady feet and quick hands.', move: 'airplane' },
   { id: 'flexibility', title: 'Flexibility', summary: 'Longer stretches, held while you breathe.', move: 'seatedFold' },
@@ -72,7 +74,7 @@ const LADDER_KIND: Record<LadderId, Kind> = {
 };
 const CATEGORY_KIND: Record<CategoryId, Kind> = {
   combos: 'skill',
-  calisthenics: 'push', strength: 'pull', skating: 'skill', running: 'cardio', mobility: 'mobility', balance: 'mobility', flexibility: 'mobility', yoga: 'mobility', spins: 'skill',
+  calisthenics: 'push', strength: 'pull', skating: 'skill', running: 'cardio', walking: 'mobility', cycling: 'cardio', mobility: 'mobility', balance: 'mobility', flexibility: 'mobility', yoga: 'mobility', spins: 'skill',
 };
 export const kindOf = (e: Pick<Exercise, 'kind' | 'ladder' | 'area' | 'category'>): Kind => {
   const ladder = e.ladder ?? e.area;
@@ -219,6 +221,13 @@ const ENTRIES: Entry[] = [
   { id: 'run-sprint', title: '100 m sprint', category: 'running', level: 2, area: 'engine', move: 'run', measure: 'distance', rule: { sets: 6, amount: 100, days: 3 }, loads: ['knee', 'shin', 'ankle', 'hip'],
     setup: 'Warm up well with easy running and a few faster strides. Rest two minutes between sprints.', cues: ['Run tall.', 'Drive your arms straight back.', 'Slow down gradually at the end.'],
     mistake: 'Sprinting without a warm-up.', easier: 'Run at three quarters of your top speed.', harder: 'Sprint up a gentle hill.' },
+  // Walking and cycling
+  { id: 'walk-easy', title: 'Walk', category: 'walking', level: 0, move: 'walk', measure: 'distance', rule: { sets: 1, amount: 3000, days: 3 }, loads: ['shin', 'ankle'],
+    setup: 'Walk at a pace that makes you breathe a little deeper.', cues: ['Look ahead, not at your feet.', 'Let your arms swing.', 'Roll from heel to toe.'],
+    mistake: 'Taking very long steps to go faster.', easier: 'Take a shorter, flat way.', harder: 'Walk faster, or up a hill.' },
+  { id: 'ride-easy', title: 'Bike ride', category: 'cycling', level: 0, move: 'ride', measure: 'distance', rule: { sets: 1, amount: 10000, days: 3 }, loads: ['knee', 'hip'],
+    setup: 'Set the saddle so your knee stays slightly bent when the pedal is at the bottom.', cues: ['Pedal lightly and quickly.', 'Keep your elbows soft.', 'Look well ahead.'],
+    mistake: 'Pushing a heavy gear slowly, which strains your knees.', easier: 'Ride on flat ground in an easy gear.', harder: 'Ride further, or add a hill.', caution: 'Wear a helmet, and use lights in the dark.' },
   // Mobility
   { id: 'mob-pass-through', title: 'Shoulder pass-through', category: 'mobility', level: 0, area: 'mobility', move: 'reach', measure: 'reps', rule: { sets: 2, amount: 10, days: 3 }, loads: ['shoulder'],
     setup: 'Hold a stick or a towel with a very wide grip.', cues: ['Lift it over your head and behind you.', 'Keep your arms straight.', 'Keep your ribs down.'],

@@ -18,6 +18,12 @@ export function getSetting<T>(key: string, fallback: T): T {
   return (cache[key] as T | undefined) ?? fallback;
 }
 
+/** Reads a preference from the database. For work without a screen, where nothing has been loaded into memory. */
+export async function readSetting<T>(key: string, fallback: T): Promise<T> {
+  const [row] = await (await openDb()).all<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);
+  return row ? (JSON.parse(row.value) as T) : fallback;
+}
+
 /** Saves first and shows second, so the screen never shows a choice that would be lost on closing the app. */
 export async function setSetting(key: string, value: unknown, db?: Db) {
   const target = db ?? (await openDb());

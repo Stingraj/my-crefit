@@ -2,30 +2,14 @@
  * Runs against the local Supabase from `npx supabase start`, never against a real project.
  * Two real accounts try to reach each other's data through the public API.
  */
-import { execFileSync } from 'node:child_process';
-
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SYNCED_TABLES } from '@/db/schema';
 import { syncOnce } from '@/sync/engine';
 import { supabaseRemote } from '@/sync/remote';
 
 import { EMPTY_SET, openTestDb, PROFILE } from '../support/db';
-
-const env = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { API_URL: string; PUBLISHABLE_KEY: string };
-if (!/127\.0\.0\.1|localhost/.test(env.API_URL)) throw new Error('These tests only run against a local Supabase.');
-
-const newClient = () => createClient(env.API_URL, env.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-const people: SupabaseClient[] = [];
-
-async function person() {
-  const client = newClient();
-  const email = `test-${crypto.randomUUID()}@example.com`;
-  const { data, error } = await client.auth.signUp({ email, password: 'correct-horse-battery' });
-  if (error || !data.session) throw new Error(error?.message ?? 'Local sign-up needs email confirmation turned off');
-  people.push(client);
-  return { client, email, id: data.user!.id };
-}
+import { newClient, person, removeEveryone } from '../support/server';
 
 /** A phone with one of everything on it, synced to the account. */
 async function trainedPhone(client: SupabaseClient) {
@@ -50,16 +34,25 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
+  await phone.repo.saveShare(session, { day: '2026-03-04', title: 'Push', minutes: 1, results: [{ title: 'Push-up', detail: '12 reps', best: true }] });
+  const dal = await phone.repo.saveOwnFood(null, { name: 'Family dal', serving: '1 bowl', slots: ['lunch'], portions: 4, kcal: null, protein: null, carbs: null, fat: null, price: null, recipe: [{ id: 'toor-dal', grams: 200 }] });
+  await phone.repo.savePrice('rice', { pack: 5000, price: 275 });
+  await phone.repo.replacePlan([{ day: '2026-03-05', meal: 'lunch', food_id: dal, servings: 1.5 }]);
+  await phone.repo.markShopping('rice', 'have');
   const start = phone.clock.now.getTime();
   await phone.repo.startTrack('run', 'run-easy');
   await phone.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
   phone.clock.now = new Date(start + 400_000);
   await phone.repo.finishTrack('Easy run', true);
+  for (const kind of ['walk', 'ride'] as const) { // The server has to know every kind.
+    await phone.repo.startTrack(kind, `${kind}-easy`);
+    await phone.repo.finishTrack(kind, false);
+  }
   const { cursors } = await syncOnce(phone.db, supabaseRemote(client), {});
   return { ...phone, session, shoe, cursors };
 }
 
-afterAll(async () => { for (const client of people) await client.rpc('delete_my_account'); });
+afterAll(removeEveryone);
 
 describe('server access', () => {
   it('syncs a full phone and restores it on a new one', async () => {
@@ -72,7 +65,7 @@ describe('server access', () => {
     expect(await fresh.repo.session(session)).toEqual(await repo.session(session));
     expect((await fresh.repo.ownExercises()).find((e) => e.category === 'combos')).toMatchObject({ parts: ['sk8-cruise', 'legs-1'], style: 'row' });
     expect(await fresh.repo.officialRecords()).toMatchObject([{ value: 120.5, day: '2026-04-01', ready: ['video'], lower_wins: false }]);
-    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }, { step_id: 'run-easy', seconds: 400 }]);
+    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }, { step_id: 'run-easy', seconds: 400 }, { step_id: 'walk-easy' }, { step_id: 'ride-easy' }]);
     expect(await fresh.repo.outings()).toEqual(await repo.outings());
     expect(await fresh.repo.shapes()).toEqual({}); // Routes stay on the first phone.
     expect(await fresh.repo.water('2026-03-04')).toBe(250);
@@ -91,6 +84,8 @@ describe('server access', () => {
     expect(running.challenges).toMatchObject([{ month: '2026-03-01', kind: 'longest', target: 8000 }]);
     expect(running.shoes).toEqual((await repo.running()).shoes);
     expect((await fresh.repo.session(session))!.shoe_id).toBe(running.shoes[0]!.id);
+    expect(await fresh.repo.kitchen()).toEqual(await repo.kitchen());
+    expect(await fresh.repo.kitchen()).toMatchObject({ own: [{ name: 'Family dal', slots: ['lunch'], recipe: [{ id: 'toor-dal', grams: 200 }] }], prices: [{ price: 275 }], plan: [{ servings: 1.5 }], marks: [{ state: 'have' }] });
   });
 
   it('hides every table from other accounts and from visitors', async () => {

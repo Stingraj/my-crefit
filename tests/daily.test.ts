@@ -3,6 +3,7 @@ import { kindOf, STANDARD } from '@/content/library';
 import { WORKOUTS } from '@/content/workouts';
 import type { Diet, Meal, Profile, TrainingSet } from '@/db/repo';
 import { series } from '@/domain/charts';
+import { weekLine } from '@/domain/dates';
 import { addUp, asMeal, mealIdeas, missingForTarget, targetOf, trainingFood } from '@/domain/food';
 import { bedtimeFor, cyclesOf, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night } from '@/domain/sleep';
 import { decide, itemMinutes, trainedDays, type History } from '@/domain/today';
@@ -151,9 +152,9 @@ describe('exercises and workouts', () => {
 
   it('counts poses as training, but not five minutes of breathing', () => {
     const breath = [set('yoga-seat', TODAY, { seconds: 60 }), set('yoga-nostrils', TODAY, { seconds: 120 }), set('yoga-rest', TODAY, { seconds: 120 })];
-    expect(trainedDays(breath)).toEqual([]);
+    expect(trainedDays(breath, STANDARD)).toEqual([]);
     expect(decide(history({ checks: [check], sets: breath })).kind).not.toBe('done');
-    expect(trainedDays([...breath, set('yoga-tree', TODAY, { seconds: 30 })])).toEqual([TODAY]);
+    expect(trainedDays([...breath, set('yoga-tree', TODAY, { seconds: 30 })], STANDARD)).toEqual([TODAY]);
   });
 
   it('keeps the time of a pose, however long it was held before', () => {
@@ -201,7 +202,8 @@ describe('food', () => {
 
   it('has honest numbers: energy matches the nutrients', () => {
     expect(new Set(FOODS.map((x) => x.id)).size).toBe(FOODS.length);
-    for (const x of FOODS) expect({ id: x.id, off: Math.abs(x.protein * 4 + x.carbs * 4 + x.fat * 9 - x.kcal) <= Math.max(15, x.kcal * 0.1) }).toEqual({ id: x.id, off: true });
+    // Fruit has a bit less energy than 4 kcal for each gram of carbs, because of its fibre.
+    for (const x of FOODS) expect({ id: x.id, fine: Math.abs(x.protein * 4 + x.carbs * 4 + x.fat * 9 - x.kcal) <= Math.max(15, x.kcal * (x.look === 'fruit' ? 0.13 : 0.1)) }).toEqual({ id: x.id, fine: true });
   });
 
   it('works out a target, or says what is missing', () => {
@@ -209,7 +211,8 @@ describe('food', () => {
     expect(missingForTarget(SAVED_PROFILE, null)).toEqual(['height', 'weight', 'year of birth']);
     const target = targetOf(me, 65, TODAY)!;
     expect(target.rest).toBe(1568); // 650 + 1062.5 - 150 + 5
-    expect(target.kcal).toBe(2290);
+    expect(target.kcal).toBe(2190); // 1.4 times rest, without training
+    expect(targetOf(me, 65, TODAY, 300)!.kcal).toBe(2490);
     expect(target.protein).toBe(104);
     expect(Math.abs(target.protein * 4 + target.carbs * 4 + target.fat * 9 - target.kcal)).toBeLessThan(10);
   });
@@ -252,7 +255,7 @@ describe('food', () => {
     for (const diet of ['vegan', 'vegetarian', 'eggs', 'non_vegetarian'] as Diet[]) for (const food_budget_inr of [60, 120, 250, null]) for (const turn of [0, 1, 2]) {
       const day = mealIdeas({ diet, food_budget_inr }, { kcal: 2200, protein: 100 }, TODAY, turn);
       expect(day.ideas.length).toBeGreaterThan(0);
-      expect(day.price).toBe(day.ideas.reduce((n, i) => n + i.food.price, 0));
+      expect(day.price).toBe(day.ideas.reduce((n, i) => n + Math.round(i.food.price * i.servings), 0));
       expect(day.price).toBeLessThanOrEqual(food_budget_inr ?? Infinity);
       for (const { food, slot } of day.ideas) { expect(fitsDiet(food, diet)).toBe(true); expect(food.slots).toContain(slot); }
     }
@@ -261,8 +264,8 @@ describe('food', () => {
 
   it('says so when the budget is too small', () => {
     expect(mealIdeas({ diet: 'vegan', food_budget_inr: 5 }, null, TODAY)).toMatchObject({ ideas: [], price: 0, note: expect.stringContaining('₹5') });
-    const small = mealIdeas({ diet: 'vegan', food_budget_inr: 35 }, null, TODAY);
-    expect(small.price).toBeLessThanOrEqual(35);
+    const small = mealIdeas({ diet: 'vegan', food_budget_inr: 25 }, null, TODAY);
+    expect(small.price).toBeLessThanOrEqual(25);
     expect(small.note).toContain('left some out');
   });
 
@@ -272,8 +275,8 @@ describe('food', () => {
 
   it('adds up servings', () => {
     const rice = FOODS.find((x) => x.id === 'dal-rice')!;
-    expect(asMeal(rice, 'lunch', 1.5)).toMatchObject({ kcal: 630, protein: 22.5, servings: 1.5 });
-    expect(addUp([asMeal(rice, 'lunch'), asMeal(rice, 'dinner')])).toMatchObject({ kcal: 840, protein: 30 });
+    expect(asMeal(rice, 'lunch', 1.5)).toMatchObject({ kcal: Math.round(rice.kcal * 1.5), protein: 21.3, servings: 1.5 });
+    expect(addUp([asMeal(rice, 'lunch'), asMeal(rice, 'dinner')])).toMatchObject({ kcal: rice.kcal * 2, protein: 28.4 });
   });
 });
 
@@ -295,5 +298,16 @@ describe('charts', () => {
     expect(series('energy', h, 'year')[2]!.value).toBe(750);
     expect(series('training', h, 'week').map((p) => p.value)).toEqual([0, 0, 0, 0, 0, null, null]);
     expect(series('weight', h, 'year')[2]!.value).toBe(70);
+  });
+});
+
+describe('the week in words', () => {
+  it('says what is left, and never calls a reached goal unfinished', () => {
+    expect(weekLine(0, 3, 0)).toBe('3 more days to your goal');
+    expect(weekLine(2, 3, 0)).toBe('1 more day to your goal');
+    expect(weekLine(2, 3, 1)).toBe('1 more day to your goal, to keep 1 week in a row');
+    expect(weekLine(1, 3, 4)).toBe('2 more days to your goal, to keep 4 weeks in a row');
+    expect(weekLine(3, 3, 1)).toBe('Goal reached for this week');
+    expect(weekLine(5, 3, 6)).toBe('Goal reached, 6 weeks in a row');
   });
 });

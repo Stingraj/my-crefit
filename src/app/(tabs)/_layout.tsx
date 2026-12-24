@@ -17,6 +17,7 @@ export default function TabsLayout() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { data: profile } = useRepo((repo) => repo.profile());
+  const coach = profile?.coach_name ?? 'Coach';
   return (
     <Tabs screenOptions={{
       headerShown: false, tabBarActiveTintColor: theme.hue.train.text, tabBarInactiveTintColor: theme.soft, tabBarHideOnKeyboard: true,
@@ -25,8 +26,8 @@ export default function TabsLayout() {
     }}>
       {TABS.map((tab) => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{
-          title: tab.icon ? tab.title : (profile?.coach_name ?? tab.title),
-          tabBarAccessibilityLabel: tab.icon ? tab.title : 'Coach',
+          title: tab.icon ? tab.title : coach,
+          tabBarAccessibilityLabel: tab.icon ? tab.title : `${coach}, your coach`,
           tabBarIcon: ({ color, focused }) => (tab.icon ? <Icon name={tab.icon} color={color as string} width={focused ? 2.6 : 2} />
             : <View style={{ marginTop: -26, borderWidth: 4, borderColor: theme.card, borderRadius: 40 }}><View style={{ borderWidth: 3, borderColor: focused ? theme.accent : theme.sun, borderRadius: 36 }}><MoFace size={50} background={theme.sun} mood={focused ? 'joy' : 'happy'} /></View></View>),
         }} />

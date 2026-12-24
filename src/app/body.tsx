@@ -53,7 +53,7 @@ export default function WholeBody() {
         <Card style={{ gap: space.s }}>
           <Text kind="strong">{moving} of {WHO} minutes on the move</Text>
           <Stroke value={moving / WHO} label={`${moving} of ${WHO} minutes on the move`} color={theme.hue.food.main} />
-          <Text kind="small" tone="soft">Running, skating and cardio with a recorded time. The World Health Organization suggests 150 to 300 minutes a week, or half of that when it’s hard. MOTION can’t tell how hard it was, so it only counts the minutes.</Text>
+          <Text kind="small" tone="soft">Running, walking, cycling, skating and cardio with a recorded time. The World Health Organization suggests 150 to 300 minutes a week, or half of that when it’s hard. MOTION can’t tell how hard it was, so it only counts the minutes.</Text>
           <Button kind="text" title="Read the guideline" accessibilityHint="Opens a website" onPress={() => void Linking.openURL(WHO_PAGE)} />
         </Card>
       </Section>

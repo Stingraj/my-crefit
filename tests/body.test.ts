@@ -27,6 +27,18 @@ describe('what an exercise trains', () => {
   });
 });
 
+describe('walks and bike rides', () => {
+  it('counts a ride as endurance, and a walk as no session at all', () => {
+    expect(bodyAreas(find('ride-easy'))).toEqual(['engine']);
+    expect(bodyAreas(find('walk-easy'))).toEqual([]);
+    const walked = history([set('walk-easy', '2026-03-19', { metres: 4000, seconds: 2700 })]);
+    expect(bodyState(walked).every((r) => r.state === 'Not started')).toBe(true);
+  });
+  it('counts both in the minutes you moved', () => {
+    expect(movingMinutes(history([set('walk-easy', '2026-03-19', { metres: 4000, seconds: 2700 }), set('ride-easy', '2026-03-18', { metres: 8000, seconds: 1800 })]))).toBe(75);
+  });
+});
+
 describe('growing, kept or fading', () => {
   it('has a row for each area, and claims nothing without records', () => {
     const all = bodyState(history());

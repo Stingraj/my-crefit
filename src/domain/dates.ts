@@ -42,6 +42,14 @@ export function weekStreak(trainedDays: Iterable<Day>, today: Day, goal: number)
   return streak;
 }
 
+/** What this week's training days mean for the goal, in one line. */
+export function weekLine(done: number, goal: number, streak: number): string {
+  if (done >= goal) return streak > 1 ? `Goal reached, ${streak} weeks in a row` : 'Goal reached for this week';
+  const left = goal - done;
+  const more = `${left} more ${left === 1 ? 'day' : 'days'} to your goal`;
+  return streak ? `${more}, to keep ${streak} ${streak === 1 ? 'week' : 'weeks'} in a row` : more;
+}
+
 export function describeDay(day: Day, today: Day): string {
   const gap = daysBetween(day, today);
   if (gap === 0) return 'today';

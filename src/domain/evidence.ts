@@ -80,7 +80,7 @@ export function formatAmount(step: Pick<Step, 'measure'>, amount: number): strin
   if (step.measure === 'attempts') return `${amount} clean`;
   if (step.measure === 'distance') return amount >= 1000 ? `${km(amount)} km` : `${Math.floor(amount)} m`;
   if (amount >= 600) return `${Number((amount / 60).toFixed(1))} minutes`;
-  return amount >= 120 && amount % 60 === 0 ? `${amount / 60} minutes` : `${amount} seconds`;
+  return amount >= 120 && amount % 60 === 0 ? `${amount / 60} minutes` : `${amount} ${amount === 1 ? 'second' : 'seconds'}`;
 }
 
 export function describeRule(step: Measured, rule: Rule = step.rule): string {
@@ -121,7 +121,7 @@ export function setText(step: Measured & Pick<Exercise, 'category'>, set: SetEnt
   if (step.measure === 'attempts') return `${set.successes ?? 0} clean of ${set.attempts ?? 0}`;
   const amount = formatAmount(step, amountOf(step, set));
   const time = step.measure === 'distance' && set.seconds ? ` in ${clock(set.seconds)}` : '';
-  const pace = step.category === 'running' && set.seconds && set.metres && set.metres >= 1000 ? `, ${formatPace(set.seconds / (set.metres / 1000))}` : '';
+  const pace = (step.category === 'running' || step.category === 'walking') && set.seconds && set.metres && set.metres >= 1000 ? `, ${formatPace(set.seconds / (set.metres / 1000))}` : '';
   const way = step.measure === 'hold' && set.metres ? `, ${km(set.metres)} km` : '';
   return (set.weight_kg ? `${formatKg(set.weight_kg)}, ${amount}` : amount) + time + way + pace;
 }

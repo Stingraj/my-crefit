@@ -76,7 +76,7 @@ describe('yoga in the chat', () => {
 describe('breathing and rest', () => {
   it('make no training day, neither in the streak nor in the statistics', () => {
     const sets = [set('yoga-seat', '2026-03-04'), set('yoga-tree', '2026-03-05')];
-    expect(trainedDays(sets)).toEqual(['2026-03-05']);
+    expect(trainedDays(sets, STANDARD)).toEqual(['2026-03-05']);
     const sessions = sets.map((s) => ({ id: s.session_id, day: s.day, finished_at: `${s.day}T10:00:00.000Z`, started_at: `${s.day}T09:50:00.000Z` }));
     expect(totals({ sets, sessions: sessions as unknown as History['sessions'], library: STANDARD }, '2026-03-02', TODAY).days).toBe(1);
   });

@@ -1,23 +1,26 @@
-import type { Exercise, Library } from '@/content/library';
+import type { CategoryId, Exercise, Library } from '@/content/library';
+import type { LadderId } from '@/content/path';
 import type { Outing, Session, TrainingSet } from '@/db/repo';
 
 import { clock, describeDay, type Day } from './dates';
 import { formatAmount, formatPace } from './evidence';
-import type { Kind } from './track';
+import { KINDS, usesSpeed, type Kind } from './track';
 
-export const WORDS: Record<Kind, { title: string; one: string; many: string; category: 'running' | 'skating'; ladder: 'engine' | 'skateboard' }> = {
-  run: { title: 'Run', one: 'run', many: 'runs', category: 'running', ladder: 'engine' },
-  skate: { title: 'Skate', one: 'skate', many: 'skates', category: 'skating', ladder: 'skateboard' },
+export const WORDS: Record<Kind, { title: string; one: string; many: string; category: CategoryId; ladder?: LadderId; /** What people do, as in "faster than anyone runs". */ does: string }> = {
+  run: { title: 'Run', one: 'run', many: 'runs', category: 'running', ladder: 'engine', does: 'runs' },
+  walk: { title: 'Walk', one: 'walk', many: 'walks', category: 'walking', does: 'walks' },
+  ride: { title: 'Ride', one: 'ride', many: 'rides', category: 'cycling', does: 'cycles' },
+  skate: { title: 'Skate', one: 'skate', many: 'skates', category: 'skating', ladder: 'skateboard', does: 'skates' },
 };
 
-/** What GPS can record for an exercise: one long run, or a free skate. Sprints and intervals are too short for phone GPS. */
-export function outdoorKind(e: Pick<Exercise, 'category' | 'measure' | 'rule' | 'style' | 'areas'>): Kind | null {
+/** What GPS can record for an exercise: one long run, walk or ride, or a free skate. Sprints and intervals are too short for phone GPS. */
+export function outdoorKind(e: Pick<Exercise, 'category' | 'measure' | 'rule' | 'style' | 'areas' | 'parts'>): Kind | null {
   return e.rule.sets !== 1 || (e.measure !== 'distance' && e.measure !== 'hold') ? null : wayOf(e);
 }
-/** Whether something is done running or skating. Joggling is a run too. */
-function wayOf(e: Pick<Exercise, 'category' | 'style' | 'areas'>): Kind | null {
-  if (e.category !== 'combos') return e.category === 'running' ? 'run' : e.category === 'skating' ? 'skate' : null;
-  return e.style !== 'together' ? null : e.areas?.includes('engine') ? 'run' : e.areas?.includes('skateboard') ? 'skate' : null;
+/** Whether something is done running, walking, riding or skating. Joggling is a run too. */
+function wayOf(e: Pick<Exercise, 'category' | 'style' | 'areas' | 'parts'>): Kind | null {
+  if (e.category !== 'combos') return KINDS.find((kind) => WORDS[kind].category === e.category) ?? null;
+  return e.style !== 'together' ? null : e.areas?.includes('engine') ? 'run' : e.areas?.includes('skateboard') ? 'skate' : e.parts?.includes('walk-easy') ? 'walk' : null;
 }
 
 /** One session outdoors, whether GPS recorded it or it was typed in. */
@@ -38,7 +41,7 @@ type Records = { sessions: readonly Session[]; sets: readonly TrainingSet[]; lib
 export const isCorrected = (outing: Outing, set: Pick<TrainingSet, 'metres' | 'seconds'>) =>
   Math.abs((set.metres ?? 0) - outing.metres) > 10 || Math.abs((set.seconds ?? 0) - outing.seconds) > 1; // Forms round a little.
 
-/** All runs or skates, newest first. */
+/** All runs, walks, rides or skates, newest first. */
 export function tripsOf(kind: Kind, { sessions, sets, library, outings }: Records): Trip[] {
   return sessions.flatMap((session): Trip[] => {
     const mine = sets.filter((s) => { const e = s.session_id === session.id ? library.find(s.step_id) : null; return !!e && wayOf(e) === kind; });
@@ -59,8 +62,8 @@ export const distanceText = (metres: number) => formatAmount({ measure: 'distanc
 
 /** What a trip was, in a few words. */
 export function tripText(kind: Kind, trip: Pick<Trip, 'metres' | 'seconds' | 'tries' | 'clean' | 'pace'>): string {
-  const speed = kind === 'run' ? trip.pace : null;
-  return [trip.metres ? distanceText(trip.metres) : '', trip.seconds ? clock(trip.seconds) : '', speed ? formatPace(speed) : '', trip.tries ? `${trip.clean} of ${trip.tries} clean` : ''].filter(Boolean).join(', ');
+  const speed = kind === 'skate' ? null : trip.pace;
+  return [trip.metres ? distanceText(trip.metres) : '', trip.seconds ? clock(trip.seconds) : '', speed ? (usesSpeed(kind) ? kmh(1000 / speed) : formatPace(speed)) : '', trip.tries ? `${trip.clean} of ${trip.tries} clean` : ''].filter(Boolean).join(', ');
 }
 
 export type OutdoorRecord = { title: string; value: string; day: Day; session: string };
@@ -90,24 +93,24 @@ export function outdoorRecords(kind: Kind, trips: readonly Trip[]): OutdoorRecor
     : [
         ...best('Longest distance', (t) => t.longest, distanceText),
         ...best('Longest session', (t) => t.seconds, clock),
-        ...best('Top speed', topOf, kmh),
+        ...(usesSpeed(kind) ? best('Top speed', topOf, kmh) : []),
       ];
 }
 
 const NEAR = 0.15;
 
-/** One sentence that sets a run or skate next to an earlier one. A pace is only compared over a similar distance. */
+/** One sentence that sets a trip next to an earlier one. A pace is only compared over a similar distance. */
 export function comparison(kind: Kind, trip: Trip, trips: readonly Trip[], today: Day): string | null {
   const earlier = trips.filter((t) => t.session.id !== trip.session.id && t.session.started_at < trip.session.started_at && t.metres > 0);
   if (!earlier.length || !trip.metres) return null;
   const last = earlier[0]!;
   const word = WORDS[kind].one;
-  if (kind === 'run') {
+  if (!usesSpeed(kind)) {
     const mine = trip.pace;
     const alike = earlier.find((t) => Math.abs(t.metres / trip.metres - 1) <= NEAR && t.pace);
     if (mine && alike) {
       const change = Math.round(alike.pace! - mine);
-      const when = `your ${distanceText(alike.metres)} run ${describeDay(alike.session.day, today)}`;
+      const when = `your ${distanceText(alike.metres)} ${word} ${describeDay(alike.session.day, today)}`;
       if (Math.abs(change) < 3) return `The same pace as ${when}.`;
       return `${clock(Math.abs(change))} per km ${change > 0 ? 'faster' : 'slower'} than ${when}.`;
     }

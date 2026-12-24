@@ -12,7 +12,7 @@ import { allowed } from './workouts';
 function fitOf(id: string, library: Library): Partial<Fit> {
   const fit: Partial<Fit> = FITS[id] ?? {}, e = library.find(id);
   return !e ? fit : {
-    ...fit, ...((fit.moving || onBoard(e) || e.category === 'running') && { moving: true }), ...((fit.swings || needsOf(e).includes('practice_sword') || (e.own && e.category === 'spins')) && { swings: true }),
+    ...fit, ...((fit.moving || onBoard(e) || ['running', 'walking', 'cycling'].includes(e.category)) && { moving: true }), ...((fit.alone || e.category === 'cycling') && { alone: true }), ...((fit.swings || needsOf(e).includes('practice_sword') || (e.own && e.category === 'spins')) && { swings: true }),
     ...((fit.heavy || e.weighted || needsOf(e).includes('weights')) && { heavy: true }),
   };
 }
@@ -21,6 +21,7 @@ function fitOf(id: string, library: Library): Partial<Fit> {
 export function clash(parts: readonly string[], library: Library = STANDARD): string | null {
   const fits = parts.map((id) => fitOf(id, library));
   for (const [i, one] of fits.entries()) for (const two of fits.slice(i + 1)) {
+    if (one.alone || two.alone) return 'Riding a bike needs both hands and your eyes on the road.';
     if (one.busy && one.busy === two.busy) return `Both need your ${one.busy} at the same time.`;
     if ((one.swings && two.moving) || (two.swings && one.moving)) return 'Swinging something long on the move can hit you or someone else.';
     if ((one.heavy && two.moving) || (two.heavy && one.moving)) return 'With a weight in your hands you can’t catch yourself on the move.';
@@ -33,7 +34,7 @@ export const whyNot = (style: Style, ids: readonly string[], h: Pick<History, 'p
 
 const PART_WORDS: [RegExp, string][] = [
   [/\bjuggl\w*/, 'bal-juggle'], [/\b(shadow ?)?box(ing)?\b(?! (jumps?|steps?|breath\w*))|\bpunch\w*/, 'cal-boxing'], [/\bstaffs?\b/, 'spin-staff'], [/\b(swords?|katana)\b/, 'katana-1'],
-  [/\b(overhead |shoulder )?press(es|ing)?\b(?![ -]?ups?)/, 'str-press'], [/\bcurls?\b/, 'str-curl'], [/\bskat(e|es|ing|eboard\w*)\b/, 'sk8-cruise'], [/\bmanuals?\b/, 'skateboard-2'], [/\b(run|running|jog|jogging)\b/, 'run-easy'], [/\bhigh knees\b/, 'cal-high-knees'],
+  [/\b(overhead |shoulder )?press(es|ing)?\b(?![ -]?ups?)/, 'str-press'], [/\bcurls?\b/, 'str-curl'], [/\bskat(e|es|ing|eboard\w*)\b/, 'sk8-cruise'], [/\bmanuals?\b/, 'skateboard-2'], [/\b(run|running|jog|jogging)\b/, 'run-easy'], [/(?<!\bfarmer.{0,3} )\bwalk(s|ing)?\b(?! lung)/, 'walk-easy'], [/\b(cycling|bicycl\w*|bikes?|biking)\b/, 'ride-easy'], [/\bhigh knees\b/, 'cal-high-knees'],
   [/\b(one|single)[ -]leg(ged)?\b|\bbalanc(e|ing)\b/, 'balance-1'], [/\btree( pose)?\b/, 'yoga-tree'], [/\bwarrior\b/, 'yoga-warrior-two'], [/\bchair pose\b/, 'yoga-chair'], [/\bdeep squats?\b/, 'mobility-2'], [/\bwall ?-?sits?\b/, 'cal-wall-sit'],
   [/\bcalf raises?\b/, 'cal-calf-raise'], [/(?<!\bdeep )\bsquat(s|ting)?\b/, 'legs-1'], [/\blung(e|es|ing)\b/, 'cal-lunge'], [/\bstep[ -]?ups?\b/, 'cal-step-up'],
 ];

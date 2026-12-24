@@ -209,6 +209,19 @@ describe('questions that already had a good answer', () => {
   it.each([['how do I get stronger', 'tips'], ['how do I maintain my strength', 'body'], ['how much exercise do I need', 'tips'], ['how do I break a record', 'official'], ['any idea how to combine squats and juggling', 'combine']])('and the new ones stay: "%s"', (text, topic) => { expect(topicOf(text)).toBe(topic); });
 });
 
+describe('walks and bike rides', () => {
+  it('combines a walk, and keeps your hands on the bars', () => {
+    expect(ask('juggling while walking').topic).toBe('combine');
+    expect(ask('juggling while walking').body).toMatch(/walk/i);
+    expect(ask('can I juggle while cycling').body).toMatch(/both hands/);
+    expect(ask('boxing while riding a bike').body).toMatch(/both hands/);
+  });
+  it('knows that walking is not always a walk', () => {
+    expect(topicOf('how to do a farmer’s walk')).toBe('howto');
+    expect(topicOf('how do walking lunges work')).toBe('howto');
+  });
+});
+
 describe('small words that change the meaning', () => {
   it('knows a pair without "while"', () => {
     expect(ask('can i juggle on one leg').card).toEqual({ kind: 'exercise', id: 'combo-balance-juggle' });

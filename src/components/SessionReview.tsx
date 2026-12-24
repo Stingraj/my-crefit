@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { Library } from '@/content/library';
@@ -7,20 +8,25 @@ import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
+import { trainedDays } from '@/domain/today';
 import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
 import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
-import type { Kind } from '@/domain/track';
+import { KINDS } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
+import { Confetti } from './Confetti';
+import { ShareSection } from './friends/ShareSection';
 import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
 import { RunCharts } from './RunCharts';
 import { RunReview } from './RunReview';
+import { WeekCard } from './Week';
 import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
-const KINDS: readonly Kind[] = ['run', 'skate'];
+/** Coming back to a session later is not the moment to celebrate again. */
+const MOMENT = 20_000;
 
 /** What one finished session changed, worked out from its saved sets. */
 export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
@@ -28,6 +34,8 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const today = useToday();
   const { data: shapes } = useRepo((repo) => repo.shapes());
   const fresh = session.day === today;
+  const { data: profile } = useRepo((repo) => repo.profile());
+  const [justDone] = useState(() => !!session.finished_at && Date.now() - Date.parse(session.finished_at) < MOMENT);
   const review = sessionReview(session, sets, library);
   const outdoor = KINDS.flatMap((kind) => {
     const trips = tripsOf(kind, { sessions, sets, library, outings });
@@ -37,6 +45,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const routesOf = (trip: Trip) => trip.recordings.filter((id) => shapes?.[id]);
   const routes = outdoor.flatMap(({ trip }) => routesOf(trip));
   const records = review.filter((r) => r.record).length;
+  const firsts = review.filter((r) => r.first).length;
   const faster = outdoor.flatMap(({ kind, trip, trips }) => newRecords(kind, trip, trips));
   const only = outdoor.length === 1 ? WORDS[outdoor[0]!.kind] : null;
   const saved = !fresh ? session.title : only && review.every((r) => library.find(r.id)?.category === only.category) ? `${only.title} saved` : 'Session saved';
@@ -44,7 +53,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const count = sets.filter((s) => s.session_id === session.id).length;
 
   const remove = async () => {
-    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them.', 'Delete')) return;
+    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them. If you shared it, followers can’t see it any more.', 'Delete')) return;
     await (await getRepo()).deleteSession(session.id);
     goBack();
   };
@@ -61,7 +70,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const shared = outdoor.filter(({ trip }) => trip.metres > 0);
 
   return (
-    <Screen onBack={goBack} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
+    <Screen onBack={goBack} over={fresh && justDone ? <Confetti /> : undefined} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
       top={mapped ? <RouteTop ids={routesOf(mapped.trip)} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
         : <Hero move={fresh ? (best ? 'flex' : 'cheer') : 'idle'} mood={fresh ? (best ? 'proud' : 'joy') : 'happy'} height={230} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>
@@ -70,7 +79,12 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
         <Button kind="text" title="Rename" onPress={() => router.push(`/session/rename?id=${session.id}`)} />
       </View>
       {outdoor.length ? outdoor.map((o) => <OutdoorReview key={o.kind} {...o} />)
-        : <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Sets', value: String(count) }, { label: 'New bests', value: String(records) }]} />}
+        : <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Sets', value: String(count) },
+          records ? { label: records === 1 ? 'New best' : 'New bests', value: String(records) } : firsts ? { label: firsts === 1 ? 'First record' : 'First records', value: String(firsts) } : { label: 'Exercises', value: String(review.length) }]} />}
+      <Section title="How did it feel?">
+        <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
+      </Section>
+      {fresh && profile ? <Section title="Your week"><WeekCard days={trainedDays(sets, library)} today={today} goal={profile.days_per_week} /></Section> : null}
       {run ? <RunCharts outings={run.trip.outings} /> : null}
       <Section title="What you did" card>
         {review.map((r, i) => {
@@ -79,9 +93,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
         })}
       </Section>
       <RunReview session={session} sets={sets} library={library} sessions={sessions} running={running} today={today} />
-      <Section title="How did it feel?">
-        <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
-      </Section>
+      <ShareSection id={session.id} />
       {shared.map(({ kind }, i) => <Button key={kind} kind="quiet" style={{ marginTop: i ? space.s : space.xl }} icon="share" title={shared.length > 1 ? `Share the ${WORDS[kind].one} as image` : 'Share as image'} onPress={() => router.push(`/session/share?id=${session.id}&kind=${kind}`)} />)}
       <Button kind="quiet" style={{ marginTop: shared.length ? space.s : space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
       {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title={routes.length > 1 ? 'Delete only the routes' : 'Delete only the route'} onPress={() => void removeRoute()} /> : null}

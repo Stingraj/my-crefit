@@ -1,6 +1,5 @@
 import { FITS, type Style } from '@/content/combos';
 import { ASK_FIRST, EXPERT, MAINTAIN } from '@/content/expert';
-import { FOOD_BY_ID } from '@/content/foods';
 import { onBoard, STANDARD, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type BodyPart } from '@/content/path';
 import { findWorkout } from '@/content/workouts';
@@ -10,8 +9,9 @@ import { bodyPlan, bodyState, movingMinutes, type BodyState } from './body';
 import { clash, comboDraft, ideas, knows, partsIn, sameParts, whyNot, type Idea } from './combos';
 import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
-import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
+import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood } from './food';
 import { attempt, formatMark, heldText } from './officialRecords';
+import { foodToday } from './shopping';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
 import { partName, sorePlaces } from './sore';
 import { allProgress, decide, neglected, trainedDays, type History } from './today';
@@ -20,7 +20,7 @@ import { allowed, buildWorkout, planKcal, targetFor, tooHard, weekPlan } from '.
 /** Something to tap below an answer. */
 export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
-  | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' }
+  | { kind: 'food'; ids: string[]; /** One for each id, or one serving. */ servings?: number[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' }
   | { kind: 'ideas'; ideas: { id: string | null; title: string; style: Style; parts: string[] }[] } | { kind: 'records' } | { kind: 'body' } | { kind: 'source'; id: string };
 
 export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'combine' | 'official' | 'body' | 'tips' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
@@ -350,22 +350,22 @@ export function reply(text: string, h: History, now: Date): ChatReply {
     case 'protein':
     case 'food': {
       const kg = latestWeight(h.weights);
-      const target = targetOf(profile, kg, today);
-      const eaten = addUp(mealsOn(h.meals, today));
+      const { day, planned, target, left, logged, book } = foodToday(h);
+      const eaten = addUp(logged);
       if (topic === 'protein') {
-        const ids = trainingFood(profile, today, 'after').map((x) => x.id);
+        const ids = trainingFood(profile, today, 'after', 3, book).map((x) => x.id);
         const have = `You’ve logged ${Math.round(eaten.protein)} g of protein today.`;
         return target ? say(`${have} Your target is about ${target.protein} g. ${eaten.protein >= target.protein ? 'You’re there, well done.' : 'These would help:'}`, eaten.protein >= target.protein ? null : { kind: 'food', ids }, 'happy', 'eat')
           : say(`${have} I can work out a target when I know your ${list(missingForTarget(profile, kg))}. These are good sources that fit your diet:`, { kind: 'food', ids }, 'happy', 'eat');
       }
       const advice = decide(h);
-      if (/\b(before|pre)\b/i.test(text)) return say('About an hour before training, eat something small with quick energy. Keep it low in fat so it sits well.', { kind: 'food', ids: trainingFood(profile, today, 'before').map((x) => x.id) }, 'happy', 'eat');
-      if (/\b(after|post)\b/i.test(text)) return say('After training, eat protein with some carbs in the next couple of hours. These fit your diet:', { kind: 'food', ids: trainingFood(profile, today, 'after').map((x) => x.id) }, 'happy', 'eat');
-      const ideas = mealIdeas(profile, target, today, 0, mealsOn(h.meals, today));
-      const left = target ? target.kcal - eaten.kcal : null;
-      const so = left === null ? '' : left > 0 ? `You have about ${left} kcal left today. ` : 'You’ve reached your energy for today, so eat only if you’re hungry. ';
-      if (!ideas.ideas.length) return say(`${so}${left !== null && left <= 0 ? '' : ideas.note ?? ''}`.trim(), null, 'happy', 'eat');
-      return say(`${so}Here are ideas for today that fit your diet${profile.food_budget_inr ? ` and cost about ₹${ideas.price}, within your ₹${profile.food_budget_inr}` : ''}.${advice.kind === 'train' ? ' You train today, so don’t skip the carbs.' : ''}`, { kind: 'food', ids: ideas.ideas.map((i) => i.food.id) }, 'happy', 'eat');
+      if (/\b(before|pre)\b/i.test(text)) return say('About an hour before training, eat something small with quick energy. Keep it low in fat so it sits well.', { kind: 'food', ids: trainingFood(profile, today, 'before', 3, book).map((x) => x.id) }, 'happy', 'eat');
+      if (/\b(after|post)\b/i.test(text)) return say('After training, eat protein with some carbs in the next couple of hours. These fit your diet:', { kind: 'food', ids: trainingFood(profile, today, 'after', 3, book).map((x) => x.id) }, 'happy', 'eat');
+      const so = left.kcal === null ? '' : left.kcal > 0 ? `You have about ${left.kcal} kcal and ${left.protein} g of protein left today${target?.trained ? `, with ${target.trained} kcal extra for your training` : ''}. ` : 'You’ve reached your energy for today, so eat only if you’re hungry. ';
+      if (!day.ideas.length) return say(`${so}${left.kcal !== null && left.kcal <= 0 ? '' : day.note ?? ''}`.trim(), null, 'happy', 'eat');
+      const card: Card = { kind: 'food', ids: day.ideas.map((i) => i.food.id), servings: day.ideas.map((i) => i.servings) };
+      if (planned) return say(`${so}This is still on your plan for today, for about ₹${day.price}:`, card, 'happy', 'eat');
+      return say(`${so}Here are ideas for today that fit your diet${Number.isFinite(left.budget) ? ` and cost about ₹${day.price}, within the ₹${left.budget} you have left` : ''}.${advice.kind === 'train' ? ' You train today, so don’t skip the carbs.' : ''}`, card, 'happy', 'eat');
     }
 
     case 'water': {
@@ -415,17 +415,17 @@ export function reply(text: string, h: History, now: Date): ChatReply {
 
     case 'week': {
       const ids = weekPlan(profile.days_per_week);
-      const done = weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length;
+      const done = weekOf(today).filter((d) => trainedDays(h.sets, h.library).includes(d)).length;
       return say(`You train ${profile.days_per_week} ${profile.days_per_week === 1 ? 'day' : 'days'} a week, so I’d do it like this. Leave a day between hard ones when you can. ${done ? `You’ve done ${done} so far this week.` : 'This week is still open.'}`, { kind: 'week', ids }, 'focus', 'point');
     }
 
     case 'streak': {
-      const weeks = weekStreak(trainedDays(h.sets), today, profile.days_per_week);
+      const weeks = weekStreak(trainedDays(h.sets, h.library), today, profile.days_per_week);
       return say(weeks ? `${weeks} ${weeks === 1 ? 'week' : 'weeks'} in a row with your ${profile.days_per_week} training days. Keep it going.` : `A week counts once you train ${profile.days_per_week} days in it. Today can be one of them.`, { kind: 'progress' }, weeks ? 'joy' : 'happy', weeks ? 'cheer' : 'point');
     }
 
     case 'motivation': {
-      const days = trainedDays(h.sets).length;
+      const days = trainedDays(h.sets, h.library).length;
       return say(`${days ? `You’ve already trained on ${days} ${days === 1 ? 'day' : 'days'} with me. ` : ''}You don’t need to feel like it. Do the first two minutes, and stop after that if you want. Most people keep going.`, { kind: 'workout', id: 'quick-10' }, 'happy', 'flex');
     }
 
@@ -450,8 +450,9 @@ export function coachFacts(h: History): string[] {
   const { profile, today } = h;
   const advice = decide(h);
   const kg = latestWeight(h.weights);
-  const target = targetOf(profile, kg, today);
-  const eaten = addUp(mealsOn(h.meals, today));
+  const food = foodToday(h);
+  const { target } = food;
+  const eaten = addUp(food.logged);
   const night = h.nights.find((n) => n.day === today);
   const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
   const progress = allProgress(h);
@@ -466,31 +467,36 @@ export function coachFacts(h: History): string[] {
     `Coach decision today: ${advice.kind}. ${advice.message}`,
     ...advice.plan.map((p) => { const s = h.library.find(p.step_id)!; return `Planned: ${p.sets} sets of ${formatAmount(s, p.amount)} ${s.title}.`; }),
     ...(advice.plan.length ? [`Planned time: ${advice.minutes} minutes.${kcal ? ` About ${kcal} kcal.` : ''}`] : []),
-    `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length} of ${profile.days_per_week}.`,
+    `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets, h.library).includes(d)).length} of ${profile.days_per_week}.`,
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
     `Whole body, last seven days. ${bodyState(h).map((r) => `${r.title}: ${r.state}${r.goal ? ', part of a goal' : ''}`).join('. ')}.`,
-    `Running, skating and cardio in the last seven days: ${movingMinutes(h)} minutes.`,
+    `Running, walking, cycling, skating and cardio in the last seven days: ${movingMinutes(h)} minutes.`,
     ...h.official.filter((r) => r.status !== 'past').slice(0, 6).map((r) => (r.status === 'held' ? `Record held (${r.scope}): ${r.title}, ${formatMark(r.unit, r.value)}.` : `Record to break: ${r.title}, mark ${formatMark(r.unit, r.value)}${r.day ? `, attempt ${describeDay(r.day, today)}` : ''}. ${attempt(r, h).standing ?? ''}`.trim())),
     ...neglected(h).slice(0, 3).map((w) => `Not trained for a while: ${w.title}, last ${w.days} days ago.`),
     night ? `Last night: ${sayLength(sleepMinutes(night.bed_time, night.wake_time))}, felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.` : 'Last night’s sleep is not logged.',
     ...(week.average ? [`Average sleep this week: ${sayLength(week.average)}.`] : []),
     `Bedtime idea: ${sayTime(bedtimeFor(profile.wake_time, profile.sleep_goal_min))} for waking up at ${sayTime(profile.wake_time)}.`,
     `Eaten today: ${eaten.kcal} kcal, ${Math.round(eaten.protein)} g protein.${target ? ` Target: ${target.kcal} kcal, ${target.protein} g protein.` : ''}`,
-    `Food ideas today: ${mealIdeas(profile, target, today, 0, mealsOn(h.meals, today)).ideas.map((i) => { const x = FOOD_BY_ID.get(i.food.id)!; return `${x.name} (${x.kcal} kcal, ${Math.round(x.protein)} g protein, ${x.price} rupees)`; }).join('; ')}.`,
+    `${food.planned ? 'Meals planned for today' : 'Food ideas today'}: ${food.day.ideas.map((i) => { const x = asMeal(i.food, i.slot, i.servings); return `${i.servings === 1 ? '' : `${i.servings} servings of `}${x.name} (${x.kcal} kcal, ${Math.round(x.protein)} g protein, ${ideaPrice(i)} rupees)`; }).join('; ')}.`,
     `Water today: ${h.water.find((w) => w.day === today)?.ml ?? 0} of ${profile.water_target_ml} ml.`,
   ];
 }
 
 const numbers = (text: string) => (text.replace(/(\d),(\d{3})\b/g, '$1$2').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
-/** True when every number in an AI answer is in the facts or in the question. Energy, the date and the food budget need more care. */
+/** True when every number in an AI answer is in the facts or in the question. Energy, money, servings and the date need more care. */
 export function numbersAreKnown(answer: string, facts: readonly string[], question: string): boolean {
-  const mine = facts.filter((f) => !f.startsWith('Today is ')).map((f) => f.replace(/ Food budget: .*$/, ''));
-  const budget = numbers(facts.map((f) => / Food budget: (\d+)/.exec(f)?.[1] ?? '').join(' '));
+  // An amount of money or servings is only known as that. A price of 6 rupees doesn't make "6 push-ups" true.
+  const RUPEES = /(?:₹|rs\.?) ?(\d+)|(\d+) ?rupees/gi, SERVINGS = /(\d+(?:\.\d+)?) servings?\b/gi;
+  const all = (text: string, unit: RegExp) => [...text.matchAll(unit)].map((m) => Number(m[1] ?? m[2]));
+  const joined = facts.filter((f) => !f.startsWith('Today is ')).join('\n');
+  const rupees = all(joined, RUPEES), servings = all(joined, SERVINGS);
+  const mine = [joined.replace(/ Food budget: .*$/gm, '').replace(RUPEES, '').replace(SERVINGS, '')];
   const known = new Set([...numbers(mine.join('\n')), ...numbers(question), 112, 14416]);
   // Numbering a list is fine.
-  const text = answer.replace(/^\s*\d[.)]\s/gm, '').replace(/(\d),(\d{3})\b/g, '$1$2').replace(/(?:₹|rs\.?) ?(\d+)|(\d+) ?rupees/gi, (all, a?: string, b?: string) => (budget.includes(Number(a ?? b)) ? '' : all));
+  const text = answer.replace(/^\s*\d[.)]\s/gm, '').replace(/(\d),(\d{3})\b/g, '$1$2')
+    .replace(RUPEES, (part, a?: string, b?: string) => (rupees.includes(Number(a ?? b)) ? '' : part)).replace(SERVINGS, (part, a: string) => (servings.includes(Number(a)) ? '' : part));
   if (/\b(hundred|thousand)\b/i.test(text)) return false;
   const energy = new Set(numbers((mine.join('\n').match(/\d+(?:\.\d+)? ?k?cal/gi) ?? []).join(' ')));
   if (numbers((text.match(/\d+(?:\.\d+)? ?(?:k?cals?|k?calories)\b/gi) ?? []).join(' ')).some((n) => !energy.has(n))) return false;
