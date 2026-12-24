@@ -2,6 +2,7 @@ import type { TestId } from '@/domain/bodyCheck';
 import type { Day } from '@/domain/dates';
 import { toDay, weekOf } from '@/domain/dates';
 import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
+import type { ChallengeLog, DayChallenge, Tick } from '@/domain/challenge';
 import { monthOf, type Challenge, type ChallengeKind } from '@/domain/rewards';
 import { withDays, type RunPlan } from '@/domain/runPlan';
 import { currentShoe, type DistanceGoal, type Shoe } from '@/domain/running';
@@ -31,6 +32,8 @@ export type Profile = {
   water_target_ml: number; skill_names: Partial<Record<LadderId, string>>; onboarded_at: string | null; updated_at: string;
   height_cm: number | null; birth_year: number | null; sex: Sex | null; food_goal: FoodGoal;
   coach_name: string; sleep_goal_min: number; wake_time: string;
+  /** Things Mo has on, by their id. */
+  mo_wears: string[];
 };
 
 export type PlanItem = { step_id: string; sets: number; amount: number; rest: number;
@@ -387,6 +390,44 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     },
     async setSessionShoe(sessionId: string, shoeId: string | null) {
       await update('training_sessions', sessionId, { shoe_id: shoeId });
+      changed();
+    },
+
+    /** Challenges over several days, the oldest first. How far along they are is worked out from the records and the ticks. */
+    async dayChallenges(): Promise<ChallengeLog> {
+      const [list, ticks] = await Promise.all([live<DayChallenge>('day_challenges', 'ORDER BY created_at'), live<Tick>('challenge_ticks', 'ORDER BY day')]);
+      return { list, ticks };
+    },
+    /** Starts a challenge and stops the one before it. */
+    async startDayChallenge(values: Omit<DayChallenge, 'id' | 'ended_on'>): Promise<string> {
+      const today = toDay(now());
+      const old = (await live<DayChallenge>('day_challenges')).filter((c) => !c.ended_on);
+      let id = '';
+      await db.transaction(async (tx) => {
+        for (const c of old) await update('day_challenges', c.id, { ended_on: today }, tx);
+        id = await insert('day_challenges', { ...values, ended_on: null }, tx);
+      });
+      changed();
+      return id;
+    },
+    /** Stops a challenge. Its complete days stay. */
+    async stopDayChallenge(id: string) {
+      await update('day_challenges', id, { ended_on: toDay(now()) });
+      changed();
+    },
+    async deleteDayChallenge(id: string) {
+      const at = now().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run('UPDATE challenge_ticks SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE challenge_id = ? AND deleted_at IS NULL', [at, at, id]);
+        await remove('day_challenges', id, tx);
+      });
+      changed();
+    },
+    /** Ticks a task by hand, or takes the tick away, also when two phones both ticked it. */
+    async tickTask(challengeId: string, day: Day, taskId: string, on: boolean) {
+      const old = await live<{ id: string }>('challenge_ticks', 'AND challenge_id = ? AND day = ? AND task_id = ?', [challengeId, day, taskId]);
+      if (on && !old.length) await insert('challenge_ticks', { challenge_id: challengeId, day, task_id: taskId });
+      if (!on) for (const tick of old) await remove('challenge_ticks', tick.id);
       changed();
     },
 

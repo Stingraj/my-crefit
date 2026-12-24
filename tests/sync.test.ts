@@ -1,11 +1,12 @@
 import { STANDARD } from '@/content/library';
 import { SYNCED_TABLES, type SyncedTable } from '@/db/schema';
+import { challengeState as dayState } from '@/domain/challenge';
 import { monthChallenges } from '@/domain/rewards';
 import { currentPlan } from '@/domain/runPlan';
 import { currentShoe, goalOn, shoeMetres } from '@/domain/running';
 import { syncOnce, unsyncedRows, type Cursors, type Remote } from '@/sync/engine';
 
-import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
+import { EMPTY_HISTORY, EMPTY_SET, openTestDb, PROFILE } from './support/db';
 
 /** Behaves like the real server: keeps the newer row and stamps its own time. */
 function fakeServer() {
@@ -168,6 +169,27 @@ describe('sync', () => {
     await a.repo.endRunPlan();
     for (const p of [a, b]) await p.sync();
     expect(currentPlan((await b.repo.running()).plans)).toBeNull();
+  });
+
+  it('brings the ticks of two phones together, and takes a tick away from both', async () => {
+    const server = fakeServer();
+    const [a, b] = [await phone(server), await phone(server)];
+    const tasks = [{ id: 'read', kind: 'hand' as const, amount: 1, title: 'Read' }, { id: 'walk', kind: 'hand' as const, amount: 1, title: 'Walk' }];
+    const id = await a.repo.startDayChallenge({ title: 'Week', days: 7, rule: 'restart', tasks, started_on: '2026-03-04' });
+    for (const p of [a, b]) await p.sync();
+    // Offline, both tick the first task and only one ticks the second.
+    await a.repo.tickTask(id, '2026-03-04', 'read', true);
+    await b.repo.tickTask(id, '2026-03-04', 'read', true);
+    await b.repo.tickTask(id, '2026-03-04', 'walk', true);
+    for (const p of [a, b, a]) await p.sync();
+    for (const p of [a, b]) {
+      const log = await p.repo.dayChallenges();
+      expect(dayState(log.list[0]!, { ...EMPTY_HISTORY, today: '2026-03-04' }, log.ticks)).toMatchObject({ todayDone: true, count: 1 });
+    }
+    a.clock.now = new Date('2026-03-04T12:00:00');
+    await a.repo.tickTask(id, '2026-03-04', 'read', false);
+    for (const p of [a, b]) await p.sync();
+    expect((await b.repo.dayChallenges()).ticks.map((t) => t.task_id)).toEqual(['walk']);
   });
 
   it('syncs the numbers of a run, but never where it was', async () => {

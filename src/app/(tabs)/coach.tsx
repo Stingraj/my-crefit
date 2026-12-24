@@ -158,6 +158,9 @@ function ChatCard({ card, history }: { card: Card; history: History }) {
     case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
     case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;
     case 'check': return <Button kind="quiet" small title="Start the Body Check" onPress={() => router.push('/body-check')} />;
+    case 'challenge': return <Button kind="quiet" small icon="calendar" title={card.id ? 'Open my challenge' : 'See the challenges'} onPress={() => router.push(card.id ? `/challenges/${card.id}` : '/challenges')} />;
+    case 'achievements': return <Button kind="quiet" small icon="medal" title="See my achievements" onPress={() => router.push('/achievements')} />;
+    case 'reminders': return <Button kind="quiet" small icon="bell" title="Open reminders" onPress={() => router.push('/profile/reminders')} />;
     case 'profile': return <Button kind="quiet" small icon="person" title="Open my profile" onPress={() => router.push('/profile')} />;
     default: return null;
   }

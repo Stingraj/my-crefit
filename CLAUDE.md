@@ -15,6 +15,7 @@ node e2e/record.js     # 5 km with a pause and a restart, the voice, walks and r
 node e2e/run.js        # the page of a finished run: charts, a new name, the shared picture
 node e2e/running.js    # running plans, goals, badges, shoes, midnight and time zones
 node e2e/yoga.js       # yoga sessions, poses, and yoga when something hurts
+node e2e/challenges.js # long challenges, achievements and what Mo wears
 node e2e/safety.js     # pain, health and serious messages
 node e2e/session.js    # doing sets: the timer, the rest, the voice, a small phone
 node e2e/food.js       # logging food, recipes, a meal plan and its shopping list

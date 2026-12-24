@@ -20,7 +20,8 @@ export function WeekCard({ days, today, goal }: { days: readonly Day[]; today: D
         </View>
         <Icon name="flame" size={30} color={done >= goal || streak ? theme.accent : theme.soft} filled={done >= goal || !!streak} />
       </View>
-      <View style={styles.week}>
+      {/* The line above says the same in words. */}
+      <View style={styles.week} aria-hidden>
         {week.map((d, i) => {
           const on = days.includes(d);
           return (

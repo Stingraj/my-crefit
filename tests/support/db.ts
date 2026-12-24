@@ -33,8 +33,8 @@ export { EMPTY_SET } from '@/domain/evidence';
 /** The same person as a saved row, with the values the phone fills in. */
 export const SAVED_PROFILE: Profile = {
   id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, height_cm: null, birth_year: null, sex: null, food_goal: 'maintain',
-  coach_name: 'Mo', sleep_goal_min: 480, wake_time: '07:00', ...PROFILE,
+  coach_name: 'Mo', sleep_goal_min: 480, wake_time: '07:00', mo_wears: [], ...PROFILE,
 };
 
 /** Someone with a profile and nothing saved yet. */
-export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], running: { plans: [], goals: [], challenges: [], shoes: [] }, kitchen: EMPTY_KITCHEN };
+export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], running: { plans: [], goals: [], challenges: [], shoes: [] }, challenges: { list: [], ticks: [] }, kitchen: EMPTY_KITCHEN };

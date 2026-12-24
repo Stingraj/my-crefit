@@ -3,7 +3,7 @@
     "name": "MOTION",
     "slug": "motion",
     "scheme": "motion",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.stingraj.motion",
-      "versionCode": 9,
+      "versionCode": 10,
       "adaptiveIcon": {
         "backgroundColor": "#FFE2C4",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -74,6 +74,14 @@
         "MOTION uses the camera to track your joints and count reps. Video is analysed on your phone and is not saved unless you choose to."
       ],
       "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF5A1F",
+          "enableRemoteNotifications": false
+        }
+      ],
       [
         "expo-image-picker",
         {

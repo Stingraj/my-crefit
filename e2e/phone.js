@@ -52,13 +52,15 @@ async function run(walk) {
   process.exit(unique.length ? 1 : 0);
 }
 
-async function phone(browser, options = {}) {
+async function phone(browser, { celebrate = 'close', ...options } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, locale: 'en-IN', ...options });
   const page = await context.newPage();
   page.setDefaultTimeout(WAIT);
   page.setDefaultNavigationTimeout(45000); // The first visit waits for the app to be bundled.
   page.on('pageerror', (e) => problems.push(`Page error: ${e.message.slice(0, 300)}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource|GPU stall/.test(m.text())) problems.push(`Console error: ${m.text().slice(0, 300)}`); });
+  // Today celebrates new achievements by itself. Like a person, close that and go on. e2e/challenges.js looks at it closely.
+  if (celebrate === 'close') await page.addLocatorHandler(page.getByText(/^You earned (something|\d+ achievements)$/).filter({ visible: true }).first(), async () => { await page.getByRole('button', { name: 'Close' }).filter({ visible: true }).last().click(); });
   // Screens below the top one stay in the page, so only look at what is visible.
   const seen = (locator) => locator.filter({ visible: true }).last();
   return {

@@ -9,8 +9,8 @@ const MS = 1900;
 /** The same burst every time, but it looks like chance. */
 const spread = (i: number, salt: number) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
 
-/** One short burst when a session is done. It lies above everything, takes no touches, and stays away when someone wants less motion. */
-export function Confetti() {
+/** One short burst from `top`, when something is done or earned. It lies above everything, takes no touches, and stays away when someone wants less motion. */
+export function Confetti({ top = 210 }: { top?: number }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const still = useReducedMotion();
@@ -26,12 +26,12 @@ export function Confetti() {
   const colors = [theme.accent, theme.hue.water.main, theme.amber, theme.hue.sleep.main, theme.hue.food.main];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} aria-hidden>
-      {Array.from({ length: PIECES }, (_, i) => <Piece key={i} i={i} time={time} color={colors[i % colors.length]!} width={Math.min(width, 560)} />)}
+      {Array.from({ length: PIECES }, (_, i) => <Piece key={i} i={i} time={time} color={colors[i % colors.length]!} width={Math.min(width, 560)} top={top} />)}
     </View>
   );
 }
 
-function Piece({ i, time, color, width }: { i: number; time: SharedValue<number>; color: string; width: number }) {
+function Piece({ i, time, color, width, top }: { i: number; time: SharedValue<number>; color: string; width: number; top: number }) {
   const side = (spread(i, 1) - 0.5) * width * 1.1;
   const up = 130 + spread(i, 2) * 150;
   const turn = (spread(i, 3) - 0.5) * 900;
@@ -44,7 +44,7 @@ function Piece({ i, time, color, width }: { i: number; time: SharedValue<number>
       transform: [{ translateX: side * (1 - (1 - t) * (1 - t)) }, { translateY: -up * 4 * t * (1 - t * 1.35) }, { rotate: `${turn * t}deg` }],
     };
   });
-  return <Animated.View style={[styles.piece, { left: width / 2 - size / 2, width: size, height: size * 0.6, backgroundColor: color }, style]} />;
+  return <Animated.View style={[styles.piece, { top, left: width / 2 - size / 2, width: size, height: size * 0.6, backgroundColor: color }, style]} />;
 }
 
-const styles = StyleSheet.create({ piece: { position: 'absolute', top: 210, borderRadius: 2 } });
+const styles = StyleSheet.create({ piece: { position: 'absolute', borderRadius: 2 } });
