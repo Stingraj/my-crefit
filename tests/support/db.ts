@@ -16,8 +16,10 @@ export async function openTestDb(path = ':memory:', version?: number) {
   });
   await migrate(db, version);
   const clock = { now: new Date('2026-03-04T09:00:00') };
-  const repo = createRepo(db, { newId: () => crypto.randomUUID(), now: () => new Date(clock.now) });
-  return { db, repo, clock, close: () => sqlite.close() };
+  /** How often the app was told to remove its shared copies. */
+  const copies = { removed: 0 };
+  const repo = createRepo(db, { newId: () => crypto.randomUUID(), now: () => new Date(clock.now), removed: () => { copies.removed++; } });
+  return { db, repo, clock, copies, close: () => sqlite.close() };
 }
 
 export const PROFILE = {
@@ -34,4 +36,4 @@ export const SAVED_PROFILE: Profile = {
 };
 
 /** Someone with a profile and nothing saved yet. */
-export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [] };
+export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], running: { plans: [], goals: [], challenges: [], shoes: [] } };

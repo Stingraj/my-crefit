@@ -49,7 +49,7 @@ export default function ExerciseScreen() {
       footer={exercise.deleted ? undefined : <Button title={exercise.own ? `Practise ${exercise.title}` : `Practise ${exercise.title.toLowerCase()}`} onPress={() => void startPlan(exercise.title, [item])} />}
       top={<Hero move={exercise.move} label={exercise.own ? undefined : `Mo showing: ${exercise.title}. Drag to turn him`} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{exercise.title}</Text>
-      <Text tone="soft">{place}</Text>
+      <Text tone="soft">{exercise.asana ? `${exercise.asana}. ` : ''}{place}</Text>
 
       {exercise.deleted ? <Card style={styles.note}><Text>You removed this exercise. Its records stay in your history.</Text></Card> : null}
       <HealthNote exercise={exercise} history={history} />

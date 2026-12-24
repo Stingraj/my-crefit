@@ -4,7 +4,8 @@ import type { PlanItem } from '@/db/repo';
 
 import { bestOf } from './evidence';
 import { readiness, type Intensity } from './sleep';
-import { allProgress, itemMinutes, lighten, nextRun, planItem, runItem, sorePlaces, type History } from './today';
+import { sorePlaces } from './sore';
+import { allProgress, itemMinutes, lighten, nextRun, planItem, runItem, type History } from './today';
 
 const HARD_KINDS: Kind[] = ['push', 'pull', 'legs', 'cardio'];
 const START = { new: 0.7, some: 1, regular: 1.2 } as const;
@@ -14,26 +15,26 @@ const tidy = (step: Exercise, amount: number) => (step.measure === 'hold' ? Math
 
 /**
  * How much to do in one set.
- * Ladder steps, skills, distances and your own exercises keep the target you see on their page. Other exercises start from
+ * Ladder steps, skills, distances, yoga poses and your own exercises keep the target you see on their page. Other exercises start from
  * your experience and grow with your records: about 80% of your best set, but never more than double the usual amount.
  * A run is never much longer than what you ran lately.
  */
 export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets' | 'library' | 'today'>): number {
   if (step.category === 'running' && step.measure === 'distance' && step.rule.sets === 1 && !step.own) { const { metres } = nextRun(h); return metres >= step.rule.amount ? step.rule.amount : metres; }
-  if (step.ladder || step.skill || step.own || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
+  if (step.ladder || step.skill || step.own || step.asana || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
   const usual = step.rule.amount * START[h.profile.experience];
   const best = bestOf(step, h.sets)?.amount ?? 0;
   return tidy(step, Math.min(step.rule.amount * 2, Math.max(usual, best * 0.8)));
 }
 
 /** More than light work, which is all a health condition allows. */
-export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || step.level > 1);
+export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || step.level > 1 || !!step.doctorFirst);
 
 export type Built = { plan: PlanItem[]; minutes: number; intensity: Intensity; /** Exercises that were left out, and why. */ left: { title: string; why: string }[] };
 
 function allowed(step: Exercise, h: History): string | null {
   if (step.needs && !h.profile.equipment.includes(step.needs)) return step.needs === 'weights' ? 'needs dumbbells' : step.needs === 'bar' ? 'needs a bar' : 'needs equipment';
-  return sorePlaces(h).why(step) ?? (tooHard(step, h.profile) ? 'is too hard with your health condition' : null);
+  return sorePlaces(h).why(step) ?? (!tooHard(step, h.profile) ? null : step.doctorFirst ? 'needs your doctor’s okay first' : 'is too hard with your health condition');
 }
 
 /** Turns a ready workout into a plan for you: your level, your equipment, nothing that hurts, and last night's sleep. */

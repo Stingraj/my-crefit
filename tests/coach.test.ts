@@ -1,11 +1,14 @@
 import { buildLibrary, STANDARD } from '@/content/library';
 import { findStep } from '@/content/path';
+import { RACES } from '@/content/runPlans';
 import { WORKOUTS } from '@/content/workouts';
 import type { BodyCheck, Profile, Session, TrainingSet } from '@/db/repo';
 import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
 import { reply } from '@/domain/chat';
-import { allProgress, decide, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, sorePlaces, type History } from '@/domain/today';
+import { placeWeek, runToday, type RunPlan } from '@/domain/runPlan';
+import { allProgress, decide, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, type History } from '@/domain/today';
+import { sorePlaces } from '@/domain/sore';
 import { buildWorkout, targetFor, tooHard } from '@/domain/workouts';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
@@ -18,7 +21,7 @@ const FIT = { overhead_squat: 1, overhead_reach: 1, forward_fold: 1, balance_lef
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
 const history = (h: Partial<History>): History => ({ ...EMPTY_HISTORY, checks: [check(FIT)], today: TODAY, ...h });
 
-const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null });
+const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null, shoe_id: null });
 
 describe('coach', () => {
   it('asks for a Body Check instead of guessing a level', () => {
@@ -219,5 +222,72 @@ describe('pain and health', () => {
     }
     expect(advice.reasons.join(' ')).not.toMatch(/record/);
     expect(reply('how did I sleep', h, new Date('2026-03-04T09:00:00')).body).not.toMatch(/record/);
+  });
+});
+
+describe('coach with a running plan', () => {
+  // Friday 6 March. Runs on Monday, Wednesday and Friday, or on other days when asked.
+  const plan = (days = [0, 2, 4], long = 4): RunPlan => ({ id: 'r', race: '10k', started_on: '2026-03-02', schedule: [{ from: '2026-03-02', days, long }], ended_on: null });
+  const running = (p: RunPlan = plan()) => ({ plans: [p], goals: [], challenges: [], shoes: [] });
+  const RUNNER: Profile = { ...profile, goals: ['running'], days_per_week: 5 };
+  const isRun = (p: { step_id: string }) => STANDARD.find(p.step_id)!.category === 'running';
+
+  it('offers only easy movement beside a planned run', () => {
+    const advice = decide(history({ profile: RUNNER, running: running() }));
+    expect(advice.kind).toBe('rest');
+    expect(advice.title).toBe('Beside your run');
+    expect(advice.plan.length).toBeGreaterThan(0);
+    expect(advice.plan.every((p) => /^(mobility|balance)/.test(p.step_id))).toBe(true);
+    expect(advice.message).toContain('run');
+  });
+
+  it('leaves running to the plan on the other days', () => {
+    // Pulling and legs were yesterday, so running is what the coach would pick by itself.
+    const sets = ['pull-1', 'legs-1'].map((id) => set(id, '2026-03-05', { reps: 5, seconds: 5 }));
+    const checks = [check({ ...FIT, run_1km: 700 })];
+    expect(decide(history({ profile: RUNNER, checks, sets })).plan.some(isRun)).toBe(true);
+    const advice = decide(history({ profile: RUNNER, checks, sets, running: running(plan([0, 2, 5], 5)) }));
+    expect(advice.kind).toBe('train');
+    expect(advice.plan.some(isRun)).toBe(false);
+    expect(advice.plan.length).toBeGreaterThan(0);
+  });
+
+  it('keeps training days free for the runs still to come', () => {
+    // Two strength days done, runs on Saturday and Sunday, four training days a week.
+    const sets = ['2026-03-02', '2026-03-04'].map((d) => set('push-3', d, { reps: 3 }));
+    const runs = running({ ...plan([5, 6], 6), started_on: '2026-03-05' });
+    const four = decide(history({ profile: { ...profile, days_per_week: 4 }, sets, running: runs }));
+    expect(four.kind).toBe('rest');
+    expect(four.message).toContain('for running');
+    expect(decide(history({ profile: { ...profile, days_per_week: 5 }, sets, running: runs })).kind).toBe('train');
+  });
+
+  it('gives the days back once the race is run', () => {
+    // The last week of the plan, with the race run on Monday and two easy runs left over.
+    const start = '2025-12-29';
+    const all = RACES['5k'].weeks.flatMap((week, i) => placeWeek(week, [0, 5, 6], 6).filter((r) => i < 7 || r.weekday === 0).map((r) => set(i < 7 ? r.workout.step_id : 'engine-2', addDays(start, i * 7 + (i < 7 ? r.weekday : 0)), i < 7 ? { seconds: r.workout.amount } : { metres: 5000 })));
+    const p: RunPlan = { id: 'r', race: '5k', started_on: start, schedule: [{ from: start, days: [0, 5, 6], long: 6 }], ended_on: null };
+    const h = history({ profile: { ...profile, days_per_week: 3 }, today: '2026-02-20', sets: all, running: running(p) });
+    expect(runToday(h)!.state.status).toBe('finished');
+    expect(JSON.stringify(decide(h))).not.toContain('for running');
+    expect(JSON.stringify(decide(h))).not.toContain('planned run');
+  });
+
+  it('works as before when the run is done, the plan is over or paused', () => {
+    const after = decide(history({ running: running(), sets: [set('run-long', TODAY, { metres: 5000 })] }));
+    expect(after.kind).toBe('done');
+    const ended = decide(history({ running: running({ ...plan(), ended_on: '2026-03-05' }) }));
+    expect(ended).toEqual(decide(history({})));
+    const paused = decide(history({ profile: { ...RUNNER, pain_areas: ['knee'] }, running: running() }));
+    expect(paused.title).not.toBe('Beside your run');
+    expect(paused.plan.some(isRun)).toBe(false);
+  });
+
+  it('still says a run is waiting after strength in the morning', () => {
+    const h = history({ running: running(), sets: [set('push-3', TODAY, { reps: 8 })] });
+    expect(runToday(h)!.due).not.toBeNull();
+    const advice = decide(h);
+    expect(advice.kind).toBe('done');
+    expect(advice.message).toContain('run is still open');
   });
 });

@@ -3,7 +3,7 @@
     "name": "MOTION",
     "slug": "motion",
     "scheme": "motion",
-    "version": "0.4.1",
+    "version": "0.7.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.stingraj.motion",
-      "versionCode": 5,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#FFE2C4",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -35,7 +35,7 @@
       "output": "single"
     },
     "plugins": [
-      ["expo-router", { "sitemap": false }],
+      ["expo-router", { "sitemap": false, "asyncRoutes": { "web": false } }],
       "expo-sqlite",
       "expo-font",
       "expo-localization",

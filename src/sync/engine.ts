@@ -30,7 +30,7 @@ function toRemote(table: SyncedTable, row: Row): Record<string, unknown> {
 /** Only columns this version of the app knows, so an older app keeps syncing after the server has moved on. */
 function toLocal(table: SyncedTable, row: Record<string, unknown>, columns: ReadonlySet<string>): Row {
   const rest = Object.fromEntries(Object.entries(row).filter(([key]) => columns.has(key)));
-  for (const key of ['created_at', 'updated_at', 'deleted_at', 'started_at', 'finished_at', 'onboarded_at']) if (key in rest) rest[key] = iso(rest[key]);
+  for (const key of ['created_at', 'updated_at', 'deleted_at', 'started_at', 'finished_at', 'onboarded_at', 'worn_at']) if (key in rest) rest[key] = iso(rest[key]);
   return { ...encode(table, rest), dirty: 0 };
 }
 

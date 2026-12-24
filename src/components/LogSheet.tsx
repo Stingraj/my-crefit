@@ -9,8 +9,10 @@ import { radius, space, type Topic } from '@/design/tokens';
 import { Badge, Button, Press, Stepper, Text, type IconName } from '@/design/ui';
 import { bump } from '@/design/touch';
 import { slotAt } from '@/domain/food';
-import { runItem, sorePlaces, type History } from '@/domain/today';
-import { tooHard } from '@/domain/workouts';
+import { logStep, runToday } from '@/domain/runPlan';
+import { sorePlaces } from '@/domain/sore';
+import { planItem, runItem, type History } from '@/domain/today';
+import { targetFor, tooHard } from '@/domain/workouts';
 
 import { startPlan } from './workout';
 
@@ -25,7 +27,9 @@ export function LogSheet({ open, onClose, history }: { open: boolean; onClose: (
   const close = () => { onClose(); setView('menu'); setKg(null); };
   const leave = (go: () => void) => () => { close(); go(); };
   const run = () => {
-    const item = runItem(history);
+    const day = runToday(history);
+    const open = day ? history.library.find(logStep(day))! : null;
+    const item = open ? { ...planItem(open), amount: targetFor(open, history) } : runItem(history);
     const step = history.library.find(item.step_id)!;
     // The page of the exercise says why it is not a good idea now.
     if (sorePlaces(history).why(step) || tooHard(step, history.profile)) router.push(`/exercise/${step.id}`);

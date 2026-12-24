@@ -1,6 +1,10 @@
 # Status
 
+ claude/confident-lovelace-ep6xih
 Phase 3 of 7, with parts of phases 5 to 7, plus Friends. 24 December 2026. Version 0.4.1.
+
+Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the combined app with running plans, yoga and the page of a finished run, all made safer.
+claude/relaxed-gauss-vybf06
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For runs and skates, the walk-through used a simulated GPS signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -14,15 +18,21 @@ Phase 3 of 7, with parts of phases 5 to 7, plus Friends. 24 December 2026. Versi
 | Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
 | Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
-| Exercise library | Eight categories. Every exercise has a lesson, a target and its own record. You can create your own |
-| Ready workouts | Thirteen, from 10-minute sessions to full body. Targets follow your level, equipment and sleep |
+| Running plans | A first 5 km in 8 weeks, 10 km in 9 or a half marathon in 12, on 2 to 4 weekdays you choose. Today shows the run and starts it, with GPS or typed in. A run on another day of the week still counts. Miss most of a week, or its long run, and it repeats |
+| Safe running plans | A long run is never planned at more than a quarter above your longest single run of the last six weeks. After a break the plan starts lower, down to build-up weeks of 3 km. The 10 km plan needs a recent run of 3 km and the half marathon one of 5 km and an age of 16. Pain in the hip, knee, shin, calf, foot or ankle, a Body Check test that hurt there, or a health warning pauses the plan. No fast run beside the long run, and no leg training the day before or after it |
+| Running goals | A weekly distance goal, up to three challenges a month, and 21 badges worked out from your saved runs |
+| Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
+| Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load or stretch a sore place, or that need a doctor's okay with a health condition, are left out. Mo answers questions about pregnancy, eyes, bones, heart and cramps with a doctor, not with a pose |
+| Exercise library | Nine categories. Every exercise has a lesson, a target and its own record. You can create your own |
+| Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
 | Past workouts | Type in a workout you did earlier. Correct or delete any session. Records, levels and streaks are worked out again each time |
 | The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it |
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
-| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
+| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
+| Sharing a picture | A picture of a run or skate with its name, day, distance, time, pace and the line of the route. Everything near a start or finish is cut out before anything is drawn, also when you pass it again: at least 200 metres, and up to about 400. A short run, or laps around one block or track, is shared without a route. No streets and no time of day |
 | Honest recording | A car or train ride during a run isn't counted, neither its distance nor its time. The app says so when the signal is gone, when location is turned off, or when its permission is taken away |
 | Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
@@ -47,6 +57,7 @@ Phase 3 of 7, with parts of phases 5 to 7, plus Friends. 24 December 2026. Versi
 | A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
 | A run after closing the app | Start a run, swipe the app away, walk on for a few minutes, open it again. The run should still be recording. Some phones (Xiaomi, Oppo, Vivo and others) stop apps to save battery. Then MOTION says when it stopped |
 | The map | It should follow you, and look right in light and dark |
+| Sharing a picture | Open a finished run, then "Share as image", then "Share". The list of apps should open with a complete picture in the same letters as on the page |
 
 The camera check does not count reps.
 
@@ -56,8 +67,8 @@ The camera check does not count reps.
 |---|---|
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Recipes with ingredients and steps, cheaper swaps, your own local prices, a whole day planned for one budget |
-| 6 | 75 Hard and other challenges, achievements, Mo's accessories, reminders |
-| 7 | Weekly plans, trick video library, health data |
+| 6 | 75 Hard and other long challenges, achievements outside running, Mo's accessories, reminders |
+| 7 | Weekly plans for strength, trick video library, health data |
 
 ## Blocked or waiting
 
@@ -79,12 +90,23 @@ The camera check does not count reps.
 - When GPS has no signal, the route is a straight line there. The app says so and for how long.
 - Sprints and intervals can't be recorded with GPS yet. They are too short for it, so you save them by hand.
 - The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
+- A shared picture hides the places around each start and finish. If a run starts somewhere else and only passes your home, that part still shows, and the page says so. Someone who knows the area well can still guess the neighbourhood from the shape of the line.
+- The height chart compares every place with your start, because Android and iPhone don't count height from the same level.
 - The browser version records only while the page is open, and has no map.
 - The hold timer needs the app to stay open.
 - A very slow car ride in heavy traffic can still look like running. You can correct or delete the run afterwards.
 - Changing how many days a week you train also changes how earlier weeks count for the streak.
 - Warnings about pain and health are simple rules. They are not medical advice.
+ claude/confident-lovelace-ep6xih
 - Friends needs the internet. Sharing without internet waits, and the session says so.
 - Friends has no notifications. Today shows how many people wait for your answer.
 - Someone you blocked can make a new account. It still can't see anything until you approve it.
 - A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.
+
+- A run saved with only its time counts for the running plan, but adds no kilometres to goals, badges or shoes.
+- No yoga teacher or doctor has checked the poses. There is no place for neck pain in the profile yet, so Mo can't leave out poses for it.
+- Running plans don’t aim at a fixed race date.
+- The rules for running plans are careful general rules, not medical advice, and no coach or doctor has checked them. They only know the runs that are saved in the app.
+- A long run has to be one run. Two halves on the same day don’t count as one.
+- If two phones run different versions of the app, the older one can remove which shoes a run was done in. Fix this before accounts go live.
+claude/relaxed-gauss-vybf06

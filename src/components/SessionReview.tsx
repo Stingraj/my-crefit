@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
 import type { Library } from '@/content/library';
 import { getRepo, useRepo, type Outing, type Session, type TrainingSet } from '@/db';
@@ -7,7 +8,7 @@ import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
 import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
-import { sessionMinutes, sessionReview } from '@/domain/today';
+import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
 import type { Kind } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
@@ -15,13 +16,15 @@ import { useToday } from '@/lib/history';
 import { ShareSection } from './friends/ShareSection';
 import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
+import { RunCharts } from './RunCharts';
+import { RunReview } from './RunReview';
 import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
 const KINDS: readonly Kind[] = ['run', 'skate'];
 
 /** What one finished session changed, worked out from its saved sets. */
-export function SessionReview({ session, sets, library, sessions, outings }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[] }) {
+export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
   const theme = useTheme();
   const today = useToday();
   const { data: shapes } = useRepo((repo) => repo.shapes());
@@ -48,33 +51,45 @@ export function SessionReview({ session, sets, library, sessions, outings }: { s
   };
 
   const removeRoute = async () => {
-    if (!await confirm(routes.length > 1 ? 'Delete these routes?' : 'Delete this route?', 'What is on the map is deleted for good. Distance, time and records stay.', 'Delete')) return;
+    if (!await confirm(routes.length > 1 ? 'Delete these routes?' : 'Delete this route?', 'The line on the map and the charts drawn from it are deleted for good. Distance, time and records stay.', 'Delete')) return;
     const repo = await getRepo();
     for (const id of routes) await repo.deleteRoutes(id);
   };
   // The way someone went is the picture of the day. Without it, Mo is.
   const mapped = outdoor.find(({ trip }) => routesOf(trip).length);
   const best = records + faster.length > 0;
+  const run = outdoor.find((o) => o.kind === 'run');
+  const shared = outdoor.filter(({ trip }) => trip.metres > 0);
 
   return (
     <Screen onBack={goBack} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
       top={mapped ? <RouteTop ids={routesOf(mapped.trip)} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
         : <Hero move={fresh ? (best ? 'flex' : 'cheer') : 'idle'} mood={fresh ? (best ? 'proud' : 'joy') : 'happy'} height={230} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>
-      <Text tone="soft" style={{ marginBottom: space.l }}>{fresh || best ? `${session.title}, ` : ''}{describeDay(session.day, today)}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, marginBottom: space.s }}>
+        <Text tone="soft" style={{ flex: 1, minWidth: 0 }}>{fresh || best ? `${session.title}, ` : ''}{describeDay(session.day, today)}</Text>
+        <Button kind="text" title="Rename" onPress={() => router.push(`/session/rename?id=${session.id}`)} />
+      </View>
       {outdoor.length ? outdoor.map((o) => <OutdoorReview key={o.kind} {...o} />)
         : <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Sets', value: String(count) }, { label: 'New bests', value: String(records) }]} />}
+      {run ? <RunCharts outings={run.trip.outings} /> : null}
       <Section title="What you did" card>
         {review.map((r, i) => {
           const step = library.find(r.id);
           return <Row key={r.id} title={r.title} detail={r.detail} left={step ? <Thumb move={step.move} /> : undefined} right={r.record ? <Icon name="trophy" color={theme.hue.train.text} /> : undefined} last={i === review.length - 1} onPress={step ? () => router.push(`/exercise/${r.id}`) : undefined} />;
         })}
       </Section>
+      <RunReview session={session} sets={sets} library={library} sessions={sessions} running={running} today={today} />
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
+ claude/confident-lovelace-ep6xih
       <ShareSection id={session.id} />
       <Button kind="quiet" style={{ marginTop: space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
+
+      {shared.map(({ kind }, i) => <Button key={kind} kind="quiet" style={{ marginTop: i ? space.s : space.xl }} icon="share" title={shared.length > 1 ? `Share the ${WORDS[kind].one} as image` : 'Share as image'} onPress={() => router.push(`/session/share?id=${session.id}&kind=${kind}`)} />)}
+      <Button kind="quiet" style={{ marginTop: shared.length ? space.s : space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
+ claude/relaxed-gauss-vybf06
       {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title={routes.length > 1 ? 'Delete only the routes' : 'Delete only the route'} onPress={() => void removeRoute()} /> : null}
       <Button kind="danger" style={{ marginTop: mapped ? 0 : space.s }} title="Delete this session" onPress={() => void remove()} />
     </Screen>
