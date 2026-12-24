@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedProps, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { useTheme } from './theme';
@@ -39,6 +39,28 @@ export function Rings({ rings, size, width = 13, gap = 4, children, label }: { r
         {rings.map((ring, i) => <Ring key={ring.key} value={ring.value} color={ring.color} width={width} size={size} r={size / 2 - width / 2 - i * (width + gap)} />)}
       </Svg>
       {children ? <View style={styles.middle}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** A ring that moves with the clock, from one part to another in so many milliseconds. It shows time, so it also moves for people who want less motion. */
+export function ClockRing({ from, to, ms, size, width = 14, color, children }: { from: number; to: number; ms: number; size: number; width?: number; color?: string; children?: ReactNode }) {
+  const theme = useTheme();
+  const r = size / 2 - width / 2;
+  const length = 2 * Math.PI * r;
+  const shown = useSharedValue(from);
+  useEffect(() => {
+    shown.set(from);
+    if (from !== to) shown.set(withTiming(to, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [from, to, ms, shown]);
+  const props = useAnimatedProps(() => ({ strokeDashoffset: length * (1 - shown.get()), strokeOpacity: shown.get() > 0.001 ? 1 : 0 }));
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size} aria-hidden>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={theme.track} strokeWidth={width} fill="none" />
+        <Arc cx={size / 2} cy={size / 2} r={r} stroke={color ?? theme.accent} strokeWidth={width} strokeLinecap="round" fill="none" strokeDasharray={[length, length]} transform={`rotate(-90 ${size / 2} ${size / 2})`} animatedProps={props} />
+      </Svg>
+      <View style={styles.middle}>{children}</View>
     </View>
   );
 }

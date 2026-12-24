@@ -265,6 +265,20 @@ describe('correcting the past', () => {
     expect(await best(repo)).toBeNull();
   });
 
+  it('counts every quick correction of a set, and stops at one', async () => {
+    const { repo } = await openTestDb();
+    const session = await repo.startSession('Push', plan);
+    const reps = await repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12, weight_kg: 5, rest_seconds: 40 });
+    await Promise.all([repo.correctSet(reps, { reps: 1 }), repo.correctSet(reps, { reps: 1 }), repo.correctSet(reps, { reps: 1 })]);
+    expect((await repo.sets(session))[0]).toMatchObject({ reps: 15, seconds: null, weight_kg: 5, rest_seconds: 40 });
+    const hold = await repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'core-1', position: 1, seconds: 2 });
+    for (let i = 0; i < 4; i++) await repo.correctSet(hold, { seconds: -1 });
+    expect((await repo.sets(session)).find((s) => s.id === hold)).toMatchObject({ seconds: 1, reps: null });
+    await repo.deleteSet(reps);
+    await repo.correctSet(reps, { reps: 1 }); // A tap that arrives after the set was removed.
+    expect(await repo.sets(session)).toHaveLength(1);
+  });
+
   it('moves the evidence when the day of a session changes', async () => {
     const { repo } = await openTestDb();
     const step = STANDARD.find('push-2')!;

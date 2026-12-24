@@ -36,8 +36,8 @@ async function offlineAndReset(browser) {
 
   await p.context.setOffline(true);
   await p.tap('Go to Today');
-  await p.tap('Add 250 millilitres of water');
-  ok(await p.see('Water: 0.25 of 2.5 litres'), 'logging works without internet');
+  await p.tap(/add 250 millilitres of water$/);
+  ok(await p.see('0.25 of 2.5 litres'), 'logging works without internet');
   await p.tap('Profile and settings'); await p.tap(/^Account/); await p.tap('Sync now');
   ok(await p.see('Not finished', 20000), 'the app says that sync did not finish');
   await p.shot('40-offline');
@@ -57,7 +57,7 @@ async function offlineAndReset(browser) {
   await p.fill('New password', 'a-brand-new-password'); await p.tap('Save password');
   ok(await p.see('Up to date', 15000), 'a new password signs you in');
   await p.tap('Go to Today');
-  ok(await p.see('Water: 0.25 of 2.5 litres'), 'the training is back, with what was logged offline');
+  ok(await p.see('0.25 of 2.5 litres'), 'the training is back, with what was logged offline');
   await p.page.goto(link);
   ok(await p.see('This link didn’t work', 20000), 'a used link explains itself'); await p.shot('43-used-link');
 }

@@ -3,6 +3,7 @@ import { kindOf, STANDARD } from '@/content/library';
 import { WORKOUTS } from '@/content/workouts';
 import type { Diet, Meal, Profile, TrainingSet } from '@/db/repo';
 import { series } from '@/domain/charts';
+import { weekLine } from '@/domain/dates';
 import { addUp, asMeal, mealIdeas, missingForTarget, targetOf, trainingFood } from '@/domain/food';
 import { bedtimeFor, cyclesOf, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night } from '@/domain/sleep';
 import { decide, itemMinutes, trainedDays, type History } from '@/domain/today';
@@ -295,5 +296,16 @@ describe('charts', () => {
     expect(series('energy', h, 'year')[2]!.value).toBe(750);
     expect(series('training', h, 'week').map((p) => p.value)).toEqual([0, 0, 0, 0, 0, null, null]);
     expect(series('weight', h, 'year')[2]!.value).toBe(70);
+  });
+});
+
+describe('the week in words', () => {
+  it('says what is left, and never calls a reached goal unfinished', () => {
+    expect(weekLine(0, 3, 0)).toBe('3 more days to your goal');
+    expect(weekLine(2, 3, 0)).toBe('1 more day to your goal');
+    expect(weekLine(2, 3, 1)).toBe('1 more day to your goal, to keep 1 week in a row');
+    expect(weekLine(1, 3, 4)).toBe('2 more days to your goal, to keep 4 weeks in a row');
+    expect(weekLine(3, 3, 1)).toBe('Goal reached for this week');
+    expect(weekLine(5, 3, 6)).toBe('Goal reached, 6 weeks in a row');
   });
 });

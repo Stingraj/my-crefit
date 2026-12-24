@@ -42,7 +42,7 @@ export default function AddFood() {
   };
   const pick = (food: Food) => { setServings(1); setChosen(food); };
   const item = (food: Food) => (
-    <Press key={food.id} label={`${food.name}, ${food.serving}, ${food.kcal} kcal`} onPress={() => pick(food)} face={theme.card} border={theme.track} inner={styles.item}>
+    <Press key={food.id} label={`${food.name}, ${food.serving}, ${Math.round(food.protein)} g protein, ${food.kcal} kcal`} onPress={() => pick(food)} face={theme.card} border={theme.track} inner={styles.item}>
       <FoodIcon look={food.look} size={50} />
       <View style={{ flex: 1 }}><Text kind="strong">{food.name}</Text><Text kind="small" tone="soft">{food.serving}, {Math.round(food.protein)} g protein</Text></View>
       <Text kind="strong">{food.kcal}<Text kind="small" tone="soft"> kcal</Text></Text>

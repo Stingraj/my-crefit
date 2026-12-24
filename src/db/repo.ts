@@ -267,6 +267,15 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
       return id;
     },
+    /** Corrects the repetitions or seconds of a saved set. It adds to what is stored, so quick taps all count. */
+    async correctSet(id: string, by: { reps?: number; seconds?: number }) {
+      await db.transaction(async (tx) => {
+        const [set] = await tx.all<Pick<TrainingSet, 'reps' | 'seconds'>>('SELECT reps, seconds FROM training_sets WHERE id = ? AND deleted_at IS NULL', [id]);
+        if (!set) return;
+        await update('training_sets', id, { ...(by.reps && { reps: Math.max(1, (set.reps ?? 0) + by.reps) }), ...(by.seconds && { seconds: Math.max(1, (set.seconds ?? 0) + by.seconds) }) }, tx);
+      });
+      changed();
+    },
     async deleteSet(id: string) {
       await db.transaction((tx) => removeSet(id, tx));
       changed();

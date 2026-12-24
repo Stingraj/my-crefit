@@ -80,7 +80,7 @@ export function formatAmount(step: Pick<Step, 'measure'>, amount: number): strin
   if (step.measure === 'attempts') return `${amount} clean`;
   if (step.measure === 'distance') return amount >= 1000 ? `${km(amount)} km` : `${Math.floor(amount)} m`;
   if (amount >= 600) return `${Number((amount / 60).toFixed(1))} minutes`;
-  return amount >= 120 && amount % 60 === 0 ? `${amount / 60} minutes` : `${amount} seconds`;
+  return amount >= 120 && amount % 60 === 0 ? `${amount / 60} minutes` : `${amount} ${amount === 1 ? 'second' : 'seconds'}`;
 }
 
 export function describeRule(step: Measured, rule: Rule = step.rule): string {

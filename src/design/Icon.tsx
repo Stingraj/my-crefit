@@ -11,6 +11,7 @@ const ICONS = {
   food: 'M7 3v7a2.5 2.5 0 01-5 0V3M4.5 3v18M20 21V3c-3 1-4.5 4-4.5 8.5V14H20',
   progress: 'M5 20v-7M12 20V5M19 20v-10',
   speaker: 'M4 10v4h3.5L12 18V6L7.5 10H4zM15.5 9.5a4 4 0 010 5M18 7a7.5 7.5 0 010 10',
+  silent: 'M4 10v4h3.5L12 18V6L7.5 10H4zM16 9.8l4.5 4.5M20.5 9.8L16 14.3',
   play: 'M8 5.5v13l10.5-6.5L8 5.5z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.5 2',
   moon: 'M20 14.5A8.5 8.5 0 119.5 4a6.8 6.8 0 0010.5 10.5z', drop: 'M12 3.5c3.5 4 6 7 6 10.3a6 6 0 01-12 0c0-3.3 2.5-6.3 6-10.3z',
   flame: 'M12 21a6.5 6.5 0 006.5-6.5c0-4-3-5.5-3.5-9-2 .8-3.5 2.5-3.8 5C10 10 9.7 9 9.7 8 7 9.7 5.5 12 5.5 14.5A6.5 6.5 0 0012 21z',
@@ -29,7 +30,7 @@ export function Icon({ name, size = 24, color, width = 2, filled }: { name: Icon
   const ink = color ?? theme.ink;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <Path d={ICONS[name]} stroke={ink} fill={filled ? ink : 'none'} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={ICONS[name]} stroke={ink} fill={filled || name === 'play' ? ink : 'none'} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

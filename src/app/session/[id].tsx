@@ -1,25 +1,28 @@
-import * as Speech from 'expo-speech';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
-import { Hero } from '@/components/Hero';
+import { Hero, Thumb } from '@/components/Hero';
 import { PARTS } from '@/components/questions';
 import { SessionReview } from '@/components/SessionReview';
 import { Waiting } from '@/components/State';
-import { Awake, Stopwatch } from '@/components/Stopwatch';
+import { Awake, Hold, ringSize, Stopwatch, useShort } from '@/components/Stopwatch';
 import type { Exercise, Library } from '@/content/library';
 import { getRepo, useRepo, type PlanItem, type Session, type TrainingSet } from '@/db';
+import { ClockRing } from '@/design/Rings';
+import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
-import { Button, Card, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
+import { bump } from '@/design/touch';
+import { Button, Card, Choice, goBack, Icon, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
-import { amountOf, beats, bestOf, EMPTY_SET, formatBest, setText } from '@/domain/evidence';
+import { amountOf, beats, bestOf, EMPTY_SET, formatAmount, formatBest, setText } from '@/domain/evidence';
 import { outdoorKind } from '@/domain/outings';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useSession } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
+import { hush, say, useVoice } from '@/lib/voice';
 import type { Mood, MoveName } from '@/mo/Mo';
 import { moodOf } from '@/mo/moves';
 
@@ -36,18 +39,25 @@ export default function SessionScreen() {
 }
 
 const setsFor = (sets: TrainingSet[], item: PlanItem) => sets.filter((s) => s.step_id === item.step_id);
+/** A break between two sets: when it began or got longer, when it is over, and how long it is in all. */
+type Pause = { from: number; until: number; seconds: number };
+const MORE_REST = 15;
 type Numbers = Partial<Pick<TrainingSet, 'reps' | 'seconds' | 'metres' | 'attempts' | 'successes' | 'weight_kg'>>;
 
 function Player({ session, sets, before, library }: { session: Session; sets: TrainingSet[]; before: TrainingSet[]; library: Library }) {
   const needed = (item: PlanItem) => (library.find(item.step_id)!.perSide ? item.sets * 2 : item.sets);
   // Open on the first exercise that still has sets to do.
   const [wanted, setIndex] = useState(() => Math.max(0, session.plan.findIndex((item) => setsFor(sets, item).length < needed(item))));
-  const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [pause, setPause] = useState<Pause | null>(null);
   const [rested, setRested] = useState<number | null>(null);
   const [hurting, setHurting] = useState(false);
   /** The plan without what hurts, until it has arrived. The old one must not show up again, not even for a moment. */
   const [coming, setComing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Which finished exercise gets one more set. */
+  const [extra, setExtra] = useState<string | null>(null);
+  const [voice, setVoice] = useVoice();
+  const short = useShort();
   const [failed, setFailed] = useState(false);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const counted = useRef<Numbers | null>(null);
@@ -68,7 +78,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   // He cheers for a moment after every set.
   const [cheer, setCheer] = useState(false);
   useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2200); return () => clearTimeout(t); }, [cheer]);
-  useEffect(() => () => { void Speech.stop(); }, [index]);
+  const intro = [`${name}.`, `${describePlan(step, item)}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' ');
+  useEffect(() => { if (voice) say(intro); return hush; }, [voice, intro]);
 
   const save = async (values: Numbers) => {
     const work = getRepo().then((repo) => repo.addSet({ session_id: session.id, step_id: step.id, position: sets.length, ...EMPTY_SET, rest_seconds: rested, ...values }));
@@ -78,7 +89,9 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     tap('success');
     setCheer(true);
     setRested(null);
-    if (item.rest && done.length + 1 < needed(item)) setRestUntil(Date.now() + item.rest * 1000);
+    setExtra(null);
+    if (item.rest && done.length + 1 < needed(item)) { setPause({ from: Date.now(), until: Date.now() + item.rest * 1000, seconds: item.rest }); say(`Saved. Rest for ${item.rest} seconds.`); }
+    else if (done.length + 1 >= needed(item)) say(last ? 'Saved. That was the last exercise.' : 'Saved. This exercise is done.');
   };
   /** Runs before leaving an exercise: waits for a set that is still being written, and keeps tries that were counted but not saved. */
   const leave = (then: (recorded: number) => unknown) => async () => {
@@ -93,7 +106,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     if (!recorded) await (await getRepo()).deleteSession(session.id); // Saved sets stay, and Today offers to continue.
     goBack();
   });
-  const goTo = (next: number) => { setRestUntil(null); setRested(null); setHurting(false); setComing(null); setIndex(next); };
+  const goTo = (next: number) => { setPause(null); setExtra(null); setRested(null); setHurting(false); setComing(null); setIndex(next); };
   const move = leave(() => { if (!last) goTo(index + 1); });
   const add = async (exercise: Exercise) => {
     await (await getRepo()).changePlan(session.id, [...session.plan, planItem(exercise)]);
@@ -126,13 +139,13 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
 
   const enough = done.length >= needed(item);
   const outdoor = outdoorKind(step);
-  const shown: MoveName = cheer ? 'cheer' : restUntil ? 'idle' : step.move;
-  const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : moodOf(step.move);
+  const shown: MoveName = cheer ? 'cheer' : pause ? 'idle' : step.move;
+  const mood: Mood = cheer ? 'joy' : pause ? 'happy' : moodOf(step.move);
   return (
     <Screen
       onBack={() => void close()}
-      top={<Hero move={shown} mood={mood} height={210} label={step.own ? undefined : `Mo showing: ${step.title}`} />}
-      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${name}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
+      top={<Hero move={shown} mood={mood} height={short ? 90 : 184} label={step.own ? undefined : `Mo showing: ${step.title}`} />}
+      right={<IconButton filled on={voice} icon={voice ? 'speaker' : 'silent'} label="Coach voice" onPress={() => setVoice(!voice)} />}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
@@ -157,8 +170,9 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
             <Text tone="soft" center>Or type it in afterwards:</Text>
           </View>
         ) : null}
-        {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={(seconds) => { setRested(seconds); setRestUntil(null); }} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={enough || !!outdoor} onSave={save} />}
+        {pause ? <Rest key={pause.until} pause={pause} next={`${setName(step, item, done.length)}, ${formatAmount(step, item.amount)}`} onMore={() => setPause({ from: Date.now(), until: pause.until + MORE_REST * 1000, seconds: pause.seconds + MORE_REST })} onEnd={(seconds) => { setRested(seconds); setPause(null); }}>{done.length ? <Correct step={step} set={done.at(-1)!} /> : null}</Rest>
+          : enough && extra !== step.id && !outdoor ? <Done step={step} item={item} set={done.at(-1)!} next={last ? null : session.plan[index + 1]!} library={library} onExtra={() => setExtra(step.id)} />
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} title={single(step) ? null : enough ? 'Extra set' : setName(step, item, done.length)} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor} onSave={save} />}
       </Card>
 
       {done.length ? (
@@ -179,7 +193,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
         {step.easier ? <Text>Easier: {small(step.easier)}</Text> : null}
         {step.harder ? <Text style={{ marginTop: space.s }}>Harder: {small(step.harder)}</Text> : null}
         <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title="Add an exercise" onPress={() => void leave(() => setAdding(true))()} />
-        <Button kind="danger" style={{ marginTop: space.s }} title="Something hurts" onPress={() => { setRestUntil(null); setHurting(true); }} />
+        <Button kind="danger" style={{ marginTop: space.s }} title="Something hurts" onPress={() => { setPause(null); setHurting(true); }} />
       </Section>
     </Screen>
   );
@@ -194,7 +208,13 @@ function nextLabel(step: Exercise, done: number): string {
   if (step.measure === 'attempts') return 'Save these tries';
   return step.perSide ? `Save set ${Math.floor(done / 2) + 1}, ${done % 2 ? 'right' : 'left'} side` : `Save set ${done + 1}`;
 }
-function Entry({ step, item, previous, weight: startWeight, label, counted, quiet, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; onSave: (v: Numbers) => Promise<void> }) {
+/** Which set comes now, such as "Set 2 of 3, left side". */
+function setName(step: Exercise, item: PlanItem, done: number): string {
+  if (step.measure === 'attempts') return 'Your tries';
+  return `Set ${Math.floor(done / (step.perSide ? 2 : 1)) + 1} of ${item.sets}${step.perSide ? `, ${done % 2 ? 'right' : 'left'} side` : ''}`;
+}
+
+function Entry({ step, item, previous, weight: startWeight, title, label, counted, quiet, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; title: string | null; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; onSave: (v: Numbers) => Promise<void> }) {
   const long = step.measure === 'distance' && item.amount >= 1000;
   const [value, setValue] = useState(() => (step.measure === 'hold' ? 0 : step.measure === 'attempts' ? 0 : previous ? amountOf(step, previous) : item.amount));
   const [tries, setTries] = useState({ clean: 0, missed: 0 });
@@ -202,9 +222,12 @@ function Entry({ step, item, previous, weight: startWeight, label, counted, quie
   const [metres, setMetres] = useState(0);
   const [weight, setWeight] = useState(startWeight);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
+  // Holds are timed. Someone who used another clock can type the seconds in.
+  const [typing, setTyping] = useState(false);
+  const timed = step.measure === 'hold' && !single(step) && !typing;
   const save = async (values: Numbers) => {
     setState('saving');
-    try { await onSave(values); setState('idle'); } catch { setState('failed'); }
+    try { await onSave(values); setState('idle'); } catch { setState('failed'); if (timed) setTyping(true); } // The time stays, ready to be saved again.
   };
   const total = tries.clean + tries.missed;
   // Every try was tapped by hand, so none may get lost when the exercise is left early.
@@ -219,9 +242,12 @@ function Entry({ step, item, previous, weight: startWeight, label, counted, quie
 
   return (
     <View style={{ gap: space.l }}>
+      {title ? <Text kind="heading" center>{title}</Text> : null}
       {step.measure === 'reps' ? <Stepper big label="reps" unit="clean reps" value={value} max={500} onChange={(n) => setValue(Math.round(n))} /> : null}
       {step.weighted ? <Stepper label="kilograms" unit="kilograms" value={weight} step={2.5} max={1000} onChange={setWeight} /> : null}
-      {step.measure === 'hold' ? <Stopwatch value={value} onChange={setValue} target={item.amount} max={7200} /> : null}
+      {timed ? <Hold target={item.amount} max={7200} title={label.replace(/^Save/, 'Start')} busy={state === 'saving'} onType={() => { setValue(item.amount); setTyping(true); }} onDone={(seconds) => { setValue(seconds); void save({ ...(step.weighted && { weight_kg: weight || null }), seconds }); }} /> : null}
+      {typing ? <Stepper big label="seconds" unit="seconds" value={value} max={7200} onChange={(n) => setValue(Math.round(n))} /> : null}
+      {step.measure === 'hold' && single(step) ? <Stopwatch value={value} onChange={setValue} target={item.amount} max={7200} /> : null}
       {step.measure === 'hold' && single(step) ? <Stepper label="distance" unit="kilometres, if you know it" value={metres / 1000} step={0.1} max={100} onChange={(km) => setMetres(Math.round(km * 1000))} /> : null}
       {step.measure === 'distance' ? (
         <>
@@ -243,31 +269,82 @@ function Entry({ step, item, previous, weight: startWeight, label, counted, quie
         </>
       ) : null}
       {state === 'failed' ? <Text tone="error" kind="small" center accessibilityLiveRegion="assertive">This set wasn’t saved. Try again.</Text> : null}
-      <Button kind={quiet ? 'quiet' : 'primary'} title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />
+      {timed ? null : <Button kind={quiet ? 'quiet' : 'primary'} title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />}
+      {typing ? <Button kind="text" title="Use the timer" onPress={() => setTyping(false)} /> : null}
     </View>
   );
 }
 
-function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number; next: string; onEnd: (rested: number) => void }) {
+/** A break with a ring that empties. The set before it can be corrected here, where there is time for it. */
+function Rest({ pause, next, onMore, onEnd, children }: { pause: Pause; next: string; onMore: () => void; onEnd: (rested: number) => void; children: ReactNode }) {
+  const short = useShort();
   const [now, setNow] = useState(() => Date.now());
-  const left = Math.max(0, (until - now) / 1000);
+  const left = Math.max(0, Math.ceil((pause.until - now) / 1000));
   const end = useRef(onEnd);
   useEffect(() => { end.current = onEnd; });
+  const said = useRef(Infinity);
   useEffect(() => {
     const timer = setInterval(() => {
-      setNow(Date.now());
-      if (Date.now() >= until) { tap('success'); end.current(seconds); }
-    }, 250);
+      const at = Date.now();
+      setNow(at);
+      if (at >= pause.until) { tap('success'); say(`Next: ${next}`); end.current(pause.seconds); return; }
+      // The last three seconds can be felt, so nobody has to look at the phone.
+      const seconds = Math.ceil((pause.until - at) / 1000);
+      if (seconds <= 3 && seconds < said.current) { said.current = seconds; bump('tick'); }
+    }, 200);
     return () => clearInterval(timer);
-  }, [until, seconds]);
+  }, [pause, next]);
+  const total = pause.seconds * 1000;
+  return (
+    <View style={{ gap: space.m }}>
+      <View style={{ alignSelf: 'center' }}>
+        <ClockRing from={(pause.until - pause.from) / total} to={0} ms={pause.until - pause.from} size={ringSize(short)}>
+          <Text kind={short ? 'title' : 'big'} center accessibilityRole="timer">{clock(left)}</Text>
+          <Text kind="small" tone="soft" center>Rest</Text>
+        </ClockRing>
+      </View>
+      <Text kind="strong" center>Next: {next}</Text>
+      <View style={styles.pair}>
+        <Button kind="quiet" small={short} style={{ flex: 1 }} title={`+${MORE_REST} s`} onPress={onMore} />
+        <Button kind="quiet" small={short} style={{ flex: 2 }} title="Skip the rest" onPress={() => onEnd(Math.max(0, Math.round(pause.seconds - (pause.until - Date.now()) / 1000)))} />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Corrects the set that was just saved, for example by the seconds it took to reach the phone. */
+function Correct({ step, set }: { step: Exercise; set: TrainingSet }) {
+  if (step.measure !== 'reps' && step.measure !== 'hold') return null;
+  const by = (n: number) => () => void getRepo().then((r) => r.correctSet(set.id, step.measure === 'reps' ? { reps: n } : { seconds: n }));
+  const unit = step.measure === 'reps' ? 'rep' : 'second';
+  return (
+    <View style={styles.correct}>
+      <IconButton icon="minus" label={`One ${unit} less`} onPress={by(-1)} />
+      <Text kind="strong" center accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>Saved: {setText(step, set)}</Text>
+      <IconButton icon="plus" label={`One ${unit} more`} onPress={by(1)} />
+    </View>
+  );
+}
+
+/** All sets of an exercise are saved. Shows what comes next, so the footer's button needs no thinking. */
+function Done({ step, item, set, next, library, onExtra }: { step: Exercise; item: PlanItem; set: TrainingSet; next: PlanItem | null; library: Library; onExtra: () => void }) {
+  const theme = useTheme();
+  const coming = next ? library.find(next.step_id)! : null;
   return (
     <View style={{ gap: space.l }}>
-      <View>
-        <Text kind="count" center accessibilityRole="timer">{clock(Math.ceil(left))}</Text>
-        <Text kind="label" tone="soft" center>Rest. Then: {next.replace(/^Save /, '')}</Text>
+      <View style={{ alignItems: 'center', gap: space.s }}>
+        <View style={[styles.tick, { backgroundColor: theme.hue.food.tint }]}><Icon name="check" size={34} color={theme.hue.food.text} width={3} /></View>
+        <Text kind="heading" center>{item.sets === 1 || step.measure === 'attempts' ? `${step.title} is done` : `All ${item.sets} sets done`}</Text>
       </View>
-      <Stroke value={1 - left / seconds} />
-      <Button kind="quiet" title="Skip the rest" onPress={() => onEnd(Math.max(0, Math.round(seconds - (until - Date.now()) / 1000)))} />
+      <Correct step={step} set={set} />
+      {next && coming ? (
+        <View style={[styles.coming, { backgroundColor: theme.fill }]}>
+          <Thumb move={coming.move} size={56} />
+          <View style={{ flex: 1 }}><Text kind="small" tone="soft">Next</Text><Text kind="strong">{coming.title}</Text><Text kind="small" tone="soft">{describePlan(coming, next)}</Text></View>
+        </View>
+      ) : <Text center tone="soft">That was the last exercise.</Text>}
+      <Button kind="text" title="Do an extra set" onPress={onExtra} />
     </View>
   );
 }
@@ -303,5 +380,8 @@ const styles = StyleSheet.create({
   parts: { flexDirection: 'row', gap: 4, marginTop: space.l },
   work: { marginTop: space.l, borderRadius: radius.l, paddingVertical: space.xl },
   pair: { flexDirection: 'row', gap: space.s },
+  correct: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s },
+  tick: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center' },
+  coming: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.m, padding: space.m },
 });
 

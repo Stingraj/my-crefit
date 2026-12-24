@@ -82,9 +82,12 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/run.js` | The page of one finished run without internet: route, charts, a new name, the shared picture without the places near its start and finish, deleting | The same |
 | `node e2e/running.js` | A running plan, a missed week or long run, a long break, build-up weeks, pain in the shin, midnight at the end of a month, a flight across time zones, goals, challenges, badges, shoes, and a planned run recorded with a simulated GPS signal. It sets the browser's clock itself | The same |
 | `node e2e/yoga.js` | A yoga session from start to finish, the Yoga page, yoga in the chat, and yoga with a sore knee or calf | The same |
+| `node e2e/session.js` | Doing sets: the timer that saves by itself, the rest, correcting a set, Mo's voice, a reload in between, and a small phone in the dark with less motion | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
+
+Put `READABLE=1` in front of any walkthrough and it also measures every screen it photographs: contrast, names for screen readers and the size of what you tap. The findings are in `readable.jsonl` next to the pictures.
 
 For `account.js`, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 

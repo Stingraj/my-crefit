@@ -1,6 +1,6 @@
 /** A phone-sized browser window, with small helpers to use the app the way a person does. */
 const { chromium } = require('playwright');
-const { mkdirSync } = require('node:fs');
+const { appendFileSync, mkdirSync } = require('node:fs');
 
 const URL = process.env.APP_URL ?? 'http://localhost:8081';
 const OUT = process.argv[2] ?? 'e2e/screenshots';
@@ -9,6 +9,34 @@ mkdirSync(OUT, { recursive: true });
 const problems = [];
 let checks = 0;
 const ok = (condition, text) => { checks++; if (!condition) { problems.push(text); console.log('FAILED ', text); } else console.log('ok     ', text); };
+
+/**
+ * With READABLE=1, every screen that is photographed is also measured: contrast and names with axe-core, and how large the
+ * things to tap are. What it finds goes to readable.jsonl next to the screenshots, one line per finding.
+ */
+async function measure(page, name) {
+  if (!(await page.evaluate(() => !!window.axe))) await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+  const found = await page.evaluate(async () => {
+    const out = [];
+    const { violations, incomplete } = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations', 'incomplete'] });
+    // Bold is part of the font's name here, so axe takes the large bold text on buttons for normal text. For that, 3 to 1 is enough.
+    const large = (n) => { const css = getComputedStyle(document.querySelector(n.target[0])); return /[78]00|Bold/.test(css.fontFamily) && !/SemiBold/.test(css.fontFamily) && parseFloat(css.fontSize) >= 18.66 && (n.any[0]?.data?.contrastRatio ?? 0) >= 3; };
+    // "Name, Asha" is a good name for a row that shows "Name" and "Asha". What counts is that every word on it is in its name.
+    const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    const named = (n) => { const el = document.querySelector(n.target[0]), name = words(el.getAttribute('aria-label') ?? ''); return words(el.innerText ?? el.textContent).every((w) => name.includes(w)); };
+    const fine = { 'color-contrast': large, 'label-content-name-mismatch': named };
+    for (const v of violations) for (const n of v.nodes) if (!fine[v.id]?.(n)) out.push({ rule: v.id, impact: v.impact, what: n.html.replace(/ (class|style|d)="[^"]*"/g, '').slice(0, 160), why: (n.any[0] ?? n.all[0] ?? n.none[0])?.message.slice(0, 220) });
+    // Text on a picture, or half under something else: a person has to look at these.
+    for (const v of incomplete) if (v.id === 'color-contrast') for (const n of v.nodes) out.push({ rule: 'look-at-contrast', what: (document.querySelector(n.target[0])?.textContent ?? '').slice(0, 80), why: n.any[0]?.message.slice(0, 160) });
+    for (const el of document.querySelectorAll('button, a[href], input, textarea, [role=button], [role=link], [role=switch], [role=radio], [role=checkbox], [role=tab]')) {
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const box = el.getBoundingClientRect(), top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      if (box.width && top && el.contains(top) && (box.width < 43.5 || box.height < 43.5)) out.push({ rule: 'small-target', what: el.getAttribute('aria-label') ?? el.textContent, why: `${Math.round(box.width)} × ${Math.round(box.height)}` });
+    }
+    return out;
+  });
+  appendFileSync(`${OUT}/readable.jsonl`, [{ screen: name, rule: 'measured' }, ...found.map((f) => ({ screen: name, ...f }))].map((f) => JSON.stringify(f)).join('\n') + '\n');
+}
 
 /** Runs a walk-through, prints the result and sets the exit code. */
 async function run(walk) {
@@ -36,7 +64,7 @@ async function phone(browser, options = {}) {
     tap: (name, role = 'button') => seen(page.getByRole(role, { name, exact: typeof name === 'string' })).click(),
     fill: (label, value) => seen(page.getByLabel(label, { exact: true })).fill(String(value)),
     see: async (text, timeout = 8000) => { try { await seen(page.getByText(text)).waitFor({ timeout }); return true; } catch { return false; } },
-    shot: async (name, full) => { await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: !!full }); },
+    shot: async (name, full) => { await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: !!full }); if (process.env.READABLE) await measure(page, name); },
     // Night background: whatever is painted at the left edge of the screen.
     dark: async () => {
       try {
@@ -109,4 +137,4 @@ function fakeGps() {
   });
 }
 
-module.exports = { URL, OUT, ok, run, phone, onboard, fakeGps };
+module.exports = { URL, OUT, ok, run, phone, onboard, fakeGps, measure };

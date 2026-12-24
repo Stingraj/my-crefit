@@ -2,27 +2,25 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { DayCard } from '@/components/DayCard';
 import { LogSheet } from '@/components/LogSheet';
 import { RunCard } from '@/components/RunCard';
 import { Waiting } from '@/components/State';
+import { WeekCard } from '@/components/Week';
 import { PlayButton, startPlan } from '@/components/workout';
 import type { Workout } from '@/content/runPlans';
-import { getRepo, useRepo } from '@/db';
-import { Rings } from '@/design/Rings';
+import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
-import { gutter, radius, space, type Topic } from '@/design/tokens';
-import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text, type IconName } from '@/design/ui';
-import { fromDay, weekOf, weekStreak } from '@/domain/dates';
-import { addUp, latestWeight, mealsOn, targetOf } from '@/domain/food';
+import { gutter, lip, radius, space } from '@/design/tokens';
+import { Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text } from '@/design/ui';
+import { fromDay, weekLine, weekOf, weekStreak } from '@/domain/dates';
+import { latestWeight } from '@/domain/food';
 import { WORDS } from '@/domain/outings';
 import { todayCard } from '@/domain/runText';
-import { bedtimeFor, QUALITIES, sayLength, sayTime, sleepMinutes } from '@/domain/sleep';
-import { decide, sessionMinutes, trainedDays } from '@/domain/today';
+import { decide, trainedDays } from '@/domain/today';
 import { planKcal } from '@/domain/workouts';
 import { useHistory, useHour } from '@/lib/history';
 import { Mo, type Mood, type MoveName } from '@/mo/Mo';
-
-const GLASS = 250;
 
 function greeting(name: string, hour: number) {
   const part = hour < 4 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -31,10 +29,8 @@ function greeting(name: string, hour: number) {
 
 export default function Today() {
   const theme = useTheme();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const hour = useHour();
-  // On a short phone the round button would cover the plan, so it moves to the top.
-  const short = height < 720;
   const { data: history, error, retry } = useHistory();
   const { data: open } = useRepo((repo) => repo.openSession(), history?.today);
   const { data: track } = useRepo((repo) => repo.track(), history?.today);
@@ -50,22 +46,11 @@ export default function Today() {
   const week = weekOf(today);
   const done = week.filter((d) => days.includes(d)).length;
   const streak = weekStreak(days, today, profile.days_per_week);
-  const night = history.nights.find((n) => n.day === today);
-  const slept = night ? sleepMinutes(night.bed_time, night.wake_time) : null;
-  const water = history.water.find((w) => w.day === today)?.ml ?? 0;
-  const trained = history.sessions.filter((s) => s.day === today).reduce((n, s) => n + sessionMinutes(s, history.sets), 0);
   const kg = latestWeight(history.weights);
-  const eaten = addUp(mealsOn(history.meals, today));
-  const target = targetOf(profile, kg, today);
   const kcal = planKcal(advice.plan, kg, history.library);
 
   const mood: Mood = advice.kind === 'done' ? 'joy' : advice.intensity === 'light' ? 'sleepy' : 'happy';
   const move: MoveName = !greeted ? 'wave' : advice.kind === 'done' ? 'cheer' : advice.kind === 'rest' ? 'sit' : 'idle';
-  const rings: { key: string; topic: Topic; name: string; value: string; goal: string; part: number }[] = [
-    { key: 'train', topic: 'train', name: 'Training', value: String(trained), goal: `${profile.minutes_per_day} min`, part: trained / profile.minutes_per_day },
-    { key: 'water', topic: 'water', name: 'Water', value: String(Number((water / 1000).toFixed(2))), goal: `${profile.water_target_ml / 1000} litres`, part: water / profile.water_target_ml },
-    { key: 'sleep', topic: 'sleep', name: 'Sleep', value: slept === null ? '–' : String(Number((slept / 60).toFixed(1))), goal: `${profile.sleep_goal_min / 60} hours`, part: (slept ?? 0) / profile.sleep_goal_min },
-  ];
   const sun = Math.min(width - gutter * 2, 330);
 
   // On a day with a run, the run is the main thing on this screen.
@@ -79,20 +64,23 @@ export default function Today() {
     : open ? { title: 'Continue your session', detail: open.title, go: () => router.push(`/session/${open.id}`) }
     : advice.kind === 'check' ? { title: 'Start the Body Check', detail: 'Eleven short tests, about 8 minutes', go: () => router.push('/body-check') }
       : advice.plan.length ? { title: advice.title, detail: `${advice.minutes} min, ${advice.plan.length} ${advice.plan.length === 1 ? 'exercise' : 'exercises'}${kcal ? `, about ${kcal} kcal` : ''}`, go: () => router.push('/workout/today') } : null;
+  const above = track ? (recording ? 'Recording with GPS' : 'Paused') : open ? 'Not finished yet' : advice.intensity === 'light' && advice.kind === 'train' ? 'Today, lighter after last night' : 'Today’s plan';
+  // The round button starts right away. The rest of the card shows the exercises first.
+  const direct = !open && !track && advice.kind === 'train' && advice.plan.length > 0;
 
   return (
     <>
-      <Screen inTabs over={short ? undefined : <View style={styles.fab}><Press label="Log something" onPress={() => setLogging(true)} face={theme.accent} edge={theme.accentEdge} round={radius.pill} inner={styles.plus}><Icon name="plus" size={28} color={theme.onAccent} width={3} /></Press></View>}>
+      <Screen inTabs>
         <View style={styles.top}>
           <View style={{ flex: 1 }}>
             <Text kind="label" tone="soft">{fromDay(today).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
             <Text kind="heading">{greeting(profile.name, hour)}</Text>
           </View>
-          {short ? <IconButton icon="plus" label="Log something" filled onPress={() => setLogging(true)} /> : null}
+          <IconButton icon="plus" label="Log something" filled onPress={() => setLogging(true)} />
           <IconButton icon="person" label="Profile and settings" filled onPress={() => router.push('/profile')} />
         </View>
 
-        <Press label={`${advice.message} Ask why`} onPress={() => router.push('/why')} style={{ marginTop: space.m, zIndex: 1 }}>
+        <Press label={`${advice.message} Why this?`} onPress={() => router.push('/why')} style={{ marginTop: space.m, zIndex: 1 }}>
           <Speech><Text kind="strong">{advice.message}</Text><Text kind="label" style={{ color: theme.hue.train.text, marginTop: space.xs }}>Why this?</Text></Speech>
         </Press>
         <View style={styles.hero}>
@@ -102,14 +90,17 @@ export default function Today() {
 
         {runFirst ? runCard : null}
         {plan && runFirst ? <Card style={styles.beside}><Row title={plan.title} detail={plan.detail} last onPress={plan.go} /></Card> : plan ? (
-          <Press label={`${plan.title}. ${plan.detail}`} onPress={plan.go} face={theme.stage} edge={theme.accentEdge} round={radius.l} inner={styles.plan}>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text kind="label" tone="onStageSoft">{track ? (recording ? 'Recording with GPS' : 'Paused') : open ? 'Not finished yet' : advice.intensity === 'light' && advice.kind === 'train' ? 'Today, lighter after last night' : 'Today’s plan'}</Text>
-              <Text kind="heading" tone="onStage" style={{ fontSize: 23, lineHeight: 28 }}>{plan.title}</Text>
-              <View style={styles.meta}><Icon name="clock" size={16} color={theme.onStageSoft} /><Text kind="label" tone="onStageSoft" style={{ flexShrink: 1 }}>{plan.detail}</Text></View>
-            </View>
-            <PlayButton />
-          </Press>
+          <View>
+            <Press label={`${plan.title}. ${above}. ${plan.detail}`} onPress={plan.go} face={theme.stage} edge={theme.accentEdge} round={radius.l} inner={styles.plan}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text kind="label" tone="onStageSoft">{above}</Text>
+                <Text kind="heading" tone="onStage" style={{ fontSize: 23, lineHeight: 28 }}>{plan.title}</Text>
+                <View style={styles.meta}><Icon name="clock" size={16} color={theme.onStageSoft} /><Text kind="label" tone="onStageSoft" style={{ flexShrink: 1 }}>{plan.detail}</Text></View>
+              </View>
+              {direct ? <View style={{ width: 60 }} /> : <PlayButton />}
+            </Press>
+            {direct ? <View style={styles.play} pointerEvents="box-none"><View><Press label="Start this workout now" onPress={() => void startPlan(advice.title, advice.plan)} round={radius.pill}><PlayButton /></Press></View></View> : null}
+          </View>
         ) : null}
 
         {track ? null : (
@@ -121,80 +112,14 @@ export default function Today() {
 
         {runFirst ? null : runCard}
 
-        <Card style={styles.rings}>
-          <Rings size={138} rings={rings.map((r) => ({ key: r.key, value: r.part, color: theme.hue[r.topic].main }))} label={rings.map((r) => `${r.name}: ${r.value} of ${r.goal}`).join('. ')} />
-          <View style={{ flex: 1, gap: space.s }}>
-            {rings.map((r) => (
-              <View key={r.key}>
-                <View style={styles.key}><View style={[styles.dot, { backgroundColor: theme.hue[r.topic].main }]} /><Text kind="small" tone="soft">{r.name}</Text></View>
-                <Text kind="heading">{r.value}<Text kind="label" tone="soft"> of {r.goal}</Text></Text>
-              </View>
-            ))}
-          </View>
-        </Card>
+        <DayCard history={history} />
 
-        <View style={styles.tiles}>
-          <Tile topic="sleep" icon="moon" title="Sleep" value={slept === null ? 'Log last night' : sayLength(slept)} detail={night ? `Felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}. Bed by ${sayTime(bedtimeFor(profile.wake_time, profile.sleep_goal_min))}` : 'It sets how hard today is'} onPress={() => router.push('/sleep')} />
-          <Tile topic="food" icon="food" title="Food" value={target ? `${Math.max(0, target.kcal - eaten.kcal).toLocaleString('en-IN')} kcal left` : eaten.kcal ? `${eaten.kcal.toLocaleString('en-IN')} kcal` : 'Log a meal'} detail={`${Math.round(eaten.protein)}${target ? ` of ${target.protein}` : ''} g protein today`} onPress={() => router.push('/food')} />
-        </View>
-
-        <Water ml={water} target={profile.water_target_ml} />
-
-        <Press label={`${done} of ${profile.days_per_week} training days this week${streak ? `, ${streak} weeks in a row` : ''}`} onPress={() => router.push('/progress')} style={{ marginTop: space.m }}>
-          <Card>
-            <View style={styles.weekHead}>
-              <View style={{ flex: 1 }}>
-                <Text kind="heading">{done} of {profile.days_per_week} training days</Text>
-                <Text kind="small" tone="soft">{streak ? `${streak} ${streak === 1 ? 'week' : 'weeks'} in a row at your goal` : 'Reach your goal this week to start a streak'}</Text>
-              </View>
-              <Icon name="flame" size={30} color={streak ? theme.accent : theme.soft} filled={!!streak} />
-            </View>
-            <View style={styles.week}>
-              {week.map((d, i) => {
-                const on = days.includes(d);
-                return (
-                  <View key={d} style={{ alignItems: 'center', gap: 5 }}>
-                    <View style={[styles.day, { backgroundColor: on ? theme.accent : theme.fill, borderColor: d === today ? theme.ink : 'transparent' }]}>{on ? <Icon name="check" size={18} color={theme.onAccent} width={3.4} /> : null}</View>
-                    <Text kind="small" tone={d === today ? 'ink' : 'soft'}>{'MTWTFSS'[i]}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
+        <Press label={`${done} of ${profile.days_per_week} training days this week. ${weekLine(done, profile.days_per_week, streak)}`} onPress={() => router.push('/progress')} style={{ marginTop: space.m }}>
+          <WeekCard days={days} today={today} goal={profile.days_per_week} />
         </Press>
-        {plan && !open && !track && !runFirst && advice.kind === 'train' ? <Press label="Start today’s session now" onPress={() => void startPlan(advice.title, advice.plan)} style={{ marginTop: space.l, alignSelf: 'center' }} inner={{ padding: space.m }}><Text kind="strong" style={{ color: theme.hue.train.text }}>Skip the details and start now</Text></Press> : null}
       </Screen>
       <LogSheet open={logging} onClose={() => setLogging(false)} history={history} />
     </>
-  );
-}
-
-function Tile({ topic, icon, title, value, detail, onPress }: { topic: Topic; icon: IconName; title: string; value: string; detail: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Press label={`${title}: ${value}. ${detail}`} onPress={onPress} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} style={{ flex: 1 }} inner={{ padding: space.l, gap: space.xs }}>
-      <Badge icon={icon} topic={topic} />
-      <Text kind="label" tone="soft" style={{ marginTop: space.xs }}>{title}</Text>
-      <Text kind="heading">{value}</Text>
-      <Text kind="small" tone="soft">{detail}</Text>
-    </Press>
-  );
-}
-
-/** One drop is one glass. */
-function Water({ ml, target }: { ml: number; target: number }) {
-  const theme = useTheme();
-  const glasses = Math.min(16, Math.ceil(target / GLASS));
-  return (
-    <Card style={{ marginTop: space.m, flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-      <View style={{ flex: 1, gap: space.s }}>
-        <Text kind="heading">Water: {Number((ml / 1000).toFixed(2))} of {target / 1000} litres</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 3 }} aria-hidden>
-          {Array.from({ length: glasses }, (_, i) => <Icon key={i} name="drop" size={21} color={ml >= (i + 1) * GLASS ? theme.hue.water.main : theme.track} filled={ml >= (i + 1) * GLASS} />)}
-        </View>
-      </View>
-      <Press label="Add 250 millilitres of water" onPress={() => void getRepo().then((r) => r.addWater(GLASS))} face={theme.hue.water.tint} edge={theme.hue.water.main} round={radius.m} inner={styles.glass}><Icon name="plus" size={24} color={theme.hue.water.text} width={3} /></Press>
-    </Card>
   );
 }
 
@@ -205,14 +130,5 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   beside: { marginTop: space.m, paddingVertical: space.xs },
   quick: { flexDirection: 'row', gap: space.s, marginTop: space.m },
-  rings: { flexDirection: 'row', alignItems: 'center', gap: space.xl, marginTop: space.m },
-  key: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  tiles: { flexDirection: 'row', gap: space.m, marginTop: space.m },
-  glass: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  weekHead: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  week: { flexDirection: 'row', justifyContent: 'space-between', marginTop: space.m },
-  day: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  fab: { position: 'absolute', right: gutter, bottom: space.l },
-  plus: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  play: { position: 'absolute', right: space.l, top: 0, bottom: lip, justifyContent: 'center' },
 });
