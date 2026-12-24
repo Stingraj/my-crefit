@@ -5,11 +5,15 @@ import type { BodyCheck, PlanItem, Profile, Session, TrainingSet } from '@/db/re
 import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
+import type { RunPlan } from './runPlan';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
 
-export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day };
+/** What the user chose for running. Progress is always worked out from the saved runs. */
+export type Running = { plans: RunPlan[] };
+
+export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day; running: Running };
 
 export type Advice = {
   kind: 'check' | 'train' | 'rest' | 'done';

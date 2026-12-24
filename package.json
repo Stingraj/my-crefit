@@ -57,6 +57,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test": "jest --testPathIgnorePatterns /supabase/",
+    "test:zones": "for zone in UTC Asia/Kolkata America/New_York Pacific/Auckland; do echo \"Time zone: $zone\"; TZ=$zone npm test --silent || exit 1; done",
     "test:db": "jest supabase --testTimeout 30000 --runInBand"
   },
   "private": true

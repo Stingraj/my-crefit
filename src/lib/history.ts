@@ -31,6 +31,6 @@ export function useHistory() {
     const profile = await repo.profile();
     if (!profile) return null;
     const [checks, sessions, sets, library] = await Promise.all([repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo)]);
-    return { profile, checks, sessions, sets, library, today };
+    return { profile, checks, sessions, sets, library, today, running: { plans: [] } };
   }, today);
 }

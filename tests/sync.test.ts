@@ -140,7 +140,8 @@ describe('sync', () => {
     await a.repo.addWater(250);
     await a.sync();
     const [row] = [...server.table('water_logs').values()];
-    Object.assign(row!, { flavour: 'lemon', ml: 300, updated_at: '2026-03-04T10:00:00+00:00', synced_at: '2026-03-04T13:00:00.000Z' });
+    const later = new Date(a.clock.now.getTime() + 3_600_000).toISOString();
+    Object.assign(row!, { flavour: 'lemon', ml: 300, updated_at: later, synced_at: '2026-03-04T13:00:00.000Z' });
     await a.sync();
     expect(await a.repo.water('2026-03-04')).toBe(300);
   });
