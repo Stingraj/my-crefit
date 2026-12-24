@@ -48,7 +48,7 @@ export function Awards({ history, quiet }: { history: History; quiet: boolean })
   return (
     <Sheet open={open} onClose={close} title={list.length === 1 ? 'You earned something' : `You earned ${list.length} achievements`}>
       <View style={{ alignItems: 'center', gap: space.m }}>
-        <Confetti top={90} />
+        <Confetti top={240} />
         <MoPicture move="cheer" size={130} />
         <View style={styles.medals}>
           {list.slice(0, MOST).map((a) => (

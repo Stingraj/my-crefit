@@ -37,7 +37,7 @@ export default function Challenges() {
               <Icon name="next" size={20} color={theme.soft} />
             </Press>
           ))}
-          <Press label="Make your own challenge" onPress={() => router.push('/challenges/new')} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} inner={styles.preset}>
+          <Press label="Your own. Choose the days, the tasks and what happens when you miss one." onPress={() => router.push('/challenges/new')} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} inner={styles.preset}>
             <View style={[styles.days, { backgroundColor: theme.fill }]}><Icon name="plus" size={30} width={3} /></View>
             <View style={{ flex: 1, gap: 2 }}><Text kind="heading">Your own</Text><Text kind="small" tone="soft">Choose the days, the tasks and what happens when you miss one.</Text></View>
             <Icon name="next" size={20} color={theme.soft} />

@@ -67,8 +67,9 @@ export default function Today() {
   const move: MoveName = !greeted ? 'wave' : advice.kind === 'done' ? 'cheer' : advice.kind === 'rest' ? 'sit' : 'idle';
   const sun = Math.min(width - gutter * 2, 330);
 
-  // On a day with a run, the run is the main thing on this screen.
   const challenge = currentChallenge(history.challenges, history);
+
+  // On a day with a run, the run is the main thing on this screen.
   const card = todayCard(history);
   const runFirst = !!card?.action?.main && !open && !track;
   const startRun = (w: Workout) => void startPlan(w.title, [{ step_id: w.step_id, sets: w.sets, amount: w.amount, rest: w.rest, note: w.how }]);

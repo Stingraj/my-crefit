@@ -67,7 +67,7 @@ async function finish(browser) {
   await p.tap('Start today'); ok(await p.see('Day 1 of 3'), 'the shortest challenge has three days');
   for (let day = 0; day < 3; day++) {
     if (day) { await p.page.clock.setSystemTime(new Date(Date.parse('2026-06-02T04:30:00Z') + day * 24 * HOUR)); await p.page.goto(URL); await p.see(`Challenge day ${day + 1} of 3`, 15000); await p.tap(/^Challenge day/); }
-    await p.tap('Go outside for 10 minutes', 'checkbox');
+    await p.tap('Go outside for 10 minutes', 'checkbox'); ok(await p.see(day < 2 ? 'Ticked by you' : 'All 3 days done'), `day ${day + 1} is saved`);
   }
   ok(await p.see('All 3 days done') && await p.see('3 days. You did it, and nobody can take that from you.'), 'the challenge is finished'); await p.shot('131-finished', true);
   await p.page.goto(URL);

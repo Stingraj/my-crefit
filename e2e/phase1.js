@@ -132,7 +132,7 @@ run(async (browser) => {
 
   await p.tab('Food'); ok(await p.see('kcal left'), 'Food shows what is left'); await p.shot('24-food');
   await p.tap('Add to lunch'); await p.fill('Search food', 'dal'); ok(await p.see(/dal/i), 'food can be searched'); await p.shot('24-food-add');
-  await p.tap(/dal.* kcal$/i); await p.tap('More servings'); await p.shot('24-food-sheet'); await p.tap('Add to lunch');
+  await p.tap(/dal.* kcal, \d+ g protein$/i); await p.tap('More servings'); await p.shot('24-food-sheet'); await p.tap('Add to lunch');
   ok(await p.see(/is logged\. Add more, or tap Done\./), 'a meal can be logged'); await p.tap('Done');
   ok(await p.see(/1\.5 servings/), 'the meal is on the day'); await p.shot('24-food-logged');
   await p.page.waitForTimeout(900);
