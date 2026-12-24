@@ -145,7 +145,6 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const live = useTrace(track);
-  const { data: session } = useRepo(async (repo) => (track.session_id ? repo.session(track.session_id) : null), track.id);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [picking, setPicking] = useState(false);
