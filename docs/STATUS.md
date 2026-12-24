@@ -17,7 +17,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.1: the 
 | Running plans | A first 5 km in 8 weeks, 10 km in 9 or a half marathon in 12, on 2 to 4 weekdays you choose. Today shows the run and starts it, with GPS or typed in. A run on another day of the week still counts. Miss most of a week and it repeats; two empty weeks take you back one. A sore knee, ankle or hip, or a health warning, pauses the plan |
 | Running goals | A weekly distance goal, up to three challenges a month, and 21 badges worked out from your saved runs |
 | Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
-| Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Yoga counts as training. Poses that load a sore place are left out |
+| Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load a sore place, or that need a doctor's okay with a health condition, are left out |
 | Exercise library | Nine categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |

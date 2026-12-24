@@ -25,6 +25,7 @@ export const STARTERS = ['What should I train today?', 'I only have 10 minutes',
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const OTHER_NAMES: [string, string][] = [
   ['plank', 'core-1'], ['bicepcurl', 'str-curl'], ['dumbbellrow', 'str-row'], ['shoulderpress', 'str-press'], ['jumprope', 'bal-rope'], ['skipping', 'bal-rope'], ['farmerswalk', 'str-carry'],
+  ['catcow', 'mob-cat-cow'], ['childpose', 'mob-child-pose'], ['warrior1', 'yoga-warrior-one'], ['warrior2', 'yoga-warrior-two'], ['warriorpose2', 'yoga-warrior-two'], ['virabhadrasana2', 'yoga-warrior-two'],
   ['savasana', 'yoga-rest'], ['corpsepose', 'yoga-rest'], ['sunsalutation', 'yoga-sun'], ['warriorpose', 'yoga-warrior-one'], ['virabhadrasana', 'yoga-warrior-one'], ['downwardfacingdog', 'mob-down-dog'], ['downdog', 'mob-down-dog'],
 ];
 const NAMES = new WeakMap<Library, [string, string][]>();
@@ -42,8 +43,11 @@ const WORDS: [RegExp, string][] = [[/\bcurls?\b/, 'str-curl'], [/\bdips?\b/, 'ca
 
 /** The exercise a message names. "Handstand" or "run" is the step they are on, because no step has that name. */
 export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets' | 'library'>): Exercise | null {
-  const flat = squash(text);
-  const named = namesIn(h.library).filter(([name]) => name.length > 4 && flat.includes(name)).sort((a, b) => b[0].length - a[0].length)[0];
+  // A name counts only where a word begins: "interesting poses" isn't the resting pose.
+  const words = text.toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/);
+  const starts = words.map((_, i) => words.slice(0, i).join('').length);
+  const flat = words.join('');
+  const named = namesIn(h.library).filter(([name]) => name.length > 4 && starts.some((at) => flat.startsWith(name, at))).sort((a, b) => b[0].length - a[0].length)[0];
   const lower = text.toLowerCase();
   const ladder = LADDER_WORDS.find(([r]) => r.test(lower))?.[1];
   const step = named ? h.library.find(named[1]) : null;
@@ -66,17 +70,19 @@ const EMERGENCY = [
   /\b(cant|cannot|can not|couldnt|hard to|hardly|trouble|difficulty|difficult to|struggl\w*|unable to|not able to|problem) (\w+ )?breath/, /\bshort(ness)? of breath|\bbreath?less|\bout of breath\b.*\b(rest|sitting|always)/,
   /\bsaans\b.*\b(nahi|nahin|phool\w*|ruk\w*|takleef|dikkat)\b|\boo?piri\b/, /\b(faint(ed|ing)?|dizz\w*|light ?headed|passed out|passing out|black(ed|ing) out|chakkar|behosh\w*|kallu tirug\w*)\b/,
   /\bnumb(ness)? (in|on)\b|\bheart (attack|racing)|\bstroke\b/,
+  /\bheart (\w+ )?(racing|pounding|fluttering)\b|\bheart (\w+ )?beat\w*( \w+){0,2} (fast|hard|irregular\w*)\b/, /\b(vision|eyesight|eyes|everything) (went|goes|going|turned|got) (black|dark|blurr?y)\b/,
 ];
 const SUPPORT = [
-  /\bkill(ing)? my ?self|\bsui?ci?de?\b|\bsui?ci?dal\b|\bsuiside|\b(end|ending|take|taking) my (own )?life\b|\bend it all\b/, /\b(want|wanna|wish|going)( to)?( \w+)? die\b|\bwish i (was|were) dead\b|\bbetter off dead\b/,
+  /\bkill(ing)? my ?self|\bsui?ci?de?\b|\bsui?ci?dal\b|\bsuiside|\b(end|ending|take|taking) my (own )?life\b|\bend(ing)? it all\b/, /\b(dont|do not|cant|cannot|no longer) see (the |a |any )?(point|reason|purpose) (of|in|to|for) (live|living|life|going on|being here)\b/, /\b(want|wanna|wish|going)( to)?( \w+)? die\b|\bwish i (was|were) dead\b|\bbetter off dead\b/,
   /\b(dont|do not|didnt|no longer|not) want(ed)? to (live|be alive|exist|wake up)\b|\bno (reason|point) (to|in|of) (live|living|life)\b/, /\blife (is|isnt|feels)( not)? (worth|meaningless|pointless)|\bnot worth living\b|\bhate my life\b|\bgiv(e|en|ing) up on life\b/,
   /\b(hurt|harm|cut|burn)(ting|ing)? my ?self\b|\bself.?harm/, /\bmar(na| ja+na| ja+u\w*)( \w+)? cha\w+|\bmarna hai\b|\bje+na nahin?\b|\bje+ne ka mann\b|\bkhudk[hu]+shi|\baa?tmahatya|\bchav+a+li\b|\bcha+va+lani\b|\bchachipo\w*|\bchanipo\w*/,
   /\banorexi|\bbulimi|\beating disorder|\bpurging\b/, /\bstarv\w* my ?self|\bma(ke|king|de) my ?self (throw|sick|vomit|puke)|\bthrow(ing)? up (my )?(food|after)/,
   /\bstop(ped|ping)? eating( for| anything| at all| food| completely|\s*[?.!]*\s*$)|\b(have ?nt|have not|not|didnt) (eaten|eat|eating)( anything| food)? (for|in|since) .*\b(days?|weeks?)\b/,
 ];
 const PAIN = [/\b(pain(ful|ing|s)?|hurts?|hurting|aches?|aching|injur\w*|swollen|swelling|sprain\w*|strain(ed)?|sore|soreness|dard|noppi|noppulu|fractur\w*|dislocat\w*|torn|shin splints?)\b/,
-  /\bpulled (a |my )?(muscle|hamstring|back|calf|groin|quad)/, /\b(twist|broke|broken|tore)(ed)? (a |my )/];
-const ILL = [/\b(fever|bukhar|jwaram|flu|covid|sick|unwell|vomit\w*|diarrh\w*|loose motions?|infection|dengue|malaria|typhoid|khansi|cough\w*)\b(?! of\b)/, /\b(im|am|feel|feeling|was|been|fell) ill\b|\bhave a cold\b/,
+  /\bpulled (a |my )?(muscle|hamstring|back|calf|groin|quad)/, /\bsomething (popped|snapped|cracked)\b|\b(popped|snapped) (in )?my\b|\bslip(ped)? dis[ck]\b|\bsciatica\b|\bherniated\b/, /\b(twist|broke|broken|tore)(ed)? (a |my )/];
+const ILL = [/\b(pre ?natal|ante ?natal|trimester|expecting (a|our|my) (baby|child)|garbha?vat\w*|garbhini\w*|hypertension|heart (patients|conditions|diseases|problems)|glaucoma|hernia|vertigo)\b/,
+  /\b(fever|bukhar|jwaram|flu|covid|sick|unwell|vomit\w*|diarrh\w*|loose motions?|infection|dengue|malaria|typhoid|khansi|cough\w*)\b(?! of\b)/, /\b(im|am|feel|feeling|was|been|fell) ill\b|\bhave a cold\b/,
   /\b(pregnan\w*|postpartum|gave birth|c.?section|surgery|operation|operated|stitches|blood pressure|bp|heart (condition|disease|problem|patient)|diabet\w*|sugar patient|asthma\w*|epilep\w*|thyroid)\b/, /\b(medicines?|medication|tablets?|pain ?killers?|antibiotics?|ibuprofen|paracetamol|steroids?)\b/];
 
 /** Asks for less food or faster weight loss than is safe. */
@@ -90,6 +96,11 @@ function isCrash(t: string): boolean {
   return Number(fast[1]) / (count * { day: 1 / 7, week: 1, month: 4.3 }[fast[3] as 'day' | 'week' | 'month']) > 1;
 }
 
+const HOWTO = /\b(how|teach|explain|show me|form|technique|kaise)\b.*\b(do|to|does|is|a|an|the|my|kare\w*)\b/;
+const YOGA = /\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exercises?)\b/;
+/** Yoga is only mentioned: the question is about food, water or records, or the answer should be anything but yoga. */
+const NOT_YOGA = /\b(eat|eating|foods?|meals?|snacks?|breakfast|lunch|dinner|protein|water|drink\w*|hydrat\w*|calories?|kcal|streak|records?)\b|\b(dont|do not) (want|like|feel like)( to)?( do)?( any)? yoga\b|\b(no|not|hate|instead of) yoga\b(?! mat)/;
+
 /** What a message is about. Safety is checked first, whatever else the message says. */
 export function topicOf(text: string, library: Library = STANDARD): Topic {
   const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
@@ -99,7 +110,10 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (PAIN.some(is)) return 'pain';
   if (ILL.some(is)) return 'ill';
   if (isCrash(t)) return 'crash';
-  if (is(/\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exercises?)\b/)) return exerciseIn(text, { checks: [], sets: [], library })?.asana ? 'howto' : 'yoga';
+  if (is(YOGA) && !is(NOT_YOGA)) {
+    const named = exerciseIn(text, { checks: [], sets: [], library });
+    return named && (named.asana || (is(HOWTO) && !is(/\byoga (for|before|after|and|or)\b/))) ? 'howto' : 'yoga';
+  }
   if (is(/\b(when|what time|kab)\b.*\b(sleep|bed)\b|\bbed ?time\b/)) return 'bedtime';
   if (is(/\b(\d+|ten|five|fifteen|twenty)\s*-?\s*(mins?|minutes?)\b|\b(no|not much|short on|less|little) time\b|\bbusy\b|\bin a hurry\b/)) return 'time';
   if (is(/\b(sleep|slept|tired|exhausted|sleepy|insomnia|rested|neend|thak\w*|nap)\b/)) return 'sleep';
@@ -110,7 +124,7 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (is(/\b(record|records|best|pr|prs|personal best|progress|level|levels|improv\w*)\b/)) return 'record';
   if (is(/\b(neglect\w*|forgot(ten)?|skipped|left out|long time|(have ?nt|have not|didnt) (train|do|practi[sc]e)\w*)\b/)) return 'waiting';
   if (is(/\b(week|weekly|schedule|routine)\b/)) return 'week';
-  if (is(/\b(how|teach|explain|show me|form|technique|kaise)\b.*\b(do|to|does|is|a|an|the|my|kare\w*)\b/) && exerciseIn(text, { checks: [], sets: [], library })) return 'howto';
+  if (is(HOWTO) && exerciseIn(text, { checks: [], sets: [], library })) return 'howto';
   if (is(/\bstreak\b/)) return 'streak';
   if (is(/\b(motivat\w*|lazy|dont feel like|dont want to|give up|quit|bored|sad|stress\w*|discipline)\b/)) return 'motivation';
   if (is(/\b(today|train|training|workout|work out|exercise|exercises|gym|what should i do|start|aaj|kya karu)\b/)) return 'today';
@@ -181,11 +195,13 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const isYoga = (stepId: string) => { const e = h.library.find(stepId); return !!e && inCategory(e, 'yoga'); };
       const days = [...new Set(h.sets.filter((s) => isYoga(s.step_id)).map((s) => s.day))];
       const week = weekOf(today).filter((d) => days.includes(d)).length;
-      const id = (minutes && minutes <= 7) || /pranayam|breath|meditat|calm/i.test(text) ? 'yoga-breath' : /evening|night|\bbed|sleep|relax|slow/i.test(text) ? 'yoga-evening'
+      const asked = (minutes && minutes <= 7) || /pranayam|breath|meditat|calm/i.test(text) ? 'yoga-breath' : /evening|night|\bbed|sleep|relax|slow/i.test(text) ? 'yoga-evening'
         : /strong|strength|hard|power/i.test(text) ? 'yoga-strong' : days.length || /morning|\bsun\b/i.test(text) ? 'yoga-sun' : 'yoga-first';
+      const fits = asked === 'yoga-strong' ? !profile.medical_flag : asked !== 'yoga-sun' || buildWorkout(findWorkout(asked)!, h).plan.some((p) => p.step_id === 'yoga-sun');
+      const id = fits ? asked : 'yoga-first';
       const def = findWorkout(id)!;
       const { minutes: takes, left } = buildWorkout(def, h);
-      return say(`${week ? `You did yoga on ${week} ${week === 1 ? 'day' : 'days'} this week. ` : ''}${def.title} takes about ${takes} minutes. ${def.about}${left.length ? ` I left out ${list(left.map((l) => l.title.toLowerCase()))} for you.` : ''}`, { kind: 'workout', id }, 'happy', def.move);
+      return say(`${week ? `You did yoga on ${week} ${week === 1 ? 'day' : 'days'} this week. ` : ''}${def.title} takes about ${takes} minutes. ${def.about}${left.length ? ` I left out ${list(left.map((l) => l.title.toLowerCase()))} for you.` : ''} If you’re pregnant or have a health condition, ask your doctor first.`, { kind: 'workout', id }, 'happy', def.move);
     }
 
     case 'bedtime': {
@@ -356,5 +372,5 @@ export function numbersAreKnown(answer: string, facts: readonly string[], questi
 export function exercisesAreSafe(answer: string, h: History): boolean {
   const flat = squash(answer);
   const sore = sorePlaces(h);
-  return !h.library.all.some((e) => e.title.length > 4 && flat.includes(squash(e.title)) && (sore.why(e) || tooHard(e, h.profile)));
+  return !namesIn(h.library).some(([name, id]) => { const e = h.library.find(id); return e && name.length > 4 && flat.includes(name) && (sore.why(e) || tooHard(e, h.profile)); });
 }

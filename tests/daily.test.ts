@@ -5,7 +5,7 @@ import type { Diet, Meal, Profile, TrainingSet } from '@/db/repo';
 import { series } from '@/domain/charts';
 import { addUp, asMeal, mealIdeas, missingForTarget, targetOf, trainingFood } from '@/domain/food';
 import { bedtimeFor, cyclesOf, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night } from '@/domain/sleep';
-import { decide, itemMinutes, type History } from '@/domain/today';
+import { decide, itemMinutes, trainedDays, type History } from '@/domain/today';
 import { buildWorkout, planKcal, targetFor } from '@/domain/workouts';
 import { MOVES } from '@/mo/moves';
 
@@ -114,16 +114,54 @@ describe('exercises and workouts', () => {
     for (const def of yoga) expect([def.id, buildWorkout(def, limited).plan.length > 1]).toEqual([def.id, true]);
   });
 
-  it('leaves out poses that bend a sore knee all the way', () => {
-    const h = history({ profile: { ...SAVED_PROFILE, pain_areas: ['knee'] } });
-    const poses = WORKOUTS.filter((w) => w.focus === 'Yoga').flatMap((w) => buildWorkout(w, h).plan.map((p) => p.step_id));
-    for (const id of ['mob-child-pose', 'yoga-butterfly', 'yoga-chair', 'yoga-warrior-two']) expect(poses).not.toContain(id);
+  const yogaPoses = (h: History) => new Set(WORKOUTS.filter((w) => w.focus === 'Yoga').flatMap((w) => buildWorkout(w, h).plan.map((p) => p.step_id)));
+
+  it.each([
+    ['wrist', ['yoga-sun', 'mob-down-dog', 'mob-cat-cow'], ['yoga-tree', 'yoga-warrior-two', 'yoga-rest']],
+    ['shoulder', ['yoga-sun', 'mob-down-dog', 'yoga-warrior-one', 'yoga-warrior-two', 'yoga-chair'], ['yoga-tree', 'yoga-butterfly']],
+    ['back', ['yoga-sun', 'yoga-triangle', 'yoga-twist', 'yoga-boat', 'yoga-bridge', 'flex-seated'], ['yoga-tree', 'yoga-legs-up']],
+    ['hip', ['yoga-sun', 'yoga-tree', 'yoga-warrior-one', 'yoga-warrior-two', 'yoga-triangle', 'yoga-butterfly', 'yoga-twist', 'yoga-boat'], ['yoga-bridge', 'yoga-legs-up']],
+    ['knee', ['yoga-sun', 'mob-child-pose', 'mob-cat-cow', 'yoga-butterfly', 'yoga-chair', 'yoga-warrior-one', 'yoga-warrior-two'], ['mob-down-dog', 'yoga-bridge']],
+    ['ankle', ['yoga-tree', 'yoga-chair'], ['yoga-bridge', 'yoga-boat']],
+  ] as const)('yoga with a sore %s leaves out what loads it, and keeps the rest', (part, out, kept) => {
+    const poses = yogaPoses(history({ profile: { ...SAVED_PROFILE, pain_areas: [part] } }));
+    for (const id of out) expect([id, poses.has(id)]).toEqual([id, false]);
+    for (const id of [...kept, 'yoga-seat', 'yoga-nostrils', 'yoga-rest']) expect([id, poses.has(id)]).toEqual([id, true]);
+  });
+
+  it('leaves poses that need a doctor’s yes out of yoga with a health limit', () => {
+    const h = history({ profile: { ...SAVED_PROFILE, medical_flag: true } });
+    const poses = yogaPoses(h);
+    for (const id of ['yoga-sun', 'yoga-chair', 'yoga-boat', 'yoga-twist', 'yoga-legs-up', 'mob-down-dog']) expect([id, poses.has(id)]).toEqual([id, false]);
+    for (const id of ['yoga-tree', 'yoga-seat', 'yoga-rest', 'mob-cat-cow']) expect([id, poses.has(id)]).toEqual([id, true]);
+    expect(buildWorkout(WORKOUTS.find((w) => w.id === 'yoga-sun')!, h).left).toContainEqual({ title: 'Sun salutation', why: 'needs your doctor’s okay first' });
+  });
+
+  it('warns about what a pose can do to eyes, blood pressure and a pregnancy', () => {
+    for (const id of ['yoga-sun', 'mob-down-dog', 'flex-fold', 'yoga-legs-up']) { expect(find(id).caution).toMatch(/glaucoma/); expect(find(id).caution).toMatch(/high blood pressure/); }
+    for (const id of ['yoga-sun', 'yoga-legs-up', 'yoga-boat', 'yoga-twist']) expect(find(id).caution).toMatch(/pregnancy/);
+    expect(find('yoga-nostrils').caution).toMatch(/dizzy/);
+  });
+
+  it('keeps breathing and resting when a mobility test of the Body Check hurt', () => {
+    const hurt = { ...check, results: [{ test: 'overhead_reach' as const, value: 1, pain: true }] };
+    const { plan } = buildWorkout(WORKOUTS.find((w) => w.id === 'yoga-breath')!, history({ checks: [hurt] }));
+    expect(plan.map((p) => p.step_id)).toEqual(['yoga-seat', 'yoga-nostrils', 'yoga-rest']);
+  });
+
+  it('counts poses as training, but not five minutes of breathing', () => {
+    const breath = [set('yoga-seat', TODAY, { seconds: 60 }), set('yoga-nostrils', TODAY, { seconds: 120 }), set('yoga-rest', TODAY, { seconds: 120 })];
+    expect(trainedDays(breath)).toEqual([]);
+    expect(decide(history({ checks: [check], sets: breath })).kind).not.toBe('done');
+    expect(trainedDays([...breath, set('yoga-tree', TODAY, { seconds: 30 })])).toEqual([TODAY]);
   });
 
   it('keeps the time of a pose, however long it was held before', () => {
     const rest = find('yoga-rest');
     expect(targetFor(rest, history({ profile: { ...SAVED_PROFILE, experience: 'new' } }))).toBe(rest.rule.amount);
     expect(targetFor(rest, history({ sets: [set('yoga-rest', '2026-03-01', { seconds: 900 })] }))).toBe(rest.rule.amount);
+    // Poses with another home too.
+    for (const id of ['mob-child-pose', 'mob-down-dog', 'flex-seated']) expect([id, targetFor(find(id), history({ sets: [set(id, '2026-03-01', { seconds: 900 })] }))]).toEqual([id, find(id).rule.amount]);
   });
 
   it('gives a round of sun salutations the time it takes', () => {

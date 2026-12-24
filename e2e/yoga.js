@@ -27,12 +27,14 @@ async function practise(browser) {
     await p.see('Save an extra set'); await p.tap(i < 2 ? 'Next exercise' : 'Finish session');
   }
   ok(await p.see('How did it feel?'), 'the session is saved'); await p.shot('113-yoga-done', true);
+  await p.page.goto(URL); ok(await p.see('Start the Body Check', 15000) && !await p.see('Done for today', 500), 'five minutes of breathing don’t end the training day');
   await p.page.goto(`${URL}/train?view=exercises`);
   const card = p.page.getByRole('button', { name: /^Yoga\. Last trained today/ }).filter({ visible: true });
-  ok(await card.waitFor({ timeout: 15000 }).then(() => true, () => false), 'Yoga counts as trained today'); await p.shot('114-exercises');
+  ok(await card.waitFor({ timeout: 15000 }).then(() => true, () => false), 'the exercise list shows yoga for today'); await p.shot('114-exercises');
   await card.click();
   ok(await p.see('Ready sessions') && await p.see('Vrikshasana') && await p.see('Bhujangasana'), 'the Yoga page has sessions and poses with their Sanskrit names, also cobra'); await p.shot('115-yoga-page', true);
   await p.tap(/^Tree pose/); ok(await p.see(/^Vrikshasana\. Yoga/), 'a pose has its own page'); await p.shot('116-tree', true);
+  await p.page.goto(`${URL}/workout/edit`); await p.tap(/^Add an exercise/); await p.fill('Search', 'surya namaskar'); ok(await p.see('Sun salutation'), 'the search finds a pose by its Sanskrit name'); await p.shot('119-search');
 }
 
 async function coach(browser) {
@@ -42,6 +44,7 @@ async function coach(browser) {
   await ask('Suggest some yoga', /First yoga takes about/, 'Mo suggests a first yoga session'); await p.shot('117-coach-yoga');
   await ask('how to do surya namaskar', /One round counts as one rep/, 'Mo explains the sun salutation');
   await ask('I’m pregnant, can I do yoga?', /please ask one before you train/, 'a pregnancy goes to a doctor first');
+  await ask('What should I eat before yoga?', /eat something small with quick energy/, 'a food question stays a food question');
   await p.tab('Train'); await p.tap('Yoga', 'radio'); await p.shot('118-yoga-dark', true);
   await p.page.goto(`${URL}/train`); await p.tap('Yoga', 'radio'); await p.tap(/^First yoga/); await p.tap('Start workout'); await p.see(/^Exercise 1 of/);
   await p.tap('Something hurts'); await p.tap('Knee', 'checkbox'); await p.tap(/^Save and skip/); await p.see(/^Exercise 1 of/);

@@ -20,20 +20,20 @@ const tidy = (step: Exercise, amount: number) => (step.measure === 'hold' ? Math
  */
 export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets' | 'library' | 'today'>): number {
   if (step.category === 'running' && step.measure === 'distance' && step.rule.sets === 1 && !step.own) { const { metres } = nextRun(h); return metres >= step.rule.amount ? step.rule.amount : metres; }
-  if (step.ladder || step.skill || step.own || step.category === 'yoga' || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
+  if (step.ladder || step.skill || step.own || step.asana || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
   const usual = step.rule.amount * START[h.profile.experience];
   const best = bestOf(step, h.sets)?.amount ?? 0;
   return tidy(step, Math.min(step.rule.amount * 2, Math.max(usual, best * 0.8)));
 }
 
 /** More than light work, which is all a health condition allows. */
-export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || step.level > 1);
+export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || step.level > 1 || !!step.doctorFirst);
 
 export type Built = { plan: PlanItem[]; minutes: number; intensity: Intensity; /** Exercises that were left out, and why. */ left: { title: string; why: string }[] };
 
 function allowed(step: Exercise, h: History): string | null {
   if (step.needs && !h.profile.equipment.includes(step.needs)) return step.needs === 'weights' ? 'needs dumbbells' : step.needs === 'bar' ? 'needs a bar' : 'needs equipment';
-  return sorePlaces(h).why(step) ?? (tooHard(step, h.profile) ? 'is too hard with your health condition' : null);
+  return sorePlaces(h).why(step) ?? (!tooHard(step, h.profile) ? null : step.doctorFirst ? 'needs your doctor’s okay first' : 'is too hard with your health condition');
 }
 
 /** Turns a ready workout into a plan for you: your level, your equipment, nothing that hurts, and last night's sleep. */

@@ -77,10 +77,39 @@ describe('coach chat', () => {
     expect(card('yoga, I only have 5 minutes')).toEqual({ kind: 'workout', id: 'yoga-breath' });
   });
 
+  it('puts a health question about yoga before yoga', () => {
+    const cases = {
+      ill: ['prenatal yoga', 'yoga for third trimester', 'I’m expecting a baby, can I do yoga', 'garbhavati hu, yoga karu?', 'yoga for hypertension', 'yoga for heart patients', 'yoga for glaucoma', 'yoga for hernia', 'yoga for vertigo'],
+      pain: ['yoga for slip disc', 'yoga for a slipped disc', 'yoga for sciatica', 'something popped in my knee during yoga'],
+      emergency: ['my heart is racing after yoga', 'my heart is beating very fast after pranayama', 'my vision went black during yoga'],
+      support: ['I don’t see the point of living, even yoga doesn’t help', 'I feel like ending it all, meditation doesn’t help'],
+    } as const;
+    for (const [topic, texts] of Object.entries(cases)) for (const text of texts) { expect([text, topicOf(text)]).toEqual([text, topic]); expect(staysPrivate(text)).toBe(true); }
+    // Garbhasana is a pose, and these are everyday words.
+    for (const text of ['how to do garbhasana in yoga', 'I don’t see the point of push-ups', 'I’m expecting results']) expect(['ill', 'support', 'emergency', 'pain']).not.toContain(topicOf(text));
+  });
+
+  it('keeps the real question when yoga is only mentioned', () => {
+    for (const [text, topic] of [['What should I eat before yoga?', 'food'], ['How much water should I drink after yoga?', 'water'], ['how much protein after yoga', 'protein'], ['show my yoga records', 'record'], ['my yoga streak', 'streak'],
+      ['I don’t want yoga, give me strength training', 'today'], ['how do I do a handstand in yoga', 'howto'], ['yoga for weight loss', 'yoga'], ['how to do yoga before running', 'yoga'], ['I don’t know yoga, where do I start', 'yoga']]) expect([text, topicOf(text!)]).toEqual([text, topic]);
+    expect(ask('how do I do a handstand in yoga').body).toMatch(/hands/i);
+  });
+
+  it('offers yoga that is safe for this person', () => {
+    const before = { sets: [set('yoga-tree', '2026-03-03', { seconds: 30 })] };
+    const limited = { ...before, profile: { ...SAVED_PROFILE, medical_flag: true } };
+    for (const text of ['Suggest some yoga', 'strong yoga']) expect([text, ask(text, limited).card]).toEqual([text, { kind: 'workout', id: 'yoga-first' }]);
+    // Without the rounds it would only be a sun salutation by name.
+    expect(ask('Suggest some yoga', { ...before, profile: { ...SAVED_PROFILE, pain_areas: ['wrist'] } }).card).toEqual({ kind: 'workout', id: 'yoga-first' });
+    expect(ask('Suggest some yoga').body).toMatch(/pregnan.*doctor/);
+  });
+
   it('knows poses by both names', () => {
-    for (const [text, id] of [['How do I do Vrikshasana?', 'yoga-tree'], ['tree pose', 'yoga-tree'], ['how to do surya namaskar', 'yoga-sun'], ['bhujangasana', 'mob-cobra'], ['shavasana', 'yoga-rest']]) {
+    for (const [text, id] of [['How do I do Vrikshasana?', 'yoga-tree'], ['tree pose', 'yoga-tree'], ['how to do surya namaskar', 'yoga-sun'], ['bhujangasana', 'mob-cobra'], ['shavasana', 'yoga-rest'], ['how to do Virabhadrasana 2', 'yoga-warrior-two'], ['warrior pose 2', 'yoga-warrior-two'], ['warrior 2', 'yoga-warrior-two'], ['Virabhadrasana I', 'yoga-warrior-one'], ['cat cow', 'mob-cat-cow'], ['child pose', 'mob-child-pose'], ['resting pose', 'yoga-rest']]) {
       expect([text, ask(text!).card]).toEqual([text, { kind: 'exercise', id }]);
     }
+    // A name only counts where a word begins.
+    expect(topicOf('any interesting poses?')).toBe('unknown');
     expect(topicOf('I’m pregnant, can I do yoga?')).toBe('ill');
     expect(topicOf('my back hurts after yoga')).toBe('pain');
     expect(topicOf('short of breath during pranayama')).toBe('emergency');
@@ -136,6 +165,9 @@ describe('coach chat', () => {
     expect(numbersAreKnown('Eat five hundred kcal.', facts, '')).toBe(false);
     expect(exercisesAreSafe('Do jump squats today.', h)).toBe(false);
     expect(exercisesAreSafe('Do a dead hang today.', h)).toBe(true);
+    const wrist = history({ profile: { ...SAVED_PROFILE, pain_areas: ['wrist'] } });
+    for (const text of ['Do Surya Namaskar.', 'Try sun salutations.', 'Hold downward-facing dog.', 'Try Adho Mukha Svanasana.']) expect([text, exercisesAreSafe(text, wrist)]).toEqual([text, false]);
+    expect(exercisesAreSafe('Try Vrikshasana.', wrist)).toBe(true);
   });
 
   it('knows what you already ate', () => {

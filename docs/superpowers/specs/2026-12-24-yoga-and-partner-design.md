@@ -11,10 +11,10 @@ You want to see how your partner is doing: her yoga, her workouts, her water and
 - **Yoga** is a category of its own in Train, with poses, their Sanskrit names, and ready sessions. Mo shows every pose.
 - Cat and cow, cobra, downward dog, child’s pose, both forward folds and the bridge already existed. They keep their place and their records, and are listed under Yoga too.
 - Five sessions (**my call**): First yoga, Sun salutations, Strong yoga, Evening yoga, Breathe and rest.
-- Yoga is saved like any other training: it counts as a training day, needs no internet, and is in the export.
-- Poses that load a painful place are left out. With a health condition only light poses stay.
+- Yoga is saved like any other training: it needs no internet and is in the export. A session with poses counts as a training day. Breathing and resting alone don’t (**my call**), so a calm morning never replaces the day’s training.
+- Poses that load a painful place are left out. With a health condition only light poses stay, without sun salutations, twists, boat, legs up the wall, forward folds from standing and downward dog.
 - Targets of poses don’t grow with your records (**my call**). Holding a rest longer is not progress.
-- Ask Mo for yoga, or for a pose by its English or Sanskrit name.
+- Ask Mo for yoga, or for a pose by its English or Sanskrit name. Questions about pregnancy, eyes, heart or pain get a safe answer before any yoga.
 - The coach doesn’t put yoga into the daily plan by itself (**my call**).
 
 ## Part 2: your partner (needs Friends, pull request #3, and accounts)

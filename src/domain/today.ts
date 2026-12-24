@@ -1,4 +1,4 @@
-import type { Exercise, Library } from '@/content/library';
+import { STANDARD, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
@@ -57,8 +57,10 @@ export function allProgress(h: Pick<History, 'checks' | 'sets' | 'library'>): Re
   return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
 }
 
+const RESTFUL = new Set(STANDARD.all.filter((e) => e.restful).map((e) => e.id));
+/** Days with training. Five minutes of breathing are good for you, but don't take the place of a session. */
 export function trainedDays(sets: readonly TrainingSet[]): Day[] {
-  return [...new Set(sets.map((s) => s.day))].sort();
+  return [...new Set(sets.filter((s) => !RESTFUL.has(s.step_id)).map((s) => s.day))].sort();
 }
 
 /** A ladder's name, or what the user renamed it to. */

@@ -40,6 +40,10 @@ export type Exercise = Pick<Step, 'id' | 'title' | 'move' | 'measure' | 'rule' |
     repSeconds?: number;
     /** The Sanskrit name. It makes an exercise a yoga pose, whatever its category. */
     asana?: string;
+    /** Left out with a health condition, although it is light work. */
+    doctorFirst?: boolean;
+    /** Only breathing or lying down. It doesn't make a training day. */
+    restful?: boolean;
     own?: boolean;
     /** Removed by the user. Kept so old sessions still have a name. */
     deleted?: boolean;
@@ -63,6 +67,12 @@ export const kindOf = (e: Pick<Exercise, 'kind' | 'ladder' | 'area' | 'category'
 
 /** Whether an exercise is listed in a category. Yoga poses may have another home too. */
 export const inCategory = (e: Pick<Exercise, 'category' | 'asana'>, id: CategoryId) => e.category === id || (id === 'yoga' && !!e.asana);
+
+/** Whether a search finds an exercise: by its name, its Sanskrit name, or "yoga" for every pose. */
+export function answersTo(e: Pick<Exercise, 'title' | 'category' | 'asana'>, search: string): boolean {
+  const words = search.trim().toLowerCase();
+  return [e.title, e.asana ?? '', inCategory(e, 'yoga') ? 'yoga' : ''].some((name) => name.toLowerCase().includes(words));
+}
 
 type Entry = Omit<Exercise, 'skill' | 'own' | 'deleted' | 'ladder'> & Required<Pick<Step, 'setup' | 'mistake' | 'easier' | 'harder'>> & { skill?: boolean };
 
@@ -202,15 +212,15 @@ const ENTRIES: Entry[] = [
   { id: 'mob-leg-swing', title: 'Leg swing', category: 'mobility', level: 0, area: 'mobility', move: 'swing', measure: 'reps', rule: { sets: 2, amount: 12, days: 3 }, perSide: true, loads: ['hip'],
     setup: 'Stand next to a wall and hold it lightly. Good before running and skating.', cues: ['Stay tall.', 'Swing from the hip.', 'Let the height grow slowly.'],
     mistake: 'Throwing the leg and bending the back.', easier: 'Make small swings.', harder: 'Let go of the wall.' },
-  { id: 'mob-cat-cow', title: 'Cat and cow', asana: 'Marjaryasana', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'catCow', measure: 'reps', rule: { sets: 1, amount: 10, days: 3 }, loads: [],
+  { id: 'mob-cat-cow', title: 'Cat and cow', asana: 'Marjaryasana', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'catCow', measure: 'reps', rule: { sets: 1, amount: 10, days: 3 }, loads: ['wrist', 'knee'],
     setup: 'Hands under your shoulders and knees under your hips.', cues: ['Breathe out and round your back.', 'Breathe in and lift your chest.', 'Move slowly from one to the other.'],
     mistake: 'Rushing. One breath for each move.', easier: 'Make the movement smaller.', harder: 'Pause at both ends.' },
   { id: 'mob-cobra', title: 'Cobra', asana: 'Bhujangasana', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'cobra', measure: 'hold', rule: { sets: 2, amount: 25, days: 3 }, loads: ['back'],
     setup: 'Lie on your stomach with your hands under your shoulders.', cues: ['Push up gently and keep your hips down.', 'Pull your shoulders away from your ears.', 'Breathe into your chest.'],
     mistake: 'Pushing into pain in your lower back.', easier: 'Stay on your forearms.', harder: 'Straighten your arms more.' },
-  { id: 'mob-down-dog', title: 'Downward dog', asana: 'Adho Mukha Svanasana', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'downDog', measure: 'hold', rule: { sets: 2, amount: 30, days: 3 }, loads: ['wrist', 'shoulder'],
+  { id: 'mob-down-dog', title: 'Downward dog', asana: 'Adho Mukha Svanasana', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'downDog', measure: 'hold', rule: { sets: 2, amount: 30, days: 3 }, loads: ['wrist', 'shoulder'], doctorFirst: true,
     setup: 'From hands and knees, lift your hips up and back.', cues: ['Push the floor away.', 'Bend your knees if your back rounds.', 'Let your head hang.'],
-    mistake: 'Forcing your heels to the floor.', easier: 'Keep your knees bent.', harder: 'Straighten your legs.' },
+    mistake: 'Forcing your heels to the floor.', easier: 'Keep your knees bent.', harder: 'Straighten your legs.', caution: 'Ask your doctor first if you have glaucoma or high blood pressure. Come up slowly.' },
   { id: 'mob-child-pose', title: 'Child’s pose', asana: 'Balasana', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'childPose', measure: 'hold', rule: { sets: 1, amount: 45, days: 3 }, loads: ['knee'],
     setup: 'Kneel, sit back on your heels and reach forward.', cues: ['Rest your forehead on the floor.', 'Reach your hands away from you.', 'Breathe slowly.'],
     mistake: 'Holding your breath.', easier: 'Put a pillow under your hips.', harder: 'Walk your hands to each side.' },
@@ -225,9 +235,9 @@ const ENTRIES: Entry[] = [
     setup: 'Hop forward on one leg and stay still for three seconds after each landing.', cues: ['Land softly.', 'Freeze, then breathe.', 'Keep your knee over your toes.'],
     mistake: 'Hopping again before you are steady.', easier: 'Hop on the spot.', harder: 'Hop sideways.' },
   // Flexibility
-  { id: 'flex-fold', title: 'Standing forward fold', asana: 'Uttanasana', category: 'flexibility', level: 0, area: 'mobility', move: 'fold', measure: 'hold', rule: { sets: 2, amount: 45, days: 3 }, loads: ['back'],
+  { id: 'flex-fold', title: 'Standing forward fold', asana: 'Uttanasana', category: 'flexibility', level: 0, area: 'mobility', move: 'fold', measure: 'hold', rule: { sets: 2, amount: 45, days: 3 }, loads: ['back'], doctorFirst: true,
     setup: 'Stand with your feet at hip width and your knees soft.', cues: ['Fold from your hips.', 'Let your head hang.', 'Breathe out to go lower.'],
-    mistake: 'Pulling hard with a round back.', easier: 'Put your hands on a chair.', harder: 'Straighten your knees slowly.' },
+    mistake: 'Pulling hard with a round back.', easier: 'Put your hands on a chair.', harder: 'Straighten your knees slowly.', caution: 'Ask your doctor first if you have glaucoma or high blood pressure. Come up slowly.' },
   { id: 'flex-hip', title: 'Hip flexor stretch', category: 'flexibility', level: 0, area: 'mobility', move: 'hipFlexor', measure: 'hold', rule: { sets: 2, amount: 45, days: 3 }, perSide: true, loads: ['knee', 'hip'],
     setup: 'Kneel on one knee with something soft under it, and put the other foot in front.', cues: ['Tuck your tail under first.', 'Then move forward a little.', 'Keep your chest up.'],
     mistake: 'Arching the lower back.', easier: 'Stay more upright.', harder: 'Lift the arm on the kneeling side.' },
@@ -241,12 +251,12 @@ const ENTRIES: Entry[] = [
     setup: 'Warm up first. Slide your feet apart and hold something for support.', cues: ['Turn your knees up.', 'Push your heels into the floor.', 'Go only as low as you can breathe.'],
     mistake: 'Forcing it cold.', easier: 'Rest your hips against a wall and let your legs open.', harder: 'Take your hands off the support.', caution: 'Stop if you feel a sharp pull inside your thigh.' },
   // Yoga. Seven more poses have their place under mobility and flexibility, and are found by their Sanskrit name.
-  { id: 'yoga-mountain', title: 'Mountain pose', asana: 'Tadasana', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'prayer', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, loads: [],
+  { id: 'yoga-mountain', title: 'Mountain pose', asana: 'Tadasana', category: 'yoga', level: 0, rest: 10, move: 'prayer', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, loads: [],
     setup: 'Stand with your feet at hip width and your palms together in front of your chest.', cues: ['Spread your weight over both feet.', 'Let your shoulders drop.', 'Breathe in and out through your nose.'],
     mistake: 'Locking your knees.', easier: 'Stand with your back against a wall.', harder: 'Close your eyes and stay still.' },
-  { id: 'yoga-sun', title: 'Sun salutation', asana: 'Surya Namaskar', category: 'yoga', level: 1, area: 'mobility', rest: 20, repSeconds: 45, move: 'sunSalutation', measure: 'reps', rule: { sets: 1, amount: 6, days: 3 }, loads: ['wrist', 'shoulder', 'back', 'hip', 'knee'],
+  { id: 'yoga-sun', title: 'Sun salutation', asana: 'Surya Namaskar', category: 'yoga', level: 1, area: 'mobility', rest: 20, repSeconds: 45, move: 'sunSalutation', measure: 'reps', rule: { sets: 1, amount: 6, days: 3 }, loads: ['wrist', 'shoulder', 'back', 'hip', 'knee'], doctorFirst: true,
     setup: 'One round counts as one rep: palms together, reach up, fold, one leg back, plank, cobra, downward dog, the same leg forward, fold, reach up, palms together.', cues: ['One breath for each step.', 'Bend your knees in the folds.', 'Change the leg that steps back in every round.'],
-    mistake: 'Rushing, so the breath can’t keep up.', easier: 'Put your knees down in the plank and step instead of jumping.', harder: 'Work up to twelve rounds.', caution: 'With high blood pressure, a heart condition or a pregnancy, ask your doctor first.' },
+    mistake: 'Rushing, so the breath can’t keep up.', easier: 'Put your knees down in the plank and step instead of jumping.', harder: 'Work up to twelve rounds.', caution: 'Ask your doctor first if you have glaucoma, high blood pressure, a heart condition or a pregnancy.' },
   { id: 'yoga-chair', title: 'Chair pose', asana: 'Utkatasana', category: 'yoga', level: 1, area: 'mobility', kind: 'legs', rest: 15, move: 'chairPose', measure: 'hold', rule: { sets: 2, amount: 30, days: 3 }, loads: ['knee', 'ankle', 'shoulder'],
     setup: 'Stand with your feet close together, sit back as if onto a chair, and reach your arms up.', cues: ['Keep your weight on your heels.', 'Keep your chest up.', 'Breathe, even when your legs burn.'],
     mistake: 'Letting your knees fall inwards.', easier: 'Sit back less and keep your hands at your chest.', harder: 'Sit lower.' },
@@ -256,7 +266,7 @@ const ENTRIES: Entry[] = [
   { id: 'yoga-warrior-one', title: 'Warrior one', asana: 'Virabhadrasana I', category: 'yoga', level: 1, area: 'mobility', rest: 10, move: 'warriorOne', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, perSide: true, loads: ['knee', 'hip', 'shoulder'],
     setup: 'Take a long step forward, bend your front knee and turn your back foot slightly out.', cues: ['Turn your hips to the front.', 'Press your back heel down.', 'Reach up through your fingers.'],
     mistake: 'Letting your front knee pass your toes.', easier: 'Take a shorter step.', harder: 'Bend your front knee more.' },
-  { id: 'yoga-warrior-two', title: 'Warrior two', asana: 'Virabhadrasana II', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'warriorTwo', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, perSide: true, loads: ['knee', 'hip'],
+  { id: 'yoga-warrior-two', title: 'Warrior two', asana: 'Virabhadrasana II', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'warriorTwo', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, perSide: true, loads: ['knee', 'hip', 'shoulder'],
     setup: 'Stand with your feet wide. Turn one foot out, bend that knee, and hold your arms out to the sides.', cues: ['Look over your front hand.', 'Keep your knee over your ankle.', 'Keep your shoulders above your hips.'],
     mistake: 'Leaning over the front leg.', easier: 'Bend your knee less.', harder: 'Bring your thigh level with the floor.' },
   { id: 'yoga-triangle', title: 'Triangle pose', asana: 'Trikonasana', category: 'yoga', level: 1, area: 'mobility', rest: 10, move: 'triangle', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, perSide: true, loads: ['back', 'hip'],
@@ -265,25 +275,25 @@ const ENTRIES: Entry[] = [
   { id: 'yoga-butterfly', title: 'Butterfly pose', asana: 'Baddha Konasana', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'butterfly', measure: 'hold', rule: { sets: 1, amount: 60, days: 3 }, loads: ['hip', 'knee'],
     setup: 'Sit down, put the soles of your feet together and let your knees open.', cues: ['Sit tall.', 'Hold your feet.', 'Let your knees sink by themselves.'],
     mistake: 'Pushing your knees down with your hands.', easier: 'Sit on a folded blanket.', harder: 'Fold forward with a long back.' },
-  { id: 'yoga-twist', title: 'Seated twist', asana: 'Ardha Matsyendrasana', category: 'yoga', level: 1, area: 'mobility', rest: 10, move: 'seatedTwist', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, perSide: true, loads: ['back', 'hip'],
+  { id: 'yoga-twist', title: 'Seated twist', asana: 'Ardha Matsyendrasana', category: 'yoga', level: 1, area: 'mobility', rest: 10, move: 'seatedTwist', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, perSide: true, loads: ['back', 'hip'], doctorFirst: true,
     setup: 'Sit with your legs straight. Put one foot down outside the other knee, and turn towards the bent leg.', cues: ['Breathe in and grow tall.', 'Breathe out and turn a little more.', 'Turn your head last.'],
     mistake: 'Pulling yourself round with your arm.', easier: 'Hug your knee and turn less.', harder: 'Bend the lower leg too.', caution: 'Leave this out during a pregnancy.' },
-  { id: 'yoga-boat', title: 'Boat pose', asana: 'Navasana', category: 'yoga', level: 1, area: 'core', rest: 15, move: 'boat', measure: 'hold', rule: { sets: 2, amount: 20, days: 3 }, loads: ['back', 'hip'],
+  { id: 'yoga-boat', title: 'Boat pose', asana: 'Navasana', category: 'yoga', level: 1, area: 'core', rest: 15, move: 'boat', measure: 'hold', rule: { sets: 2, amount: 20, days: 3 }, loads: ['back', 'hip'], doctorFirst: true,
     setup: 'Sit down, lean back a little, lift your feet and reach your arms forward.', cues: ['Lift your chest.', 'Balance just behind your sitting bones.', 'Keep breathing.'],
     mistake: 'Rounding your lower back.', easier: 'Bend your knees and hold your thighs.', harder: 'Straighten your legs.', caution: 'Leave this out during a pregnancy.' },
   { id: 'yoga-bridge', title: 'Bridge pose', asana: 'Setu Bandhasana', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'gluteBridge', measure: 'hold', rule: { sets: 1, amount: 30, days: 3 }, loads: ['back'],
     setup: 'Lie on your back with your knees bent and your feet flat near your hips.', cues: ['Press your feet down and lift your hips.', 'Keep your knees at hip width.', 'Keep your neck still and look up.'],
     mistake: 'Turning your head while your hips are up.', easier: 'Lift your hips only a little.', harder: 'Clasp your hands under your back.' },
-  { id: 'yoga-legs-up', title: 'Legs up the wall', asana: 'Viparita Karani', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'legsUp', measure: 'hold', rule: { sets: 1, amount: 120, days: 3 }, loads: [],
+  { id: 'yoga-legs-up', title: 'Legs up the wall', asana: 'Viparita Karani', category: 'yoga', level: 0, rest: 10, move: 'legsUp', measure: 'hold', rule: { sets: 1, amount: 120, days: 3 }, loads: [], doctorFirst: true, restful: true,
     setup: 'Sit sideways to a wall, then swing your legs up it and lie back.', cues: ['Let your legs rest against the wall.', 'Let your arms fall open.', 'Breathe slowly into your belly.'],
     mistake: 'Getting up too fast afterwards.', easier: 'Rest your lower legs on a chair.', harder: 'Put a folded blanket under your hips.', caution: 'Ask your doctor first if you have glaucoma, high blood pressure or a pregnancy.' },
-  { id: 'yoga-seat', title: 'Easy seat', asana: 'Sukhasana', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'easySeat', measure: 'hold', rule: { sets: 1, amount: 60, days: 3 }, loads: [],
+  { id: 'yoga-seat', title: 'Easy seat', asana: 'Sukhasana', category: 'yoga', level: 0, rest: 10, move: 'easySeat', measure: 'hold', rule: { sets: 1, amount: 60, days: 3 }, loads: [], restful: true,
     setup: 'Sit with your legs crossed and your hands on your knees. Sit on a cushion or a chair if your knees complain.', cues: ['Sit tall and relax your face.', 'Follow your breath in and out.', 'When your mind wanders, come back to the breath.'],
     mistake: 'Slumping in your lower back.', easier: 'Sit on a chair with both feet on the floor.', harder: 'Count ten slow breaths, then start again.' },
-  { id: 'yoga-nostrils', title: 'Alternate nostril breathing', asana: 'Anulom Vilom', category: 'yoga', level: 0, area: 'mobility', rest: 10, move: 'nostrils', measure: 'hold', rule: { sets: 1, amount: 120, days: 3 }, loads: [],
+  { id: 'yoga-nostrils', title: 'Alternate nostril breathing', asana: 'Anulom Vilom', category: 'yoga', level: 0, rest: 10, move: 'nostrils', measure: 'hold', rule: { sets: 1, amount: 120, days: 3 }, loads: [], restful: true,
     setup: 'Sit tall. Close your right nostril with your thumb and breathe in through the left.', cues: ['Close the left, open the right and breathe out.', 'Breathe in on the right, then change again.', 'Keep it soft and quiet.'],
     mistake: 'Holding your breath or breathing hard.', easier: 'Breathe slowly through both nostrils.', harder: 'Breathe out twice as long as you breathe in.', caution: 'Breathe normally again if you feel dizzy.' },
-  { id: 'yoga-rest', title: 'Resting pose', asana: 'Shavasana', category: 'yoga', level: 0, area: 'mobility', rest: 0, move: 'corpse', measure: 'hold', rule: { sets: 1, amount: 120, days: 3 }, loads: [],
+  { id: 'yoga-rest', title: 'Resting pose', asana: 'Shavasana', category: 'yoga', level: 0, rest: 0, move: 'corpse', measure: 'hold', rule: { sets: 1, amount: 120, days: 3 }, loads: [], restful: true,
     setup: 'Lie on your back with your arms and legs relaxed and your eyes closed.', cues: ['Let your feet fall open.', 'Relax from your feet up to your face.', 'Do nothing. Just breathe.'],
     mistake: 'Skipping it because it looks like nothing.', easier: 'Put a pillow under your knees.', harder: 'Stay five minutes without moving.' },
   // Spins and rotations
@@ -312,7 +322,7 @@ export type SkillGoal = { step_id: string; rule: Rule };
 
 const moveFor = (own: OwnExercise): Step['move'] =>
   own.category === 'calisthenics' || own.category === 'strength' ? 'flex' : own.category === 'skating' ? (own.is_skill ? 'ollie' : 'skate') : own.category === 'mobility' ? 'reach'
-    : own.category === 'flexibility' ? 'fold' : own.category === 'balance' ? 'balance' : CATEGORIES.find((c) => c.id === own.category)!.move;
+    : own.category === 'flexibility' ? 'fold' : own.category === 'balance' ? 'balance' : CATEGORIES.find((c) => c.id === own.category)?.move ?? 'idle';
 
 export type Library = {
   /** Everything that can be chosen now. */

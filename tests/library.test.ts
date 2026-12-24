@@ -1,4 +1,4 @@
-import { buildLibrary, inCategory, STANDARD, type OwnExercise } from '@/content/library';
+import { answersTo, buildLibrary, inCategory, STANDARD, type OwnExercise } from '@/content/library';
 import { formatBest, bestOf, EMPTY_SET, ladderProgress, qualifyingDays, setText, stageOf, type SetEntry } from '@/domain/evidence';
 
 const trick: OwnExercise = {
@@ -34,6 +34,15 @@ describe('exercise library', () => {
     expect(inCategory(STANDARD.find('mob-down-dog')!, 'mobility')).toBe(true);
     expect(inCategory(STANDARD.find('push-1')!, 'yoga')).toBe(false);
     expect(inCategory(buildLibrary([{ ...trick, category: 'yoga' }]).find('own-1')!, 'yoga')).toBe(true);
+  });
+
+  it('finds poses by both names, and all of them with "yoga"', () => {
+    const found = (search: string) => STANDARD.all.filter((e) => answersTo(e, search)).map((e) => e.id);
+    expect(found('surya namaskar')).toEqual(['yoga-sun']);
+    expect(found(' Shavasana ')).toEqual(['yoga-rest']);
+    expect(found('yoga')).toEqual(STANDARD.all.filter((e) => inCategory(e, 'yoga')).map((e) => e.id));
+    expect(found('')).toHaveLength(STANDARD.all.length);
+    expect(found('kickflip')).not.toHaveLength(0);
   });
 
   it('keeps the name of a removed exercise but no longer offers it', () => {
