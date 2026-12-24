@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
 import type { Library } from '@/content/library';
 import { getRepo, useRepo, type Outing, type Session, type TrainingSet } from '@/db';
@@ -14,6 +15,7 @@ import { useToday } from '@/lib/history';
 
 import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
+import { RunCharts } from './RunCharts';
 import { RunReview } from './RunReview';
 import { Facts } from './workout';
 
@@ -48,22 +50,28 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   };
 
   const removeRoute = async () => {
-    if (!await confirm(routes.length > 1 ? 'Delete these routes?' : 'Delete this route?', 'What is on the map is deleted for good. Distance, time and records stay.', 'Delete')) return;
+    if (!await confirm(routes.length > 1 ? 'Delete these routes?' : 'Delete this route?', 'The line on the map and the charts drawn from it are deleted for good. Distance, time and records stay.', 'Delete')) return;
     const repo = await getRepo();
     for (const id of routes) await repo.deleteRoutes(id);
   };
   // The way someone went is the picture of the day. Without it, Mo is.
   const mapped = outdoor.find(({ trip }) => routesOf(trip).length);
   const best = records + faster.length > 0;
+  const run = outdoor.find((o) => o.kind === 'run');
+  const shared = outdoor.filter(({ trip }) => trip.metres > 0);
 
   return (
     <Screen onBack={goBack} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
       top={mapped ? <RouteTop ids={routesOf(mapped.trip)} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
         : <Hero move={fresh ? (best ? 'flex' : 'cheer') : 'idle'} mood={fresh ? (best ? 'proud' : 'joy') : 'happy'} height={230} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>
-      <Text tone="soft" style={{ marginBottom: space.l }}>{fresh || best ? `${session.title}, ` : ''}{describeDay(session.day, today)}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s, marginBottom: space.s }}>
+        <Text tone="soft" style={{ flex: 1, minWidth: 0 }}>{fresh || best ? `${session.title}, ` : ''}{describeDay(session.day, today)}</Text>
+        <Button kind="text" title="Rename" onPress={() => router.push(`/session/rename?id=${session.id}`)} />
+      </View>
       {outdoor.length ? outdoor.map((o) => <OutdoorReview key={o.kind} {...o} />)
         : <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Sets', value: String(count) }, { label: 'New bests', value: String(records) }]} />}
+      {run ? <RunCharts outings={run.trip.outings} /> : null}
       <Section title="What you did" card>
         {review.map((r, i) => {
           const step = library.find(r.id);
@@ -74,7 +82,8 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
-      <Button kind="quiet" style={{ marginTop: space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
+      {shared.map(({ kind }, i) => <Button key={kind} kind="quiet" style={{ marginTop: i ? space.s : space.xl }} icon="share" title={shared.length > 1 ? `Share the ${WORDS[kind].one} as image` : 'Share as image'} onPress={() => router.push(`/session/share?id=${session.id}&kind=${kind}`)} />)}
+      <Button kind="quiet" style={{ marginTop: shared.length ? space.s : space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
       {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title={routes.length > 1 ? 'Delete only the routes' : 'Delete only the route'} onPress={() => void removeRoute()} /> : null}
       <Button kind="danger" style={{ marginTop: mapped ? 0 : space.s }} title="Delete this session" onPress={() => void remove()} />
     </Screen>

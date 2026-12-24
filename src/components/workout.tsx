@@ -25,6 +25,7 @@ export function focusTint(theme: Theme, focus: Focus): string {
   if (focus === 'Cardio') return theme.dark ? '#46360F' : '#FFE9A8';
   if (focus === 'Core') return theme.dark ? '#452226' : '#FFD6D3';
   if (focus === 'Mobility') return theme.dark ? '#1D3A28' : '#CDEFD8';
+  if (focus === 'Yoga') return theme.dark ? '#2F2745' : '#E4DAFB';
   return theme.sun;
 }
 
