@@ -1,9 +1,9 @@
 import { findStep, LADDER_BY_ID, LADDERS } from '@/content/path';
 import { MOVES } from '@/mo/moves';
-import { bestOf, describeRule, ladderProgress, qualifyingDays, stageOf, type SetEntry } from '@/domain/evidence';
+import { EMPTY_SET, bestOf, describeRule, ladderProgress, qualifyingDays, stageOf, type SetEntry } from '@/domain/evidence';
 
 const step = (id: string) => findStep(id)!.step;
-const set = (step_id: string, day: string, values: Partial<SetEntry>): SetEntry => ({ step_id, day, reps: null, seconds: null, metres: null, attempts: null, successes: null, ...values });
+const set = (step_id: string, day: string, values: Partial<SetEntry>): SetEntry => ({ ...EMPTY_SET, step_id, day, ...values });
 const times = <T,>(n: number, item: T) => Array.from({ length: n }, () => item);
 
 describe('evidence', () => {

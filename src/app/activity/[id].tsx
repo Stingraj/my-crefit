@@ -1,26 +1,20 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Hero } from '@/components/Hero';
 import { paceFact, sportOf } from '@/components/recording';
 import { Waiting } from '@/components/State';
 import { Facts } from '@/components/workout';
 import { getRepo, useRepo } from '@/db';
-import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, goBack, Screen, Text } from '@/design/ui';
 import { clock, dayLabel } from '@/domain/dates';
 import { distanceText } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
-import { Mo } from '@/mo/Mo';
 
 /** What one recorded activity was. */
 export default function ActivityPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const today = useToday();
   const { data: activity, error, retry } = useRepo((repo) => repo.activity(id), id);
   if (activity === undefined) return <Waiting error={error} retry={retry} />;
@@ -38,7 +32,7 @@ export default function ActivityPage() {
 
   return (
     <Screen onBack={goBack} footer={<Button title="Done" onPress={() => router.dismissTo('/')} />}
-      top={<View style={[styles.hero, { backgroundColor: theme.sun, paddingTop: insets.top + space.l }]}><Mo move={fresh ? 'cheer' : 'idle'} mood={fresh ? 'joy' : 'happy'} width={Math.min(width, 380)} height={230} /></View>}>
+      top={<Hero move={fresh ? 'cheer' : 'idle'} mood={fresh ? 'joy' : 'happy'} height={230} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{fresh ? `${sportOf(sport).label} saved` : sportOf(sport).label}</Text>
       <Text tone="soft" style={{ marginBottom: space.l }}>{dayLabel(activity.day, today)}, {time}</Text>
       <Facts items={[{ label: 'Distance', value: distanceText(metres), unit: 'km' }, { label: 'Time', value: clock(moving_seconds) }, paceFact(sport, metres, moving_seconds * 1000)]} />
@@ -48,5 +42,3 @@ export default function ActivityPage() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({ hero: { alignItems: 'center', borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden', paddingBottom: space.s } });

@@ -2,21 +2,20 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { Waiting } from '@/components/State';
+import { Thumb } from '@/components/Hero';
 import { planText } from '@/components/workout';
-import { findExercise } from '@/content/exercises';
-import { useTheme } from '@/design/theme';
-import { radius, space } from '@/design/tokens';
+import { space } from '@/design/tokens';
 import { Button, goBack, Row, Screen, Section, Speech, Text } from '@/design/ui';
-import { decide } from '@/domain/today';
+import { decide, neglected } from '@/domain/today';
 import { useHistory } from '@/lib/history';
-import { Mo, MoPicture } from '@/mo/Mo';
+import { Mo } from '@/mo/Mo';
 
 /** Why today's plan is what it is, with the records behind it. */
 export default function Why() {
-  const theme = useTheme();
   const { data: history, error, retry } = useHistory();
   if (!history) return <Waiting error={error} retry={retry} />;
   const advice = decide(history);
+  const waiting = neglected(history).slice(0, 3);
 
   return (
     <Screen onBack={goBack} title="Why this plan?">
@@ -35,10 +34,15 @@ export default function Why() {
       {advice.plan.length ? (
         <Section title="Learn today’s exercises" card>
           {advice.plan.map((item, i) => {
-            const { step } = findExercise(item.step_id)!;
-            return <Row key={step.id} title={step.title} detail={planText(step, item)} last={i === advice.plan.length - 1} onPress={() => router.push(`/step/${step.id}`)}
-              left={<View style={{ width: 48, height: 48, borderRadius: radius.s, overflow: 'hidden', alignItems: 'center', backgroundColor: theme.sun }}><MoPicture move={step.move} size={46} /></View>} />;
+            const step = history.library.find(item.step_id)!;
+            return <Row key={step.id} title={step.title} detail={planText(step, item)} last={i === advice.plan.length - 1} onPress={() => router.push(`/exercise/${step.id}`)} left={<Thumb move={step.move} />} />;
           })}
+        </Section>
+      ) : null}
+
+      {waiting.length ? (
+        <Section title="Waiting for you" card>
+          {waiting.map((w, i) => <Row key={w.id} title={w.title} detail={`Last trained ${w.days} days ago`} last={i === waiting.length - 1} onPress={() => router.push(w.ladder ? `/ladder/${w.ladder}` : `/exercise/${w.id}`)} />)}
         </Section>
       ) : null}
 

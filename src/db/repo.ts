@@ -2,10 +2,11 @@ import type { TestId } from '@/domain/bodyCheck';
 import type { Day } from '@/domain/dates';
 import { toDay } from '@/domain/dates';
 import type { SetEntry } from '@/domain/evidence';
-import type { Night, Quality } from '@/domain/sleep';
+import type { OwnExercise, SkillGoal } from '@/content/library';
+import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
 import type { Card } from '@/domain/chat';
 import { metresOf, replay, type Position, type Press, type Sport, type Track, type TrackEvent } from '@/domain/track';
-import type { BodyPart, Equipment, LadderId } from '@/content/path';
+import type { Night, Quality } from '@/domain/sleep';
 
 import { PHONE_ONLY, SYNCED, type SyncedTable } from './schema';
 import type { Db, Row, Value } from './types';
@@ -27,7 +28,7 @@ export type Profile = {
 
 export type PlanItem = { step_id: string; sets: number; amount: number; rest: number };
 export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; started_at: string; finished_at: string | null; feeling: string | null };
-export type TrainingSet = SetEntry & { id: string; session_id: string; position: number; kg: number | null };
+export type TrainingSet = SetEntry & { id: string; session_id: string; position: number };
 /** `kcal` and the nutrients are for all servings together. */
 export type Meal = { id: string; day: Day; meal: MealSlot; food_id: string | null; name: string; servings: number; kcal: number; protein: number; carbs: number; fat: number; created_at: string };
 export type Weight = { id: string; day: Day; kg: number };
@@ -35,6 +36,11 @@ export type WaterDay = { day: Day; ml: number };
 export type ChatMessage = { id: string; role: 'user' | 'coach'; body: string; card: Card | null; source: 'rules' | 'ai'; created_at: string };
 /** A recorded run, walk, ride or skate. The totals are filled in when it is finished. */
 export type Activity = { id: string; day: Day; sport: Sport; auto_pause: boolean; started_at: string; finished_at: string | null; metres: number; moving_seconds: number; lost_seconds: number };
+export type Workout = { id: string; title: string; plan: PlanItem[] };
+export type Note = { id: string; step_id: string; day: Day; body: string };
+export type Video = { id: string; step_id: string; day: Day; file: string; created_at: string };
+/** A finished session as it is typed in or corrected by hand. Sets without an id are new. */
+export type SessionDraft = { title: string; day: Day; minutes: number; sets: (Omit<TrainingSet, 'id' | 'session_id' | 'position' | 'day'> & { id?: string })[] };
 export type BodyCheck = { id: string; day: Day; finished_at: string | null; results: { test: TestId; value: number | null; pain: boolean }[] };
 
 /** Turns a stored row into app values: JSON text into objects, 0 and 1 into booleans. */
@@ -80,6 +86,16 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     const row = encode(table, { ...values, updated_at: now().toISOString(), dirty: 1 });
     const keys = Object.keys(row);
     await to.run(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => row[k]!), id]);
+  }
+
+  const remove = (table: SyncedTable, id: string, to: Db = db) => update(table, id, { deleted_at: now().toISOString() }, to);
+
+  /** Adds the row, or changes it when it already has an id. */
+  async function save(table: SyncedTable, id: string | null, values: Record<string, unknown>): Promise<string> {
+    if (id) await update(table, id, values);
+    const saved = id ?? await insert(table, values);
+    changed();
+    return saved;
   }
 
   const live = async <T>(table: SyncedTable, rest = '', params: Value[] = []) =>
@@ -164,20 +180,106 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
     },
 
+    /** Exercises added while training. */
+    async changePlan(id: string, plan: PlanItem[]) {
+      await update('training_sessions', id, { plan });
+      changed();
+    },
+    /**
+     * Saves a session that was typed in or corrected by hand, all of it or nothing.
+     * Records are never stored, so every screen is right again as soon as this is done.
+     */
+    async saveSession(id: string | null, draft: SessionDraft): Promise<string> {
+      const old = id ? await repo.session(id) : null;
+      if (id && !old) throw new Error('This session was deleted.');
+      const before = id ? await repo.sets(id) : [];
+      // Noon stands for "some time that day" when a session is typed in afterwards.
+      const time = old ? new Date(old.started_at) : draft.day === toDay(now()) ? new Date(now().getTime() - draft.minutes * 60_000) : new Date(`${draft.day}T12:00:00`);
+      const started = old && old.day !== draft.day ? new Date(`${draft.day}T${time.toTimeString().slice(0, 8)}`) : time;
+      const session = { title: draft.title, day: draft.day, started_at: started.toISOString(), finished_at: new Date(started.getTime() + draft.minutes * 60_000).toISOString() };
+      let saved = id ?? '';
+      await db.transaction(async (tx) => {
+        if (id) await update('training_sessions', id, session, tx);
+        else saved = await insert('training_sessions', session, tx);
+        const kept = new Set(draft.sets.map((s) => s.id));
+        for (const set of before) if (!kept.has(set.id)) await remove('training_sets', set.id, tx);
+        for (const [position, { id: setId, ...values }] of draft.sets.entries()) {
+          const row = { ...values, session_id: saved, day: draft.day, position };
+          const was = before.find((s) => s.id === setId);
+          if (!was) await insert('training_sets', row, tx);
+          else if (Object.entries(row).some(([key, value]) => was[key as keyof TrainingSet] !== value)) await update('training_sets', was.id, row, tx);
+        }
+      });
+      changed();
+      return saved;
+    },
+
     /** Every recorded set, oldest first. Records and progress are worked out from this. */
     async sets(sessionId?: string): Promise<TrainingSet[]> {
       return sessionId
         ? live<TrainingSet>('training_sets', 'AND session_id = ? ORDER BY position, created_at', [sessionId])
-        : live<TrainingSet>('training_sets', 'ORDER BY created_at');
+        : live<TrainingSet>('training_sets', 'ORDER BY day, created_at, position');
     },
-    async addSet(set: Omit<TrainingSet, 'id' | 'day' | 'kg'> & { kg?: number | null }): Promise<string> {
+    async addSet(set: Omit<TrainingSet, 'id' | 'day'>): Promise<string> {
       const session = await repo.session(set.session_id);
       const id = await insert('training_sets', { ...set, day: session?.day ?? toDay(now()) });
       changed();
       return id;
     },
     async deleteSet(id: string) {
-      await update('training_sets', id, { deleted_at: now().toISOString() });
+      await remove('training_sets', id);
+      changed();
+    },
+
+    /** The user's own exercises and tricks, with removed ones, so old sessions keep their names. */
+    async ownExercises(): Promise<OwnExercise[]> {
+      return (await db.all('SELECT * FROM exercises ORDER BY created_at')).map((row) => decode<OwnExercise>('exercises', row));
+    },
+    saveExercise: (id: string | null, values: Omit<OwnExercise, 'id' | 'deleted_at'>) => save('exercises', id, values),
+    async deleteExercise(id: string) {
+      await remove('exercises', id);
+      changed();
+    },
+
+    /** The user's own targets for built-in skills. The newest wins if two phones each made one. */
+    async skillGoals(): Promise<SkillGoal[]> {
+      return live<SkillGoal>('skill_goals', 'ORDER BY updated_at');
+    },
+    async saveSkillGoal(stepId: string, rule: Rule | null) {
+      const [first, ...extra] = await live<{ id: string }>('skill_goals', 'AND step_id = ? ORDER BY updated_at DESC', [stepId]);
+      if (rule) await save('skill_goals', first?.id ?? null, { step_id: stepId, rule });
+      for (const row of rule ? extra : [first, ...extra]) if (row) await remove('skill_goals', row.id);
+      changed();
+    },
+
+    async workouts(): Promise<Workout[]> {
+      return live<Workout>('workouts', 'ORDER BY created_at');
+    },
+    saveWorkout: (id: string | null, values: Omit<Workout, 'id'>) => save('workouts', id, values),
+    async deleteWorkout(id: string) {
+      await remove('workouts', id);
+      changed();
+    },
+
+    async notes(stepId: string): Promise<Note[]> {
+      return live<Note>('notes', 'AND step_id = ? ORDER BY day DESC, created_at DESC', [stepId]);
+    },
+    saveNote: (id: string | null, stepId: string, body: string) => save('notes', id, id ? { body } : { step_id: stepId, day: toDay(now()), body }),
+    async deleteNote(id: string) {
+      await remove('notes', id);
+      changed();
+    },
+
+    /** Practice videos. Only the file name is kept here, and neither ever leaves the phone. */
+    async videos(stepId?: string): Promise<Video[]> {
+      return stepId ? db.all<Video>('SELECT * FROM videos WHERE step_id = ? ORDER BY created_at DESC', [stepId]) : db.all<Video>('SELECT * FROM videos ORDER BY created_at DESC');
+    },
+    async addVideo(id: string, stepId: string, file: string) {
+      await db.run('INSERT INTO videos (id, step_id, day, file, created_at) VALUES (?, ?, ?, ?, ?)', [id, stepId, toDay(now()), file, now().toISOString()]);
+      changed();
+    },
+    async deleteVideo(id: string) {
+      await db.run('DELETE FROM videos WHERE id = ?', [id]);
       changed();
     },
 
@@ -334,6 +436,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async exportAll() {
       const out: Record<string, unknown[]> = {};
       for (const table of Object.keys(SYNCED) as SyncedTable[]) {
+        if (table === 'exercises') { out[table] = await repo.ownExercises(); continue; } // Old sets still point to removed ones.
         out[table] = (await live<Record<string, unknown>>(table)).map(({ dirty: _dirty, deleted_at: _deleted, ...row }) => row);
       }
       for (const table of PHONE_ONLY) out[table] = await db.all(`SELECT * FROM ${table} WHERE activity_id IN (SELECT id FROM activities WHERE deleted_at IS NULL) ORDER BY activity_id, at`);
@@ -344,6 +447,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       await db.transaction(async (tx) => {
         for (const table of PHONE_ONLY) await tx.run(`DELETE FROM ${table}`);
         for (const table of (Object.keys(SYNCED) as SyncedTable[]).reverse()) await tx.run(`DELETE FROM ${table}`);
+        await tx.run('DELETE FROM videos');
         await tx.run('DELETE FROM gps_check_points');
         await tx.run('DELETE FROM settings');
       });

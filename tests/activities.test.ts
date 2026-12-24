@@ -24,10 +24,10 @@ async function running(file?: string) {
 const count = async (db: { all: <T>(sql: string) => Promise<T[]> }, table: string) => (await db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))[0]!.n;
 
 describe('recorded activities on the phone', () => {
-  it('opens a phone from the second version and keeps every row', async () => {
+  it('opens a phone from the version before and keeps every row', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'motion-'));
     const file = join(dir, 'motion.db');
-    const old = await openTestDb(file, 2);
+    const old = await openTestDb(file, 3);
     await old.repo.saveProfile(PROFILE);
     await old.repo.addWater(250);
     old.close();

@@ -93,6 +93,9 @@ export function frameOf(move: Move): Frame {
   }
   if (move.props?.includes('bar')) { top = Math.max(top, 1.86); left = Math.min(left, -0.82); right = Math.max(right, 0.82); }
   if (move.props?.includes('sword')) { left = Math.min(left, -0.55); right = Math.max(right, 1.15); top = Math.max(top, 2.1); }
+  if (move.props?.includes('staff')) { left = Math.min(left, -0.66); right = Math.max(right, 0.92); top = Math.max(top, 1.84); }
+  // The near corner of the mat lies lower in the picture than his feet.
+  if (move.props?.includes('mat')) low = Math.min(low, -0.2);
   if (move.props?.includes('dumbbells')) { left -= 0.12; right += 0.12; }
   if (move.props?.includes('board')) { left = Math.min(left, -0.72); right = Math.max(right, 0.72); }
   return { x: (left + right) / 2, y: (top + low) / 2 - 0.02, width: right - left + 0.12, height: top - low + 0.14 };

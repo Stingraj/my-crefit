@@ -2,8 +2,8 @@ import * as Speech from 'expo-speech';
 import { useSyncExternalStore } from 'react';
 
 import { getRepo } from '@/db';
+import { onChange } from '@/db/changes';
 import { openDb } from '@/db/client';
-import { onChange } from '@/db/live';
 
 import { gps, onPositions } from './gps';
 import { createRecorder } from './recorder';

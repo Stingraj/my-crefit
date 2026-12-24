@@ -1,18 +1,18 @@
-import { EXERCISES, findExercise } from '@/content/exercises';
 import { fitsDiet, FOODS } from '@/content/foods';
-import { LADDERS } from '@/content/path';
+import { kindOf, STANDARD } from '@/content/library';
 import { WORKOUTS } from '@/content/workouts';
 import type { Diet, Meal, Profile, TrainingSet } from '@/db/repo';
-import { buckets, series } from '@/domain/charts';
+import { series } from '@/domain/charts';
 import { addUp, asMeal, mealIdeas, missingForTarget, targetOf, trainingFood } from '@/domain/food';
 import { bedtimeFor, cyclesOf, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night } from '@/domain/sleep';
 import { decide, type History } from '@/domain/today';
-import { buildWorkout, planKcal, recordOf, targetFor } from '@/domain/workouts';
+import { buildWorkout, planKcal, targetFor } from '@/domain/workouts';
 import { MOVES } from '@/mo/moves';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
 const TODAY = '2026-03-06'; // a Friday
+const find = (id: string) => STANDARD.find(id)!;
 const night = (day: string, bed_time: string, wake_time: string, quality: Night['quality'] = 3): Night => ({ day, bed_time, wake_time, quality });
 const history = (h: Partial<History> = {}): History => ({ ...EMPTY_HISTORY, today: TODAY, ...h });
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
@@ -63,21 +63,20 @@ describe('sleep', () => {
 
 describe('exercises and workouts', () => {
   it('has a complete, unique description for each exercise, and Mo can do all of them', () => {
-    const all = [...LADDERS.flatMap((l) => l.steps), ...EXERCISES];
-    expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
-    for (const e of all) {
+    expect(new Set(STANDARD.all.map((e) => e.title)).size).toBe(STANDARD.all.length);
+    for (const e of STANDARD.all) {
       expect(MOVES).toHaveProperty(e.move);
-      for (const text of [e.setup, ...e.cues, e.mistake, e.easier, e.harder]) expect(text.length).toBeGreaterThan(8);
+      for (const text of [e.setup, ...e.cues, e.mistake, e.easier, e.harder]) expect(text!.length).toBeGreaterThan(8);
     }
   });
 
   it('builds each workout for a beginner without equipment, with real exercises', () => {
     const h = history({ profile: { ...SAVED_PROFILE, equipment: [], experience: 'new' } });
     for (const def of WORKOUTS) {
-      for (const slot of def.slots) for (const id of ['exercise' in slot ? slot.exercise : null, slot.or]) if (id) expect(findExercise(id)).not.toBeNull();
+      for (const slot of def.slots) for (const id of ['exercise' in slot ? slot.exercise : null, slot.or]) if (id) expect(STANDARD.find(id)).not.toBeNull();
       const { plan, minutes, left } = buildWorkout(def, h);
       expect(plan.length + left.length).toBeGreaterThan(0);
-      for (const item of plan) { const step = findExercise(item.step_id)!.step; expect(step.needs).toBeUndefined(); expect(item.sets).toBeGreaterThan(0); expect(item.amount).toBeGreaterThan(0); }
+      for (const item of plan) { const step = find(item.step_id); expect(step.needs).toBeUndefined(); expect(item.sets).toBeGreaterThan(0); expect(item.amount).toBeGreaterThan(0); }
       if (def.id !== 'dumbbells') expect(plan.length).toBeGreaterThan(0);
       expect(minutes).toBeLessThanOrEqual(60);
     }
@@ -85,14 +84,14 @@ describe('exercises and workouts', () => {
 
   it('leaves out what hurts and says so', () => {
     const h = history({ profile: { ...SAVED_PROFILE, pain_areas: ['knee', 'wrist'] } });
-    for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(findExercise(item.step_id)!.step.loads).not.toEqual(expect.arrayContaining(['knee']));
+    for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(find(item.step_id).loads).not.toEqual(expect.arrayContaining(['knee']));
     const legs = buildWorkout(WORKOUTS.find((w) => w.id === 'leg-day')!, h);
-    expect(legs.left).toContainEqual({ title: 'Reverse lunge', why: 'loads your knee' });
+    expect(legs.left).toContainEqual({ title: 'Lunge', why: 'loads your knee' });
   });
 
   it('keeps to light work with a health limit', () => {
     const h = history({ profile: { ...SAVED_PROFILE, medical_flag: true, equipment: ['weights', 'bar'] } });
-    for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(findExercise(item.step_id)!.extra?.kind ?? 'core').toMatch(/core|mobility/);
+    for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(kindOf(find(item.step_id))).toMatch(/core|mobility/);
   });
 
   it('takes a set off after a bad night, but not from gentle workouts', () => {
@@ -104,22 +103,19 @@ describe('exercises and workouts', () => {
   });
 
   it('raises targets with your records, inside a limit', () => {
-    const lunge = findExercise('lunge')!.step;
-    const at = (reps: number) => targetFor(lunge, history({ sets: [set('lunge', '2026-03-01', { reps })] }));
+    const lunge = find('cal-lunge');
+    const at = (reps: number) => targetFor(lunge, history({ sets: [set('cal-lunge', '2026-03-01', { reps })] }));
     expect(targetFor(lunge, history())).toBe(10);
     expect(at(8)).toBe(10);
     expect(at(20)).toBe(16);
     expect(at(100)).toBe(20);
-    expect(targetFor(findExercise('push-2')!.step, history({ sets: [set('push-2', '2026-03-01', { reps: 40 })] }))).toBe(12); // ladder goals stay
+    expect(targetFor(find('push-2'), history({ sets: [set('push-2', '2026-03-01', { reps: 40 })] }))).toBe(12); // ladder goals stay
   });
 
-  it('ranks records by weight first, and estimates energy only with a weight', () => {
-    const row = findExercise('row')!.step;
-    expect(recordOf(row, [set('row', '2026-03-01', { reps: 20, kg: 5 }), set('row', '2026-03-02', { reps: 8, kg: 12.5 })])).toEqual({ amount: 8, kg: 12.5, day: '2026-03-02' });
-    expect(recordOf(row, [])).toBeNull();
-    const plan = [{ step_id: 'jumping-jack', sets: 3, amount: 40, rest: 20 }];
-    expect(planKcal(plan, null)).toBeNull();
-    expect(planKcal(plan, 70)).toBe(25);
+  it('estimates energy only with a weight', () => {
+    const plan = [{ step_id: 'cal-jumping-jack', sets: 3, amount: 40, rest: 20 }];
+    expect(planKcal(plan, null, STANDARD)).toBeNull();
+    expect(planKcal(plan, 70, STANDARD)).toBe(25);
   });
 });
 
@@ -181,11 +177,12 @@ describe('food', () => {
 
 describe('charts', () => {
   it('covers the week, thirty days and twelve months', () => {
-    expect(buckets('week', TODAY).map((b) => b.from)).toEqual(['2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08']);
-    const month = buckets('month', TODAY);
-    expect([month.length, month[0]!.from, month[29]!.to]).toEqual([30, '2026-02-05', TODAY]);
-    const year = buckets('year', TODAY);
-    expect([year.length, year[0]!.from, year[11]!.from, year[11]!.to]).toEqual([12, '2025-04-01', '2026-03-01', '2026-03-31']);
+    const spans = (period: 'week' | 'month' | 'year', back = 0) => { const all = series('training', history(), period, back); return [all.length, all[0]!.from, all.at(-1)!.to]; };
+    expect(spans('week')).toEqual([7, '2026-03-02', '2026-03-08']);
+    expect(spans('week', 1)).toEqual([7, '2026-02-23', '2026-03-01']);
+    expect(spans('month')).toEqual([31, '2026-03-01', '2026-03-31']);
+    expect(spans('month', 1)).toEqual([28, '2026-02-01', '2026-02-28']);
+    expect(spans('year')).toEqual([12, '2026-01-01', '2026-12-31']);
   });
 
   it('keeps "nothing saved" apart from zero, and averages only logged days', () => {
@@ -193,8 +190,8 @@ describe('charts', () => {
     const h = history({ nights: [night('2026-03-05', '23:00', '06:30')], meals: [meal('2026-03-04', 400), meal('2026-03-04', 600), meal('2026-03-05', 500)], weights: [{ id: 'w', day: '2026-03-03', kg: 70 }] });
     expect(series('sleep', h, 'week').map((p) => p.value)).toEqual([null, null, null, 7.5, null, null, null]);
     expect(series('energy', h, 'week').map((p) => p.value)).toEqual([null, null, 1000, 500, null, null, null]);
-    expect(series('energy', h, 'year').at(-1)!.value).toBe(750);
+    expect(series('energy', h, 'year')[2]!.value).toBe(750);
     expect(series('training', h, 'week').map((p) => p.value)).toEqual([0, 0, 0, 0, 0, null, null]);
-    expect(series('weight', h, 'year').at(-1)!.value).toBe(70);
+    expect(series('weight', h, 'year')[2]!.value).toBe(70);
   });
 });

@@ -1,7 +1,6 @@
-import { findExercise, kindOf, type Kind } from '@/content/exercises';
-import type { Step } from '@/content/path';
+import { kindOf, type Exercise, type Kind, type Library } from '@/content/library';
 import type { WorkoutDef } from '@/content/workouts';
-import type { PlanItem, TrainingSet } from '@/db/repo';
+import type { PlanItem } from '@/db/repo';
 
 import type { Area } from './bodyCheck';
 import { bestOf } from './evidence';
@@ -12,15 +11,15 @@ const HARD_KINDS: Kind[] = ['push', 'pull', 'legs', 'cardio'];
 const START = { new: 0.7, some: 1, regular: 1.2 } as const;
 
 /** Round numbers are easier to follow: 8 reps, 25 seconds. */
-const tidy = (step: Step, amount: number) => (step.measure === 'hold' ? Math.max(10, Math.round(amount / 5) * 5) : Math.max(3, Math.round(amount)));
+const tidy = (step: Exercise, amount: number) => (step.measure === 'hold' ? Math.max(10, Math.round(amount / 5) * 5) : Math.max(3, Math.round(amount)));
 
 /**
  * How much to do in one set.
- * A ladder step keeps the amount it needs for moving up. Other exercises start from your experience
- * and grow with your records: about 80% of your best set, but never more than double the usual amount.
+ * Ladder steps, skills, distances and your own exercises keep the target you see on their page. Other exercises start from
+ * your experience and grow with your records: about 80% of your best set, but never more than double the usual amount.
  */
-export function targetFor(step: Step, h: Pick<History, 'profile' | 'sets'>): number {
-  if (!findExercise(step.id)?.extra) return step.rule.amount;
+export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets'>): number {
+  if (step.ladder || step.skill || step.own || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
   const usual = step.rule.amount * START[h.profile.experience];
   const best = bestOf(step, h.sets)?.amount ?? 0;
   return tidy(step, Math.min(step.rule.amount * 2, Math.max(usual, best * 0.8)));
@@ -31,13 +30,13 @@ export const lighten = (plan: readonly PlanItem[]): PlanItem[] => plan.map((p) =
 
 export type Built = { plan: PlanItem[]; minutes: number; intensity: Intensity; /** Exercises that were left out, and why. */ left: { title: string; why: string }[] };
 
-function allowed(step: Step, h: History): string | null {
+function allowed(step: Exercise, h: History): string | null {
   if (step.needs && !h.profile.equipment.includes(step.needs)) return step.needs === 'weights' ? 'needs dumbbells' : step.needs === 'bar' ? 'needs a bar' : 'needs equipment';
   const sore = sorePlaces(h);
   const part = step.loads.find((l) => sore.parts.has(l));
   if (part) return `loads your ${part}`;
-  if (sore.areas.has(kindOf(step.id) as Area)) return 'hurt in your Body Check';
-  if (h.profile.medical_flag && HARD_KINDS.includes(kindOf(step.id))) return 'is too hard with your health condition';
+  if (sore.areas.has((step.ladder ?? step.area) as Area)) return 'hurt in your Body Check';
+  if (h.profile.medical_flag && HARD_KINDS.includes(kindOf(step))) return 'is too hard with your health condition';
   return null;
 }
 
@@ -47,36 +46,34 @@ export function buildWorkout(def: WorkoutDef, h: History): Built {
   const left: Built['left'] = [];
   let plan: PlanItem[] = [];
   for (const slot of def.slots) {
-    const first = 'ladder' in slot ? progress[slot.ladder].ladder.steps[progress[slot.ladder].current] : findExercise(slot.exercise)!.step;
-    const options = [first, slot.or ? findExercise(slot.or)!.step : null].filter((s): s is Step => !!s);
+    const first = h.library.find('ladder' in slot ? progress[slot.ladder].ladder.steps[progress[slot.ladder].current].id : slot.exercise)!;
+    const options = [first, slot.or ? h.library.find(slot.or) : null].filter((s): s is Exercise => !!s);
     const pick = options.find((s) => !allowed(s, h));
     if (!pick) { left.push({ title: first.title, why: allowed(first, h)! }); continue; }
     if (plan.some((p) => p.step_id === pick.id) && !def.slots.every((s) => 'exercise' in s)) continue;
     const base = planItem(pick);
-    plan.push({ ...base, sets: def.sets && pick.measure !== 'distance' ? Math.min(def.sets, base.sets) : base.sets, amount: targetFor(pick, h) });
+    plan.push({ ...base, sets: def.sets && pick.measure !== 'distance' ? Math.min(def.sets, base.sets) : base.sets, amount: targetFor(pick, h), rest: Math.min(base.rest, def.rest ?? base.rest) });
   }
   const intensity = readiness(h.nights.find((n) => n.day === h.today));
   if (intensity === 'light' && def.effort !== 'Easy') plan = lighten(plan);
-  return { plan, minutes: planMinutes(plan), intensity, left };
+  return { plan, minutes: planMinutes(plan, h.library), intensity, left };
 }
 
 /** Rounded to five minutes, with a few minutes to warm up. */
-export function planMinutes(plan: readonly PlanItem[]): number {
+export function planMinutes(plan: readonly PlanItem[], library: Library): number {
   if (!plan.length) return 0;
-  return Math.max(5, Math.round((plan.reduce((n, p) => n + itemMinutes(p), 0) + 2) / 5) * 5);
+  return Math.max(5, Math.round((plan.reduce((n, p) => n + itemMinutes(p, library), 0) + 2) / 5) * 5);
 }
 
 /** How hard each kind of work is, compared with sitting still. From the Compendium of Physical Activities, rest between sets included. */
 const EFFORT: Record<Kind, number> = { push: 4.5, pull: 4.5, legs: 5, core: 3.8, cardio: 7.5, mobility: 2.5, skill: 4 };
 
 /** Energy used, as an estimate. Needs your weight. */
-export function planKcal(plan: readonly PlanItem[], kg: number | null): number | null {
+export function planKcal(plan: readonly PlanItem[], kg: number | null, library: Library): number | null {
   if (!kg || !plan.length) return null;
-  const kcal = plan.reduce((n, p) => n + EFFORT[kindOf(p.step_id)] * kg * (itemMinutes(p) / 60), 0);
+  const kcal = plan.reduce((n, p) => { const step = library.find(p.step_id); return step ? n + EFFORT[kindOf(step)] * kg * (itemMinutes(p, library) / 60) : n; }, 0);
   return Math.round(kcal / 5) * 5;
 }
-
-export { recordOf, type BestSet } from './evidence';
 
 /** Weeks usually go hard, easy, hard. Three to five sets per part and week is a good start. */
 export function weekPlan(daysPerWeek: number): string[] {

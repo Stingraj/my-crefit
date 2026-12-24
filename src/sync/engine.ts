@@ -27,8 +27,9 @@ function toRemote(table: SyncedTable, row: Row): Record<string, unknown> {
   return out;
 }
 
-function toLocal(table: SyncedTable, row: Record<string, unknown>): Row {
-  const { user_id: _user, synced_at: _synced, ...rest } = row;
+/** Only columns this version of the app knows, so an older app keeps syncing after the server has moved on. */
+function toLocal(table: SyncedTable, row: Record<string, unknown>, columns: ReadonlySet<string>): Row {
+  const rest = Object.fromEntries(Object.entries(row).filter(([key]) => columns.has(key)));
   for (const key of ['created_at', 'updated_at', 'deleted_at', 'started_at', 'finished_at', 'onboarded_at']) if (key in rest) rest[key] = iso(rest[key]);
   return { ...encode(table, rest), dirty: 0 };
 }
@@ -43,6 +44,7 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
   let pushed = 0;
 
   for (const table of SYNCED_TABLES) {
+    const columns = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
     const since = cursors[table] ? new Date(time(cursors[table]) - OVERLAP_MS).toISOString() : null;
     for (let offset = 0; ; offset += PAGE) {
       const rows = await remote.pull(table, since, offset, PAGE);
@@ -51,7 +53,7 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
           if (table === 'profiles') await adoptProfileId(tx, row.id);
           const [mine] = await tx.all<{ updated_at: string }>(`SELECT updated_at FROM ${table} WHERE id = ?`, [row.id]);
           if (!mine || time(row.updated_at) > time(mine.updated_at)) {
-            await upsertRow(tx, table, toLocal(table, row));
+            await upsertRow(tx, table, toLocal(table, row, columns));
             pulled++;
           }
         }

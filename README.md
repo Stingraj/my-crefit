@@ -64,6 +64,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `npm test` | Levels, coach rules, dates, storage and sync | |
 | `npm run test:db` | That one person can't read or change another's data | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
+| `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/record.js` | Recording a simulated 5 km run, with a pause and a restart | The same |
 | `node e2e/account.js` | No internet, password reset, logging a run | The same, with local Supabase connected |
 

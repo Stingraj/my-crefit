@@ -1,18 +1,19 @@
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { findExercise } from '@/content/exercises';
-import type { Step } from '@/content/path';
+import type { Exercise } from '@/content/library';
 import type { Focus, WorkoutDef } from '@/content/workouts';
 import { getRepo, type PlanItem } from '@/db';
 import { useTheme } from '@/design/theme';
 import { radius, space, type Theme } from '@/design/tokens';
 import { Icon, IconButton, Press, Text } from '@/design/ui';
-import { formatAmount } from '@/domain/evidence';
+import { bestOf, formatAmount, formatBest } from '@/domain/evidence';
 import type { History } from '@/domain/today';
-import { buildWorkout, planKcal, recordOf } from '@/domain/workouts';
+import { buildWorkout, planKcal } from '@/domain/workouts';
 import { latestWeight } from '@/domain/food';
 import { MoPicture } from '@/mo/Mo';
+
+import { Thumb } from './Hero';
 
 export async function startPlan(title: string, plan: PlanItem[]) {
   const id = await (await getRepo()).startSession(title, plan);
@@ -28,7 +29,7 @@ export function focusTint(theme: Theme, focus: Focus): string {
 }
 
 /** "3 × 12 reps on each side" */
-export function planText(step: Step, item: PlanItem): string {
+export function planText(step: Exercise, item: PlanItem): string {
   if (step.measure === 'attempts') return `${step.rule.tries} tries, ${step.rule.amount} clean`;
   return `${item.sets > 1 ? `${item.sets} × ` : ''}${formatAmount(step, item.amount)}${step.perSide ? ' each side' : ''}`;
 }
@@ -36,7 +37,7 @@ export function planText(step: Step, item: PlanItem): string {
 export function WorkoutCard({ def, history }: { def: WorkoutDef; history: History }) {
   const theme = useTheme();
   const { plan, minutes } = buildWorkout(def, history);
-  const kcal = planKcal(plan, latestWeight(history.weights));
+  const kcal = planKcal(plan, latestWeight(history.weights), history.library);
   const facts = plan.length ? `${minutes} min, ${def.effort.toLowerCase()}${kcal ? `, about ${kcal} kcal` : ''}` : 'Needs equipment, or loads what hurts';
   return (
     <Press label={`${def.title}. ${facts}`} onPress={() => router.push(`/workout/${def.id}`)} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} inner={styles.card}>
@@ -56,21 +57,21 @@ export function PlanList({ plan, history, chosen, onChoose }: { plan: PlanItem[]
   return (
     <View style={{ gap: space.s }}>
       {plan.map((item, i) => {
-        const { step } = findExercise(item.step_id)!;
-        const record = recordOf(step, history.sets);
+        const step = history.library.find(item.step_id)!;
+        const record = bestOf(step, history.sets);
         const on = chosen === step.id;
-        const best = record ? `Record to beat: ${formatAmount(step, record.amount)}${record.kg ? ` with ${record.kg} kg` : ''}` : 'No record yet';
+        const best = record ? `Record to beat: ${formatBest(step, record)}` : 'No record yet';
         return (
           <View key={`${step.id}-${i}`} style={[styles.exercise, { backgroundColor: theme.card, borderColor: on ? theme.accent : theme.track }]}>
             <Press label={`Show ${step.title}. ${planText(step, item)}. ${best}`} state={{ selected: on }} onPress={() => onChoose(step.id)} style={{ flex: 1 }} inner={styles.exerciseMain}>
-              <View style={[styles.thumb, { backgroundColor: theme.sun }]}><MoPicture move={step.move} size={56} /></View>
+              <Thumb move={step.move} size={60} />
               <View style={{ flex: 1 }}>
                 <Text kind="strong">{step.title}</Text>
                 <Text kind="label">{planText(step, item)}</Text>
                 <Text kind="small" tone="soft">{best}</Text>
               </View>
             </Press>
-            <IconButton icon="next" label={`How to do ${step.title.toLowerCase()}`} onPress={() => router.push(`/step/${step.id}`)} />
+            <IconButton icon="next" label={`How to do ${step.title.toLowerCase()}`} onPress={() => router.push(`/exercise/${step.id}`)} />
           </View>
         );
       })}
@@ -103,6 +104,5 @@ const styles = StyleSheet.create({
   picture: { width: 92, height: 92, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   exercise: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderRadius: radius.m, paddingRight: space.xs },
   exerciseMain: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s },
-  thumb: { width: 60, height: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   fact: { flex: 1, borderWidth: 1, borderRadius: radius.m, paddingVertical: space.m, paddingHorizontal: space.m },
 });

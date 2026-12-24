@@ -11,8 +11,9 @@ export type BodyPart = 'wrist' | 'shoulder' | 'elbow' | 'back' | 'hip' | 'knee' 
  * What has to be recorded before a step counts as done.
  * reps: repetitions, hold: seconds, distance: metres, all per set.
  * attempts: `amount` clean ones out of `tries` in one day.
+ * A skill is Mastered after `mastered` good days, or twice `days` if that is not set.
  */
-export type Rule = { sets: number; amount: number; tries?: number; days: number };
+export type Rule = { sets: number; amount: number; tries?: number; days: number; mastered?: number };
 
 export type Step = {
   id: string;

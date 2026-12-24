@@ -3,7 +3,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme } from './theme';
 
 const ICONS = {
-  back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18', minus: 'M6 12h12', plus: 'M5 12h14M12 5v14', check: 'M5 12.5l4.5 4.5L19 7.5', down: 'M5 9l7 7 7-7',
+  back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18', minus: 'M6 12h12', plus: 'M5 12h14M12 5v14', check: 'M5 12.5l4.5 4.5L19 7.5', down: 'M5 9l7 7 7-7', up: 'M5 15l7-7 7 7',
+  edit: 'M4 20l1-4.5L16 4.5a1.8 1.8 0 012.5 0l1 1a1.8 1.8 0 010 2.5L8.5 19 4 20zM14 6.5l3.5 3.5',
   person: 'M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5M12 11a3.8 3.8 0 100-7.6A3.8 3.8 0 0012 11z',
   today: 'M4 11l8-7 8 7v8.5a.5.5 0 01-.5.5H15v-6H9v6H4.5a.5.5 0 01-.5-.5V11z',
   train: 'M3.5 10v4M7 7v10M17 7v10M20.5 10v4M7 12h10',

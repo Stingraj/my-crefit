@@ -44,6 +44,10 @@ async function trainedPhone(client: SupabaseClient) {
   const run = await phone.repo.startActivity('run', true);
   await phone.repo.addPoints(run, [{ at: 1, latitude: 12.9763, longitude: 77.5929, accuracy: 5, altitude: null }]);
   await phone.repo.finishActivity(run, { ...newTrack('run', true), counted: 5012.4, movingMs: 1_724_000 });
+  const trick = await phone.repo.saveExercise(null, { title: 'Varial kickflip', category: 'skating', measure: 'attempts', level: 3, rule: { sets: 1, tries: 10, amount: 4, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: ['ankle'], how: '' });
+  await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
+  await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
+  await phone.repo.saveNote(null, trick, 'Scoop harder');
   const { cursors } = await syncOnce(phone.db, supabaseRemote(client), {});
   return { ...phone, session, cursors };
 }
@@ -66,6 +70,11 @@ describe('server access', () => {
     expect(await fresh.repo.weights()).toMatchObject([{ kg: 69.5 }]);
     expect(await fresh.repo.chat()).toMatchObject([{ body: 'Hello', card: { kind: 'sleep' } }]);
     expect(await fresh.repo.activities()).toMatchObject([{ sport: 'run', auto_pause: true, metres: 5012, moving_seconds: 1724, day: '2026-03-04' }]);
+    const [trick] = await fresh.repo.ownExercises();
+    expect(trick).toMatchObject({ title: 'Varial kickflip', is_skill: true, loads: ['ankle'], rule: { tries: 10, amount: 4 } });
+    expect(await fresh.repo.notes(trick!.id)).toMatchObject([{ body: 'Scoop harder' }]);
+    expect(await fresh.repo.skillGoals()).toMatchObject([{ step_id: 'skateboard-1', rule: { mastered: 5 } }]);
+    expect(await fresh.repo.workouts()).toEqual(await repo.workouts());
   });
 
   it('hides every table from other accounts and from visitors', async () => {

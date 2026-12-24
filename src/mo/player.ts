@@ -19,13 +19,13 @@ export function play(stage: Stage, { canvas, gl, width, height, pixelRatio, show
   const size = (w: number, h: number) => { renderer.setPixelRatio(pixelRatio); renderer.setSize(w, h, false); stage.setSize(w, h); };
   size(width, height);
 
-  let frame = 0, last = 0, cost = 4, count = 0, running = false;
+  let frame = 0, last = 0, cost = 4, running = false;
   const next = () => { if (running && !frame) frame = requestAnimationFrame(draw); };
   const draw = (now: number) => {
     frame = 0;
     if (!stage.still) next();
-    // A slow phone gets every second picture, so the rest of the app stays quick.
-    if (!stage.still && cost > 10 && count++ % 2) return;
+    // A slow phone gets fewer pictures, so most of its time stays free for the rest of the app.
+    if (!stage.still && now - last < cost * 2.5 - 4) return;
     const dt = last ? (now - last) / 1000 : 0.016;
     last = now;
     const start = performance.now();

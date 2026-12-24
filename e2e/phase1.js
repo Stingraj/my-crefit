@@ -78,7 +78,7 @@ run(async (browser) => {
     }
     const finish = p.page.getByRole('button', { name: 'Finish session', exact: true }).filter({ visible: true });
     const extra = p.page.getByRole('button', { name: 'Save an extra set' }).filter({ visible: true });
-    if (await extra.count()) { if (await finish.count()) break; await p.tap('Next exercise'); continue; }
+    if (await extra.count()) { if (await finish.count()) break; await p.tap('Next exercise'); await p.page.waitForTimeout(400); continue; }
     if (sets === 2) {
       await p.page.reload();
       ok(await p.page.getByRole('progressbar', { name: /^2 of \d+ sets done/ }).last().waitFor({ timeout: 20000 }).then(() => true, () => false), 'a reload in the middle of a session keeps the saved sets');
@@ -108,10 +108,11 @@ run(async (browser) => {
   await p.tap(/^Full body\./); ok(await p.see('Exercises'), 'a workout opens'); await p.shot('19-full-body');
   await p.tap(/^How to do /); ok(await p.see('Record to beat'), 'an exercise opens'); await p.shot('21-exercise');
   await p.tap('Go back'); await p.tap('Go back');
-  await p.tap('Levels', 'radio'); await p.shot('19-levels');
+  await p.tap('Exercises', 'radio'); await p.shot('19-exercises');
+  await p.tap(/^Calisthenics/); await p.shot('19-category');
   await p.tap(/^Push, /); ok(await p.see('Below your Body Check level'), 'a ladder shows placed steps honestly'); await p.shot('20-ladder');
-  await p.tap(/Your current step/); ok(await p.see('How you move up'), 'a lesson opens'); await p.shot('21-lesson');
-  await p.tap('Go back'); await p.tap('Go back');
+  await p.tap(/Your current step/); ok(await p.see('How you move up') || await p.see('Think about'), 'an exercise opens'); await p.shot('21-lesson');
+  await p.tap('Go back'); await p.tap('Go back'); await p.tap('Go back');
 
   await p.tap('Skills', 'radio'); ok(await p.see('Katana spin'), 'Skills opens'); await p.shot('22-skills');
   await p.tap(/^Katana spin/); await p.tap('Rename this skill'); await p.fill('Name of this skill', 'Moon spin'); await p.tap('Save name');

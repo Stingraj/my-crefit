@@ -10,6 +10,7 @@ npm test
 npm run web            # then, in another terminal:
 node e2e/record.js     # recording a run
 node e2e/phase1.js     # the whole app
+node e2e/phase2.js     # library, own skills, past workouts
 ```
 
 `npm run test:db` checks who can read what. It needs Docker and `npx supabase start`. Run it when you touch `supabase/`.

@@ -3,7 +3,7 @@
     "name": "MOTION",
     "slug": "motion",
     "scheme": "motion",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -72,6 +72,14 @@
         "MOTION uses the camera to track your joints and count reps. Video is analysed on your phone and is not saved unless you choose to."
       ],
       "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "MOTION uses the camera to film your practice and to track your joints. Videos stay on your phone.",
+          "photosPermission": "MOTION copies the practice videos you choose. It does not look at anything else.",
+          "microphonePermission": "Practice videos you film include sound. They stay on your phone."
+        }
+      ],
       "./plugins/withoutHeavyPoseModel"
     ],
     "experiments": {
