@@ -74,6 +74,8 @@ When an update adds tables, run `npx supabase db push` before you give people th
 
 People can report a person, a session or a comment. In the Supabase dashboard, open Table Editor and choose the schema `private`, then the table `reports`. Each row has the reason, a note and a copy of what was reported. The app can't read this table, and nothing tells you when a report arrives, so look regularly.
 
+The table `kept_comments` next to it holds comments that were deleted or went with a block, so a later report still has them. They are deleted after 90 days, the next time a comment is deleted, or with either account.
+
 Supabase's built-in email service is only for testing. Before a public release, connect your own email provider there.
 
 ## Test it

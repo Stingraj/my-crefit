@@ -105,7 +105,7 @@ export function ActivityCard({ activity, today, person = true }: { activity: Act
   return (
     <Card style={person ? styles.card : undefined}>
       {person ? <PersonRow person={activity.person} last /> : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${activity.title}, ${dayLabel(activity.day, today)}, ${minutesText(activity.minutes)}`} onPress={open} style={({ pressed }) => pressed && { opacity: 0.6 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={[`${activity.title}, ${dayLabel(activity.day, today)}, ${minutesText(activity.minutes)}`, ...activity.results.slice(0, 3).map((r) => `${r.title}, ${r.detail}${r.best ? ', new best' : ''}`), ...(activity.results.length > 3 ? [`${activity.results.length - 3} more`] : [])].join('. ')} onPress={open} style={({ pressed }) => pressed && { opacity: 0.6 }}>
         <ActivityBody activity={activity} today={today} most={3} />
       </Pressable>
       <View style={styles.actions}>
