@@ -9,7 +9,7 @@ import { Figure } from '@/components/Outdoor';
 import { HealthNote } from '@/components/HealthNote';
 import { Notice, Waiting } from '@/components/State';
 import { areasOf, type Exercise } from '@/content/library';
-import { getRepo, useRepo, type Track } from '@/db';
+import { useRepo, type Track } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space } from '@/design/tokens';
 import { Button, Card, Choice, goBack, Icon, IconButton, Screen, Section, Segments, Stroke, tap, Text, Toggle } from '@/design/ui';
@@ -24,6 +24,7 @@ import { countedSeconds, hasSignal, isAway, isResting, KINDS, speedNow, topSpeed
 import { targetFor } from '@/domain/workouts';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
+import { keep } from '@/lib/keep';
 import { discardRecording, finishRecording, pauseRecording, resumeRecording, startRecording, useTrace } from '@/lib/recording';
 import { RouteMap } from '@/map/RouteMap';
 
@@ -59,7 +60,8 @@ function Ready({ first, history, current, fixed, session }: { first: Kind; histo
   const { one } = WORDS[kind];
   const { library } = history;
   const ladderStep = current(kind);
-  const choices = fixed ? [library.find(fixed)!] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep?.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
+  const asked = fixed ? library.find(fixed) : null; // An old link can name an exercise that is gone, or one that GPS can’t record.
+  const choices = asked && outdoorKind(asked) ? [asked] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep?.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
   const [picked, setPicked] = useState('');
   const step = (choices.find((e) => e.id === picked) ?? choices.find((e) => e.id === ladderStep?.id) ?? choices[0]!).id;
 
@@ -266,10 +268,10 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
               <Text tone="soft" accessibilityLiveRegion="polite">{tries ? `${tries.successes} of ${tries.attempts} clean` : 'No tries yet'}</Text>
             </View>
             <View style={styles.pair}>
-              <Button kind="quiet" style={{ flex: 1 }} icon="close" title="Missed" onPress={() => void getRepo().then((r) => r.addTry(tried.id, false))} />
-              <Button kind="quiet" style={{ flex: 1 }} icon="check" title="Clean" onPress={() => void getRepo().then((r) => r.addTry(tried.id, true))} />
+              <Button kind="quiet" style={{ flex: 1 }} icon="close" title="Missed" onPress={() => void keep((r) => r.addTry(tried.id, false))} />
+              <Button kind="quiet" style={{ flex: 1 }} icon="check" title="Clean" onPress={() => void keep((r) => r.addTry(tried.id, true))} />
             </View>
-            {tries ? <Button kind="text" title="Undo the last try" onPress={() => void getRepo().then((r) => r.undoTry(tried.id))} /> : null}
+            {tries ? <Button kind="text" title="Undo the last try" onPress={() => void keep((r) => r.undoTry(tried.id))} /> : null}
           </View>
         ) : null}
       </ScrollView>

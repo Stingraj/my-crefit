@@ -26,6 +26,7 @@ import { confirm } from '@/lib/confirm';
 import { asMeal, ideaPrice } from '@/domain/food';
 import { bookOf } from '@/domain/kitchen';
 import { useHistory } from '@/lib/history';
+import { keep } from '@/lib/keep';
 import { Mo, MoFace, MoPicture, type Mood, type MoveName } from '@/mo/Mo';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -157,7 +158,7 @@ function ChatCard({ card, history }: { card: Card; history: History }) {
         return [link(<FoodIcon look={food.look} size={52} />, food.name, `${servings === 1 ? '' : `${servings} servings, `}${x.kcal} kcal, ${Math.round(x.protein)} g protein, ₹${ideaPrice({ food, servings })}`, () => router.push('/food'))];
       })}</View>;
     }
-    case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => { void getRepo().then((r) => r.addWater(250)); bump('success'); }} />;
+    case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => void keep((r) => r.addWater(250)).then((saved) => { if (saved) bump('success'); })} />;
     case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
     case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;
     case 'check': return <Button kind="quiet" small title="Start the Body Check" onPress={() => router.push('/body-check')} />;

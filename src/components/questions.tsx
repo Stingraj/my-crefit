@@ -59,7 +59,7 @@ export const QUESTIONS: Question[] = [
   { id: 'time', title: 'How much time do you have?', help: 'Pick what you can keep up on a normal week.',
     view: (a, set) => (
       <View style={{ gap: space.xxl, marginTop: space.l }}>
-        <Stepper label="minutes a day" unit="minutes a day" value={a.minutes_per_day} step={5} min={10} max={180} onChange={(minutes_per_day) => set({ minutes_per_day })} />
+        <Stepper label="minutes a day" unit="minutes a day" value={a.minutes_per_day} step={5} min={10} max={180} onChange={(minutes) => set({ minutes_per_day: Math.round(minutes) })} />
         <Stepper label="days a week" unit="days a week" value={a.days_per_week} min={1} max={7} onChange={(days_per_week) => set({ days_per_week: Math.round(days_per_week) })} />
       </View>
     ) },

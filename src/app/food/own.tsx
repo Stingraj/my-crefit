@@ -12,11 +12,12 @@ import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Card, Choice, Field, goBack, IconButton, Row, Screen, Section, Segments, Stepper, Text } from '@/design/ui';
-import { asMeal, SLOTS } from '@/domain/food';
+import { asMeal, SLOTS, tooMuch } from '@/domain/food';
 import { bookOf, unitOf } from '@/domain/kitchen';
 import type { History } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
+import { useLeaveForm } from '@/lib/leave';
 
 export default function OwnFoodScreen() {
   const params = useLocalSearchParams<{ id?: string; name?: string; slot?: MealSlot; day?: string }>();
@@ -48,7 +49,9 @@ function Editor({ history, saved, name: suggested, slot, day }: { history: Histo
   const free = INGREDIENTS.filter((i) => !recipe.some((r) => r.id === i.id));
   const matches = (q ? free.filter((i) => `${i.name} ${i.also}`.toLowerCase().includes(q)).sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q))) : free.filter((i) => COMMON.includes(i.id))).slice(0, 6);
   const sum = typed.protein * 4 + typed.carbs * 4 + typed.fat * 9;
-  const ready = !!name.trim() && slots.length > 0 && (kind === 'numbers' ? typed.kcal > 0 : recipe.some((r) => r.grams > 0));
+  const back = useLeaveForm({ name, serving, slots, portions, recipe, typed });
+  const huge = tooMuch(kind === 'recipe' ? x : typed);
+  const ready = !huge && !!name.trim() && slots.length > 0 && (kind === 'numbers' ? typed.kcal > 0 : recipe.some((r) => r.grams > 0));
 
   const add = (i: Ingredient) => { setRecipe([...recipe, { id: i.id, grams: i.piece?.grams ?? (i.id === 'oil' ? 10 : 100) }]); setQuery(''); };
   const save = async (eat: boolean) => {
@@ -74,8 +77,9 @@ function Editor({ history, saved, name: suggested, slot, day }: { history: Histo
   };
 
   return (
-    <Screen onBack={goBack} title={saved ? 'Change your food' : 'Your own food'} footer={(
+    <Screen onBack={back} title={saved ? 'Change your food' : 'Your own food'} footer={(
       <>
+        {huge ? <Text tone="error" kind="small" center accessibilityLiveRegion="polite">One portion is more than one meal can have. Check the amounts, or make it more portions.</Text> : null}
         {failed ? <Text tone="error" kind="small" center accessibilityLiveRegion="assertive">This wasn’t saved. Try again.</Text> : null}
         <Button title={slot && !saved ? `Save and add to ${slotName(slot).toLowerCase()}` : 'Save'} disabled={!ready} busy={busy} onPress={() => void save(!saved)} />
         {slot && !saved ? <Button kind="text" title="Only save it" disabled={!ready || busy} onPress={() => void save(false)} /> : null}

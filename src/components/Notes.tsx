@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { getRepo, useRepo, type Note } from '@/db';
+import { getRepo, useRepo, type Note, type Repo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { line, space } from '@/design/tokens';
 import { Button, Card, Field, Section, tap, Text } from '@/design/ui';
 import { dayLabel, type Day } from '@/domain/dates';
+import { confirm } from '@/lib/confirm';
 
 /** Short practice notes for one exercise. Tap a note to change it. */
 export function Notes({ stepId, today }: { stepId: string; today: Day }) {
@@ -14,17 +15,21 @@ export function Notes({ stepId, today }: { stepId: string; today: Day }) {
   const [open, setOpen] = useState<{ id: string | null; body: string } | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const act = async (work: (repo: Awaited<ReturnType<typeof getRepo>>) => Promise<unknown>) => {
+  const [busy, setBusy] = useState(false);
+  const act = async (work: (repo: Repo) => Promise<unknown>) => {
+    setBusy(true);
     try { await work(await getRepo()); setOpen(null); setFailed(false); } catch { setFailed(true); }
+    setBusy(false);
   };
+  const remove = async (id: string) => { if (await confirm('Delete this note?', 'It is deleted for good.', 'Delete')) await act((r) => r.deleteNote(id)); };
   const editor = open ? (
     <View style={{ gap: space.s, marginVertical: space.s }}>
       <Field label={open.id ? 'Change note' : 'New note'} value={open.body} onChangeText={(body) => setOpen({ ...open, body })} multiline maxLength={2000} autoFocus placeholder="What worked, and what to try next time" />
       {failed ? <Text kind="small" tone="error" accessibilityLiveRegion="polite">The note wasn’t saved. Try again.</Text> : null}
-      <Button title="Save note" disabled={!open.body.trim()} onPress={() => void act((r) => r.saveNote(open.id, stepId, open.body.trim()))} />
+      <Button title="Save note" busy={busy} disabled={!open.body.trim()} onPress={() => void act((r) => r.saveNote(open.id, stepId, open.body.trim()))} />
       <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
         <Button kind="text" title="Cancel" onPress={() => setOpen(null)} />
-        {open.id ? <Button kind="danger" title="Delete note" onPress={() => void act((r) => r.deleteNote(open.id!))} /> : null}
+        {open.id ? <Button kind="danger" title="Delete note" onPress={() => void remove(open.id!)} /> : null}
       </View>
     </View>
   ) : null;

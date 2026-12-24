@@ -70,6 +70,8 @@ run(async (browser) => {
   ok(await asha.see('Your followers can see the title, day, minutes and results of this session.', 15000), 'the session is shared'); await asha.shot('69-shared', true);
   ok(await asha.page.getByLabel(/^Map of your run/).count() > 0, 'the phone itself does have the route');
   ok(!asha.sent.some((r) => /latitude|longitude|17\.4[12]|78\.4[12]/.test(r)), 'no position left the phone, so no start or end point');
+  await asha.tap('Rename'); await asha.fill('Name', 'Lake loop'); await asha.tap('Save');
+  await ravi.page.waitForTimeout(4000); await ravi.friends(); ok(await ravi.see(/Lake loop/, 15000), 'followers see a new name of a shared session');
   const shares = asha.sent.filter((r) => r.includes('activity_shares'));
   ok(shares.length > 0 && shares.every((r) => !/started_at|finished_at|feeling/.test(r)), 'the shared copy has no clock time or feeling');
 

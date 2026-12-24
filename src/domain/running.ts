@@ -3,6 +3,7 @@ import type { Workout } from '@/content/runPlans';
 import type { Session, TrainingSet } from '@/db/repo';
 
 import { addDays, weekOf, type Day } from './dates';
+import { wayOf } from './outings';
 
 /** Stands in for the missing half when a run was saved with only a distance or only a time. */
 const SECONDS_PER_KM = 480;
@@ -21,7 +22,8 @@ export type Run = {
 export function runsOf(sets: readonly TrainingSet[], library: Library): Run[] {
   const runs = new Map<string, Run>();
   for (const set of sets) {
-    if (library.find(set.step_id)?.category !== 'running') continue;
+    const step = library.find(set.step_id);
+    if (!step || wayOf(step) !== 'run') continue;
     const metres = set.metres ?? 0;
     const seconds = set.seconds ?? 0;
     if (metres <= 0 && seconds <= 0) continue;

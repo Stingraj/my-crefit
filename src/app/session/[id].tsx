@@ -21,6 +21,7 @@ import { outdoorKind } from '@/domain/outings';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useSession } from '@/lib/history';
+import { keep } from '@/lib/keep';
 import { useBackButton } from '@/lib/leave';
 import { hush, say, useVoice } from '@/lib/voice';
 import type { Mood, MoveName } from '@/mo/Mo';
@@ -109,9 +110,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const goTo = (next: number) => { setPause(null); setExtra(null); setRested(null); setHurting(false); setComing(null); setIndex(next); };
   const move = leave(() => { if (!last) goTo(index + 1); });
   const add = async (exercise: Exercise) => {
-    await (await getRepo()).changePlan(session.id, [...session.plan, planItem(exercise)]);
-    setAdding(false);
-    goTo(session.plan.length);
+    const saved = await keep((r) => r.changePlan(session.id, [...session.plan, planItem(exercise)]), 'add');
+    if (saved) { setAdding(false); goTo(session.plan.length); }
   };
   /** Ends this exercise and drops every other one that is still to do and loads what hurts. */
   const stopFor = (parts: readonly string[]) => leave(async (recorded) => {
@@ -131,6 +131,11 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     await (await getRepo()).deleteSession(session.id);
     goBack();
   });
+
+  const removeLast = async () => {
+    const what = single(step) ? 'run' : 'set';
+    if (await confirm(`Remove the last ${what}?`, `${setText(step, done.at(-1)!)}. ${outdoorKind(step) ? 'A route that GPS recorded for it is deleted too.' : 'You can do it again.'}`, 'Remove')) await keep((r) => r.deleteSet(done.at(-1)!.id));
+  };
 
   useBackButton(() => void close());
 
@@ -176,7 +181,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
       </Card>
 
       {done.length ? (
-        <Section title="Saved" card action={<Button kind="text" title={single(step) ? 'Remove last run' : 'Remove last set'} onPress={() => void getRepo().then((r) => r.deleteSet(done.at(-1)!.id))} />}>
+        <Section title="Saved" card action={<Button kind="text" title={single(step) ? 'Remove last run' : 'Remove last set'} onPress={() => void removeLast()} />}>
           {done.map((set, i) => <Row key={set.id} title={step.perSide ? `Set ${Math.floor(i / 2) + 1}, ${i % 2 ? 'right' : 'left'} side` : `${single(step) ? 'Run' : 'Set'} ${i + 1}`} value={setText(step, set)} last={i === done.length - 1} />)}
         </Section>
       ) : null}
@@ -316,7 +321,7 @@ function Rest({ pause, next, onMore, onEnd, children }: { pause: Pause; next: st
 /** Corrects the set that was just saved, for example by the seconds it took to reach the phone. */
 function Correct({ step, set }: { step: Exercise; set: TrainingSet }) {
   if (step.measure !== 'reps' && step.measure !== 'hold') return null;
-  const by = (n: number) => () => void getRepo().then((r) => r.correctSet(set.id, step.measure === 'reps' ? { reps: n } : { seconds: n }));
+  const by = (n: number) => () => void keep((r) => r.correctSet(set.id, step.measure === 'reps' ? { reps: n } : { seconds: n }));
   const unit = step.measure === 'reps' ? 'rep' : 'second';
   return (
     <View style={styles.correct}>

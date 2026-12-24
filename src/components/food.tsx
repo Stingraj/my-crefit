@@ -7,7 +7,7 @@ import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Card, Chip, Chips, Icon, IconButton, Press, Stepper, Text } from '@/design/ui';
-import { asMeal, ideaPrice, rescale, SLOTS, type MealIdea, type Nutrients } from '@/domain/food';
+import { asMeal, ideaPrice, mostServings, rescale, SLOTS, type MealIdea, type Nutrients } from '@/domain/food';
 import type { Book, BookFood } from '@/domain/kitchen';
 
 import { FoodIcon } from './FoodIcon';
@@ -84,7 +84,7 @@ function MealForm({ meal, book, onClose }: { meal: Meal; book: Book; onClose: ()
   return (
     <View style={{ gap: space.l }}>
       <View><Text kind="figure">{amount(x.kcal)} kcal</Text><Text kind="small" tone="soft">{gramsOf(x)}</Text></View>
-      <Stepper label="servings" unit={servings === 1 ? 'serving' : 'servings'} value={servings} step={0.5} min={0.25} max={20} onChange={setServings} />
+      <Stepper label="servings" unit={servings === 1 ? 'serving' : 'servings'} value={servings} step={0.5} min={0.25} max={mostServings(rescale(meal, 1, meal.food_id ? book.food(meal.food_id) : undefined))} onChange={setServings} />
       <Chips>{SLOTS.map((s) => <Chip key={s.value} label={s.label} on={s.value === slot} onPress={() => setSlot(s.value)} />)}</Chips>
       {failed ? <Text tone="error" kind="small" accessibilityLiveRegion="assertive">This wasn’t saved. Try again.</Text> : null}
       <Button title="Save" onPress={() => void act((r) => r.updateMeal(meal.id, { ...x, meal: slot }))} />

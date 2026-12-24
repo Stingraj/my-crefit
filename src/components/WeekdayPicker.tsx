@@ -10,7 +10,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export function WeekdayPicker({ selected, onToggle, among }: { selected: readonly number[]; onToggle: (day: number) => void; among?: readonly number[] }) {
   const theme = useTheme();
   return (
-    <View accessibilityRole={among ? 'radiogroup' : undefined} style={{ flexDirection: 'row', gap: space.xs }}>
+    <View accessibilityRole={among ? 'radiogroup' : undefined} style={{ flexDirection: 'row', gap: 2 }}>
       {DAYS.map((label, day) => {
         const on = selected.includes(day);
         return (

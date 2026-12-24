@@ -18,7 +18,7 @@ export function outdoorKind(e: Pick<Exercise, 'category' | 'measure' | 'rule' | 
   return e.rule.sets !== 1 || (e.measure !== 'distance' && e.measure !== 'hold') ? null : wayOf(e);
 }
 /** Whether something is done running, walking, riding or skating. Joggling is a run too. */
-function wayOf(e: Pick<Exercise, 'category' | 'style' | 'areas' | 'parts'>): Kind | null {
+export function wayOf(e: Pick<Exercise, 'category' | 'style' | 'areas' | 'parts'>): Kind | null {
   if (e.category !== 'combos') return KINDS.find((kind) => WORDS[kind].category === e.category) ?? null;
   return e.style !== 'together' ? null : e.areas?.includes('engine') ? 'run' : e.areas?.includes('skateboard') ? 'skate' : e.parts?.includes('walk-easy') ? 'walk' : null;
 }

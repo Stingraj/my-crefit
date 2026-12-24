@@ -3,6 +3,7 @@ import type { Session, TrainingSet } from '@/db/repo';
 
 import { addDays, daysBetween, fromDay, toDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, type Best } from './evidence';
+import { wayOf } from './outings';
 import { sessionMinutes, trainedDays } from './today';
 
 export type Period = 'week' | 'month' | 'year';
@@ -57,14 +58,14 @@ export function totals({ sessions, sets, library }: Records, from: Day, to: Day)
   const skates = new Set<string>();
   let skateMetres = 0, runMetres = 0, walkMetres = 0, rideMetres = 0, timedMetres = 0, timedSeconds = 0, tries = 0, clean = 0;
   for (const set of mine) {
-    const e = library.find(set.step_id);
-    if (e?.category === 'running' && set.metres) {
+    const e = library.find(set.step_id), way = e ? wayOf(e) : null;
+    if (way === 'run' && set.metres) {
       runMetres += set.metres;
       if (set.seconds) { timedMetres += set.metres; timedSeconds += set.seconds; }
     }
-    if (e?.category === 'walking') walkMetres += set.metres ?? 0;
-    if (e?.category === 'cycling') rideMetres += set.metres ?? 0;
-    if (e?.category === 'skating') { skates.add(set.session_id); skateMetres += set.metres ?? 0; }
+    if (way === 'walk') walkMetres += set.metres ?? 0;
+    if (way === 'ride') rideMetres += set.metres ?? 0;
+    if (way === 'skate') { skates.add(set.session_id); skateMetres += set.metres ?? 0; }
     tries += set.attempts ?? 0;
     clean += set.successes ?? 0;
   }

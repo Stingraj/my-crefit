@@ -36,7 +36,7 @@ function Feed() {
   return (
     <View style={{ marginTop: space.l, gap: space.m }}>
       {data.map((activity) => <ActivityCard key={activity.id} activity={activity} today={today} />)}
-      {data.length >= count ? <Button kind="text" title="Show older" onPress={() => setCount(count + FEED_PAGE)} /> : null}
+      {error ? <><Text tone="error" center accessibilityLiveRegion="polite">This couldn’t be loaded. Check your connection.</Text><Button kind="text" title="Try again" onPress={() => void reload()} /></> : data.length >= count ? <Button kind="text" title="Show older" onPress={() => setCount(count + FEED_PAGE)} /> : null}
     </View>
   );
 }

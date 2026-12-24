@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { dress } from '@/content/wardrobe';
-import { getRepo } from '@/db';
 import { useSetting } from '@/db/settings';
 import { Sheet } from '@/design/Sheet';
 import { useTheme } from '@/design/theme';
@@ -12,6 +11,7 @@ import { bump } from '@/design/touch';
 import { Button, Text } from '@/design/ui';
 import { achievements, earnedOnly, type Achievement } from '@/domain/achievements';
 import type { History } from '@/domain/today';
+import { keep } from '@/lib/keep';
 import { MoPicture, WearPicture } from '@/mo/Mo';
 
 import { Confetti } from './Confetti';
@@ -43,7 +43,7 @@ export function Awards({ history, quiet }: { history: History; quiet: boolean })
   const name = history.profile.coach_name;
   const putOn = async () => {
     close();
-    await (await getRepo()).saveProfile({ mo_wears: wears.reduce<string[]>((on, w) => dress(on.filter((id) => id !== w.id), w.id), history.profile.mo_wears) }).catch(() => undefined);
+    await keep((r) => r.saveProfile({ mo_wears: wears.reduce<string[]>((on, w) => dress(on.filter((id) => id !== w.id), w.id), history.profile.mo_wears) }));
   };
   return (
     <Sheet open={open} onClose={close} title={list.length === 1 ? 'You earned something' : `You earned ${list.length} achievements`}>

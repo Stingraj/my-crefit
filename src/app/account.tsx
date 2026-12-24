@@ -88,7 +88,7 @@ function SignedIn() {
   const { data: profile } = useRepo((repo) => repo.profile());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const run = async (action: () => Promise<string | null | void>) => { setBusy(true); setError(null); setError((await action()) ?? null); setBusy(false); };
+  const run = async (action: () => Promise<string | null | void>) => { setBusy(true); setError(null); try { setError((await action()) ?? null); } catch { setError('That didn’t work. Try again.'); } setBusy(false); };
 
   if (account.conflict) {
     return (
