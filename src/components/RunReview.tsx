@@ -31,12 +31,12 @@ export function RunReview({ session, sets, library, sessions, running, today }: 
   return (
     <>
       {earned.length ? (
-        <Section title={earned.length === 1 ? 'New badge' : 'New badges'}>
+        <Section title={earned.length === 1 ? 'New badge' : 'New badges'} card>
           {earned.map((b, i) => <Row key={b.id} left={<BadgeMark mark={b.mark} earned />} title={b.title} last={i === earned.length - 1} onPress={() => router.push('/running/badges')} />)}
         </Section>
       ) : null}
       {state || goal ? (
-        <Section title="Your running week">
+        <Section title="Your running week" card>
           {state ? <Row title={state.status === 'finished' ? 'Plan finished' : `Week ${state.week} of ${state.weeks}`} value={`${state.runs.filter((r) => r.doneOn).length} of ${state.runs.length} runs done`} last={!goal} onPress={() => router.push('/running')} /> : null}
           {goal ? <Row title="Weekly goal" value={`${formatKm(metres).replace(' km', '')} of ${formatKm(goal)}`} last /> : null}
         </Section>

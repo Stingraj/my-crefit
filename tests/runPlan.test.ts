@@ -7,7 +7,7 @@ import { addDays, toDay, weekdayIndex, type Day } from '@/domain/dates';
 import { currentPlan, firstDay, logStep, placeWeek, planState, runToday, withDays, type RunPlan } from '@/domain/runPlan';
 import { runsOf } from '@/domain/running';
 
-import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
+import { EMPTY_SET, openTestDb, SAVED_PROFILE } from './support/db';
 
 declare const travel: (zone: string) => void;
 beforeEach(() => travel('Asia/Kolkata'));
@@ -25,9 +25,8 @@ const follow = (p: RunPlan, weeks: number, from = 0): TrainingSet[] => {
   return RACES[p.race].weeks.slice(from, from + weeks).flatMap((week, i) => placeWeek(week, days, long).map(({ weekday, workout }) =>
     set(addDays(START, i * 7 + weekday), workout.unit === 'metres' ? { metres: workout.amount } : { seconds: workout.amount }, workout.step_id)));
 };
-const profile: Profile = { id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, ...PROFILE };
 const today = (day: Day, sets: TrainingSet[] = [], p: RunPlan = plan(), change: Partial<Profile> = {}, checks: Parameters<typeof runToday>[0]['checks'] = []) =>
-  runToday({ profile: { ...profile, ...change }, checks, sets, library: STANDARD, today: day, running: { plans: [p], goals: [], challenges: [], shoes: [] } })!;
+  runToday({ profile: { ...SAVED_PROFILE, ...change }, checks, sets, library: STANDARD, today: day, running: { plans: [p], goals: [], challenges: [], shoes: [] } })!;
 
 describe('the three plans', () => {
   it('last 8, 9 and 12 weeks and end with the race', () => {

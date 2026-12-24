@@ -1,14 +1,14 @@
 /** @jest-environment ./tests/support/zones.js */
 import { STANDARD } from '@/content/library';
 import { RACES } from '@/content/runPlans';
-import type { Profile, Session, TrainingSet } from '@/db/repo';
+import type { Session, TrainingSet } from '@/db/repo';
 import { addDays, toDay, type Day } from '@/domain/dates';
 import { badges, challengeState, monthChallenges, newBadges, suggestTarget, type Challenge } from '@/domain/rewards';
 import { placeWeek } from '@/domain/runPlan';
 import { currentShoe, distanceIn, goalOn, goalWeeks, runsOf, shoeMetres, suggestGoal, type DistanceGoal, type Shoe } from '@/domain/running';
 import type { History, Running } from '@/domain/today';
 
-import { EMPTY_SET, PROFILE } from './support/db';
+import { EMPTY_HISTORY, EMPTY_SET } from './support/db';
 
 declare const travel: (zone: string) => void;
 beforeEach(() => travel('Asia/Kolkata'));
@@ -19,9 +19,8 @@ const km = (day: Day, distance: number, more: Partial<TrainingSet> = {}) => set(
 const runs = (...sets: TrainingSet[]) => runsOf(sets, STANDARD);
 const goal = (from_day: Day, distance: number): DistanceGoal => ({ id: `g${++n}`, from_day, metres: distance * 1000 });
 const challenge = (kind: Challenge['kind'], target: number, month = '2026-03-01'): Challenge => ({ id: `c${++n}`, month, kind, target });
-const profile: Profile = { id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, ...PROFILE };
 const history = (sets: TrainingSet[], today: Day, running: Partial<Running> = {}): History =>
-  ({ profile, checks: [], sessions: [], sets, library: STANDARD, today, running: { plans: [], goals: [], challenges: [], shoes: [], ...running } });
+  ({ ...EMPTY_HISTORY, sets, today, running: { plans: [], goals: [], challenges: [], shoes: [], ...running } });
 const earned = (h: History) => Object.fromEntries(badges(h).filter((b) => b.earnedOn).map((b) => [b.id, b.earnedOn]));
 
 describe('weekly goal', () => {

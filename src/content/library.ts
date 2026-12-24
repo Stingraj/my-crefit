@@ -4,14 +4,18 @@ export type CategoryId = 'calisthenics' | 'strength' | 'skating' | 'running' | '
 
 export const CATEGORIES: { id: CategoryId; title: string; summary: string; move: Step['move'] }[] = [
   { id: 'calisthenics', title: 'Calisthenics', summary: 'Strength with your own body.', move: 'pushup' },
-  { id: 'strength', title: 'Strength', summary: 'Lifts with dumbbells, a barbell or anything heavy.', move: 'hinge' },
-  { id: 'skating', title: 'Skating', summary: 'Tricks, counted by clean landings.', move: 'ollie' },
-  { id: 'running', title: 'Running', summary: 'Type in the distance and time of a run.', move: 'run' },
+  { id: 'strength', title: 'Strength', summary: 'Lifts with dumbbells, a barbell or anything heavy.', move: 'deadlift' },
+  { id: 'skating', title: 'Skating', summary: 'Sessions with GPS, and tricks counted by clean landings.', move: 'ollie' },
+  { id: 'running', title: 'Running', summary: 'Recorded with GPS, or typed in by hand.', move: 'run' },
   { id: 'mobility', title: 'Mobility', summary: 'Range you can control.', move: 'deepSquat' },
   { id: 'balance', title: 'Balance and coordination', summary: 'Steady feet and quick hands.', move: 'airplane' },
   { id: 'flexibility', title: 'Flexibility', summary: 'Longer stretches, held while you breathe.', move: 'seatedFold' },
   { id: 'spins', title: 'Spins and rotations', summary: 'Sword, staff and body rotations.', move: 'spin' },
 ];
+
+/** What an exercise mainly trains. */
+export type Kind = 'push' | 'pull' | 'legs' | 'core' | 'cardio' | 'mobility' | 'skill';
+export const KIND_NAMES: Record<Kind, string> = { push: 'Push', pull: 'Pull', legs: 'Legs', core: 'Core', cardio: 'Cardio', mobility: 'Mobility', skill: 'Skill' };
 
 /** Everything that can be trained and recorded: ladder steps, library exercises and the user's own. */
 export type Exercise = Pick<Step, 'id' | 'title' | 'move' | 'measure' | 'rule' | 'perSide' | 'needs' | 'loads' | 'caution'>
@@ -27,6 +31,10 @@ export type Exercise = Pick<Step, 'id' | 'title' | 'move' | 'measure' | 'rule' |
     ladder?: LadderId;
     /** The ladder that rests when this was trained, for exercises that are not on one. */
     area?: LadderId;
+    /** Set only when the ladder, the area and the category don't say it. */
+    kind?: Kind;
+    /** Seconds of rest after a set, when it is not the usual 60 or 90. */
+    rest?: number;
     own?: boolean;
     /** Removed by the user. Kept so old sessions still have a name. */
     deleted?: boolean;
@@ -35,6 +43,17 @@ export type Exercise = Pick<Step, 'id' | 'title' | 'move' | 'measure' | 'rule' |
 const LADDER_CATEGORY: Record<LadderId, CategoryId> = {
   push: 'calisthenics', pull: 'calisthenics', legs: 'calisthenics', core: 'calisthenics', handstand: 'calisthenics',
   balance: 'balance', mobility: 'mobility', engine: 'running', skateboard: 'skating', katana: 'spins',
+};
+
+const LADDER_KIND: Record<LadderId, Kind> = {
+  push: 'push', pull: 'pull', legs: 'legs', core: 'core', balance: 'mobility', mobility: 'mobility', engine: 'cardio', handstand: 'skill', skateboard: 'skill', katana: 'skill',
+};
+const CATEGORY_KIND: Record<CategoryId, Kind> = {
+  calisthenics: 'push', strength: 'pull', skating: 'skill', running: 'cardio', mobility: 'mobility', balance: 'mobility', flexibility: 'mobility', spins: 'skill',
+};
+export const kindOf = (e: Pick<Exercise, 'kind' | 'ladder' | 'area' | 'category'>): Kind => {
+  const ladder = e.ladder ?? e.area;
+  return e.kind ?? (ladder ? LADDER_KIND[ladder] : CATEGORY_KIND[e.category]);
 };
 
 type Entry = Omit<Exercise, 'skill' | 'own' | 'deleted' | 'ladder'> & Required<Pick<Step, 'setup' | 'mistake' | 'easier' | 'harder'>> & { skill?: boolean };
@@ -60,9 +79,51 @@ const ENTRIES: Entry[] = [
   { id: 'cal-jump-squat', title: 'Jump squat', category: 'calisthenics', level: 1, area: 'legs', move: 'jumpSquat', measure: 'reps', rule: { sets: 3, amount: 10, days: 3 }, loads: ['knee', 'ankle', 'hip'],
     setup: 'Use a floor that is not slippery. Squat to the depth you can control.', cues: ['Swing your arms up.', 'Land softly on your whole foot.', 'Settle before the next jump.'],
     mistake: 'Landing with stiff legs.', easier: 'Rise fast without leaving the floor.', harder: 'Jump onto a low, solid step.' },
-  { id: 'cal-burpee', title: 'Burpee', category: 'calisthenics', level: 1, move: 'burpee', measure: 'reps', rule: { sets: 3, amount: 10, days: 3 }, loads: ['wrist', 'shoulder', 'knee'],
+  { id: 'cal-burpee', title: 'Burpee', category: 'calisthenics', level: 1, kind: 'cardio', move: 'burpee', measure: 'reps', rule: { sets: 3, amount: 10, days: 3 }, loads: ['wrist', 'shoulder', 'knee'],
     setup: 'Start standing with space in front of you and behind you.', cues: ['Hands down, jump back to a plank.', 'Jump your feet to your hands.', 'Stand up and jump.'],
     mistake: 'Letting the hips sag in the plank.', easier: 'Step back and forward, and leave out the jump.', harder: 'Add a push-up at the bottom.' },
+  { id: 'cal-glute-bridge', title: 'Glute bridge', category: 'calisthenics', level: 0, area: 'legs', rest: 45, move: 'gluteBridge', measure: 'reps', rule: { sets: 3, amount: 15, days: 3 }, loads: [],
+    setup: 'Lie on your back with bent knees and your feet close to your hips.', cues: ['Press your heels into the floor.', 'Lift your hips until your body is straight from knees to shoulders.', 'Squeeze your glutes for a second at the top.'],
+    mistake: 'Arching the lower back to get higher.', easier: 'Lift only half way.', harder: 'Use one leg.' },
+  { id: 'cal-calf-raise', title: 'Calf raise', category: 'calisthenics', level: 0, area: 'legs', rest: 30, move: 'calfRaise', measure: 'reps', rule: { sets: 3, amount: 15, days: 3 }, loads: ['ankle'],
+    setup: 'Stand tall, near a wall if you need balance.', cues: ['Rise onto the balls of your feet.', 'Pause at the top.', 'Lower slowly.'],
+    mistake: 'Bouncing. Slow ones work better.', easier: 'Hold a wall.', harder: 'Stand on one leg.' },
+  { id: 'cal-wall-sit', title: 'Wall sit', category: 'calisthenics', level: 0, area: 'legs', rest: 45, move: 'wallSit', measure: 'hold', rule: { sets: 3, amount: 30, days: 3 }, loads: ['knee'],
+    setup: 'Lean your back against a wall and slide down until your thighs are level.', cues: ['Press your whole back into the wall.', 'Keep your knees above your ankles.', 'Breathe slowly.'],
+    mistake: 'Pushing on your thighs with your hands.', easier: 'Sit higher.', harder: 'Hold longer.' },
+  { id: 'cal-step-up', title: 'Step-up', category: 'calisthenics', level: 0, area: 'legs', rest: 45, move: 'stepUp', measure: 'reps', rule: { sets: 3, amount: 10, days: 3 }, perSide: true, loads: ['knee'],
+    setup: 'Stand in front of a sturdy step or low bench.', cues: ['Put your whole foot on the step.', 'Push through that foot to stand up.', 'Step down slowly.'],
+    mistake: 'Jumping off the back foot.', easier: 'Use a lower step.', harder: 'Lift the free knee high at the top.' },
+  { id: 'cal-chair-dip', title: 'Chair dip', category: 'calisthenics', level: 0, area: 'push', rest: 60, move: 'dip', measure: 'reps', rule: { sets: 3, amount: 8, days: 3 }, loads: ['shoulder', 'elbow', 'wrist'],
+    setup: 'Hands on the edge of a sturdy chair or step behind you, legs in front.', cues: ['Keep your back close to the edge.', 'Bend your elbows to about 90 degrees.', 'Push up until your arms are straight.'],
+    mistake: 'Letting your shoulders rise to your ears.', easier: 'Bend your knees more.', harder: 'Straighten your legs.' },
+  { id: 'cal-boxing', title: 'Shadow boxing', category: 'calisthenics', level: 0, kind: 'cardio', rest: 30, move: 'punch', measure: 'hold', rule: { sets: 3, amount: 40, days: 3 }, loads: ['shoulder'],
+    setup: 'One foot in front, knees soft, hands at your chin.', cues: ['Punch straight and bring the hand back to your chin.', 'Turn your hips with every punch.', 'Stay light on your feet.'],
+    mistake: 'Locking your elbow. Stop just before it is straight.', easier: 'Go slower.', harder: 'Go faster for the last ten seconds.' },
+  { id: 'cal-superman', title: 'Superman', category: 'calisthenics', level: 0, area: 'core', rest: 30, move: 'superman', measure: 'reps', rule: { sets: 3, amount: 12, days: 3 }, loads: ['back'],
+    setup: 'Lie on your stomach with your arms in front of you.', cues: ['Lift your arms, chest and legs a little.', 'Look at the floor.', 'Hold for a second and lower slowly.'],
+    mistake: 'Throwing yourself up. Small and slow is right.', easier: 'Lift one arm and the opposite leg.', harder: 'Hold each one for three seconds.' },
+  { id: 'cal-dead-bug', title: 'Dead bug', category: 'calisthenics', level: 0, area: 'core', rest: 30, move: 'deadBug', measure: 'reps', rule: { sets: 3, amount: 8, days: 3 }, perSide: true, loads: [],
+    setup: 'Lie on your back, arms up, knees bent above your hips.', cues: ['Press your lower back into the floor.', 'Lower one arm and the opposite leg.', 'Come back and change sides.'],
+    mistake: 'Letting your back lift off the floor.', easier: 'Move only your legs.', harder: 'Go slower.' },
+  { id: 'cal-side-plank', title: 'Side plank', category: 'calisthenics', level: 1, area: 'core', rest: 30, move: 'sidePlank', measure: 'hold', rule: { sets: 2, amount: 25, days: 3 }, perSide: true, loads: ['shoulder', 'wrist'],
+    setup: 'Lie on your side and put your hand or forearm under your shoulder.', cues: ['Lift your hips until your body is straight.', 'Push the floor away.', 'Reach the top arm up.'],
+    mistake: 'Letting the hips drop or roll back.', easier: 'Keep your lower knee on the floor.', harder: 'Lift the top leg.' },
+  { id: 'cal-sit-up', title: 'Sit-up', category: 'calisthenics', level: 0, area: 'core', rest: 30, move: 'situp', measure: 'reps', rule: { sets: 3, amount: 12, days: 3 }, loads: ['back'],
+    setup: 'Lie on your back with bent knees and your feet on the floor.', cues: ['Roll up slowly.', 'Reach past your knees.', 'Lower one part of your back at a time.'],
+    mistake: 'Pulling on your neck.', easier: 'Lift only your shoulders.', harder: 'Cross your arms on your chest.' },
+  { id: 'cal-climber', title: 'Mountain climber', category: 'calisthenics', level: 1, area: 'core', rest: 30, move: 'mountainClimber', measure: 'hold', rule: { sets: 3, amount: 30, days: 3 }, loads: ['wrist', 'shoulder'],
+    setup: 'Start in a push-up position with your hands under your shoulders.', cues: ['Bring one knee towards your chest.', 'Change legs quickly.', 'Keep your hips low.'],
+    mistake: 'Bouncing your hips up and down.', easier: 'Step instead of running.', harder: 'Go faster.' },
+  { id: 'cal-bird-dog', title: 'Bird dog', category: 'calisthenics', level: 0, area: 'core', rest: 20, move: 'birdDog', measure: 'reps', rule: { sets: 2, amount: 8, days: 3 }, perSide: true, loads: ['wrist'],
+    setup: 'Hands under your shoulders and knees under your hips.', cues: ['Reach one arm forward and the opposite leg back.', 'Keep your hips level.', 'Hold for a second, then change.'],
+    mistake: 'Lifting the leg too high and arching your back.', easier: 'Move only the leg.', harder: 'Hold for three seconds.' },
+  { id: 'cal-jumping-jack', title: 'Jumping jack', category: 'calisthenics', level: 0, kind: 'cardio', rest: 20, move: 'jumpingJack', measure: 'hold', rule: { sets: 3, amount: 40, days: 3 }, loads: ['ankle', 'knee'],
+    setup: 'Stand with your feet together and your arms at your sides.', cues: ['Jump your feet out and lift your arms.', 'Land softly.', 'Jump back and keep a steady beat.'],
+    mistake: 'Landing on stiff legs.', easier: 'Step out instead of jumping.', harder: 'Go faster.' },
+  { id: 'cal-high-knees', title: 'High knees', category: 'calisthenics', level: 0, kind: 'cardio', rest: 30, move: 'highKnees', measure: 'hold', rule: { sets: 3, amount: 30, days: 3 }, loads: ['ankle', 'knee'],
+    setup: 'Stand tall with room around you.', cues: ['Run on the spot.', 'Lift your knees to hip height.', 'Move your arms with your legs.'],
+    mistake: 'Leaning back.', easier: 'March instead.', harder: 'Go faster.' },
   // Strength
   { id: 'str-goblet-squat', title: 'Goblet squat', category: 'strength', level: 0, area: 'legs', move: 'gobletSquat', measure: 'reps', weighted: true, rule: { sets: 3, amount: 10, days: 3 }, needs: 'weights', loads: ['knee', 'hip'],
     setup: 'Hold one dumbbell upright against your chest. Feet a little wider than your hips.', cues: ['Sit down between your knees.', 'Keep your chest up.', 'Push the floor away.'],
@@ -70,10 +131,10 @@ const ENTRIES: Entry[] = [
   { id: 'str-back-squat', title: 'Back squat', category: 'strength', level: 2, area: 'legs', move: 'squat', measure: 'reps', weighted: true, rule: { sets: 3, amount: 5, days: 3 }, needs: 'weights', loads: ['knee', 'hip', 'back'],
     setup: 'Rest the bar across your upper back, not on your neck. Set the safety bars just below your lowest point.', cues: ['Take a full breath first.', 'Hips and knees bend together.', 'Drive up through your whole foot.'],
     mistake: 'Letting the knees fall inward.', easier: 'Do goblet squats.', harder: 'Add 2.5 kg when every rep is clean.', caution: 'Use safety bars, or have someone beside you.' },
-  { id: 'str-romanian', title: 'Romanian deadlift', category: 'strength', level: 1, area: 'legs', move: 'hinge', measure: 'reps', weighted: true, rule: { sets: 3, amount: 8, days: 3 }, needs: 'weights', loads: ['back', 'hip'],
+  { id: 'str-romanian', title: 'Romanian deadlift', category: 'strength', level: 1, area: 'legs', move: 'deadlift', measure: 'reps', weighted: true, rule: { sets: 3, amount: 8, days: 3 }, needs: 'weights', loads: ['back', 'hip'],
     setup: 'Stand tall with the weight against your thighs and your knees slightly bent.', cues: ['Push your hips back.', 'Slide the weight down your legs.', 'Stop when your back wants to round.'],
     mistake: 'Bending the knees more and more instead of the hips.', easier: 'Practise with a stick along your back.', harder: 'Do it on one leg.', caution: LIFT },
-  { id: 'str-deadlift', title: 'Deadlift', category: 'strength', level: 2, area: 'legs', move: 'hinge', measure: 'reps', weighted: true, rule: { sets: 3, amount: 5, days: 3 }, needs: 'weights', loads: ['back', 'hip', 'knee'],
+  { id: 'str-deadlift', title: 'Deadlift', category: 'strength', level: 2, area: 'legs', move: 'deadlift', measure: 'reps', weighted: true, rule: { sets: 3, amount: 5, days: 3 }, needs: 'weights', loads: ['back', 'hip', 'knee'],
     setup: 'The bar starts over the middle of your feet. Hold it just outside your legs.', cues: ['Pull the slack out of the bar.', 'Push the floor away.', 'Finish tall, without leaning back.'],
     mistake: 'Jerking the bar off the floor with a round back.', easier: 'Start with the bar on blocks.', harder: 'Add 2.5 kg when every rep is clean.', caution: LIFT },
   { id: 'str-bench', title: 'Bench press', category: 'strength', level: 1, area: 'push', move: 'bench', measure: 'reps', weighted: true, rule: { sets: 3, amount: 8, days: 3 }, needs: 'weights', loads: ['shoulder', 'elbow', 'wrist'],
@@ -85,10 +146,10 @@ const ENTRIES: Entry[] = [
   { id: 'str-row', title: 'Bent-over row', category: 'strength', level: 1, area: 'pull', move: 'row', measure: 'reps', weighted: true, rule: { sets: 3, amount: 8, days: 3 }, needs: 'weights', loads: ['back', 'elbow'],
     setup: 'Push your hips back until your chest faces the floor. Let the weight hang.', cues: ['Keep your back long and still.', 'Pull your elbows to your hips.', 'Lower without dropping.'],
     mistake: 'Standing up a little on every rep.', easier: 'Row one dumbbell with a hand on a bench.', harder: 'Pause with the weight at your ribs.' },
-  { id: 'str-curl', title: 'Biceps curl', category: 'strength', level: 0, move: 'curl', measure: 'reps', weighted: true, rule: { sets: 3, amount: 10, days: 3 }, needs: 'weights', loads: ['elbow', 'wrist'],
+  { id: 'str-curl', title: 'Biceps curl', category: 'strength', level: 0, kind: 'pull', rest: 60, move: 'curl', measure: 'reps', weighted: true, rule: { sets: 3, amount: 10, days: 3 }, needs: 'weights', loads: ['elbow', 'wrist'],
     setup: 'Stand tall with your elbows at your sides and your palms forward.', cues: ['Keep your elbows still.', 'Curl without swinging.', 'Lower all the way.'],
     mistake: 'Using the back to swing the weight.', easier: 'Lean against a wall.', harder: 'Lower for four seconds.' },
-  { id: 'str-carry', title: 'Farmer’s carry', category: 'strength', level: 0, move: 'carry', measure: 'distance', weighted: true, rule: { sets: 3, amount: 40, days: 3 }, needs: 'weights', loads: ['back', 'shoulder', 'wrist'],
+  { id: 'str-carry', title: 'Farmer’s carry', category: 'strength', level: 0, kind: 'legs', move: 'carry', measure: 'distance', weighted: true, rule: { sets: 3, amount: 40, days: 3 }, needs: 'weights', loads: ['back', 'shoulder', 'wrist'],
     setup: 'Hold the same weight in each hand. Full water cans work well.', cues: ['Stand as tall as you can.', 'Take short, quiet steps.', 'Keep your shoulders level.'],
     mistake: 'Leaning to one side.', easier: 'Walk a shorter way.', harder: 'Carry a weight on one side only.' },
   // Skating
@@ -133,8 +194,20 @@ const ENTRIES: Entry[] = [
   { id: 'mob-leg-swing', title: 'Leg swing', category: 'mobility', level: 0, area: 'mobility', move: 'swing', measure: 'reps', rule: { sets: 2, amount: 12, days: 3 }, perSide: true, loads: ['hip'],
     setup: 'Stand next to a wall and hold it lightly. Good before running and skating.', cues: ['Stay tall.', 'Swing from the hip.', 'Let the height grow slowly.'],
     mistake: 'Throwing the leg and bending the back.', easier: 'Make small swings.', harder: 'Let go of the wall.' },
+  { id: 'mob-cat-cow', title: 'Cat and cow', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'catCow', measure: 'reps', rule: { sets: 1, amount: 10, days: 3 }, loads: [],
+    setup: 'Hands under your shoulders and knees under your hips.', cues: ['Breathe out and round your back.', 'Breathe in and lift your chest.', 'Move slowly from one to the other.'],
+    mistake: 'Rushing. One breath for each move.', easier: 'Make the movement smaller.', harder: 'Pause at both ends.' },
+  { id: 'mob-cobra', title: 'Cobra', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'cobra', measure: 'hold', rule: { sets: 2, amount: 25, days: 3 }, loads: ['back'],
+    setup: 'Lie on your stomach with your hands under your shoulders.', cues: ['Push up gently and keep your hips down.', 'Pull your shoulders away from your ears.', 'Breathe into your chest.'],
+    mistake: 'Pushing into pain in your lower back.', easier: 'Stay on your forearms.', harder: 'Straighten your arms more.' },
+  { id: 'mob-down-dog', title: 'Downward dog', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'downDog', measure: 'hold', rule: { sets: 2, amount: 30, days: 3 }, loads: ['wrist', 'shoulder'],
+    setup: 'From hands and knees, lift your hips up and back.', cues: ['Push the floor away.', 'Bend your knees if your back rounds.', 'Let your head hang.'],
+    mistake: 'Forcing your heels to the floor.', easier: 'Keep your knees bent.', harder: 'Straighten your legs.' },
+  { id: 'mob-child-pose', title: 'Child’s pose', category: 'mobility', level: 0, area: 'mobility', rest: 10, move: 'childPose', measure: 'hold', rule: { sets: 1, amount: 45, days: 3 }, loads: [],
+    setup: 'Kneel, sit back on your heels and reach forward.', cues: ['Rest your forehead on the floor.', 'Reach your hands away from you.', 'Breathe slowly.'],
+    mistake: 'Holding your breath.', easier: 'Put a pillow under your hips.', harder: 'Walk your hands to each side.' },
   // Balance and coordination
-  { id: 'bal-rope', title: 'Skipping rope', category: 'balance', level: 0, area: 'balance', move: 'hop', measure: 'hold', rule: { sets: 3, amount: 60, days: 3 }, loads: ['ankle', 'knee'],
+  { id: 'bal-rope', title: 'Skipping rope', category: 'balance', level: 0, kind: 'cardio', area: 'balance', move: 'hop', measure: 'hold', rule: { sets: 3, amount: 60, days: 3 }, loads: ['ankle', 'knee'],
     setup: 'Stand on the middle of the rope. The handles should reach your armpits.', cues: ['Turn the rope from your wrists.', 'Jump only a few centimetres.', 'Land on the balls of your feet.'],
     mistake: 'Jumping too high.', easier: 'Jump without a rope, with the same rhythm.', harder: 'Change feet on every turn.' },
   { id: 'bal-juggle', title: 'Three-ball juggle', category: 'balance', level: 1, skill: true, move: 'juggle', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 6, days: 3 }, loads: [],
@@ -184,7 +257,7 @@ export type OwnExercise = {
 export type SkillGoal = { step_id: string; rule: Rule };
 
 const moveFor = (own: OwnExercise): Step['move'] =>
-  own.category === 'calisthenics' || own.category === 'strength' ? 'stand' : own.category === 'skating' ? (own.is_skill ? 'ollie' : 'skate') : own.category === 'mobility' ? 'reach'
+  own.category === 'calisthenics' || own.category === 'strength' ? 'flex' : own.category === 'skating' ? (own.is_skill ? 'ollie' : 'skate') : own.category === 'mobility' ? 'reach'
     : own.category === 'flexibility' ? 'fold' : own.category === 'balance' ? 'balance' : CATEGORIES.find((c) => c.id === own.category)!.move;
 
 export type Library = {

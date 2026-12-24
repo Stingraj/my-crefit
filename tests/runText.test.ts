@@ -1,20 +1,17 @@
-import { STANDARD } from '@/content/library';
 import type { Profile, TrainingSet } from '@/db/repo';
 import { addDays, type Day } from '@/domain/dates';
 import { usualDays, type RunPlan } from '@/domain/runPlan';
 import { amountText, challengeLine, challengeTitle, comingDay, daysProblem, planChange, runStatus, todayCard } from '@/domain/runText';
 import { formatKm } from '@/domain/running';
-import type { History } from '@/domain/today';
 
-import { EMPTY_SET, PROFILE } from './support/db';
+import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
 const START = '2026-03-02'; // a Monday
 let n = 0;
 const km = (day: Day, distance: number): TrainingSet => ({ ...EMPTY_SET, id: `x${++n}`, session_id: `s${n}`, position: 0, step_id: 'run-easy', day, metres: distance * 1000 });
 const plan = (change: Partial<RunPlan> = {}): RunPlan => ({ id: 'plan', race: '10k', started_on: START, schedule: [{ from: START, days: [1, 3, 6], long: 6 }], ended_on: null, ...change });
-const profile: Profile = { id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, ...PROFILE };
 const card = (today: Day, sets: TrainingSet[] = [], change: Partial<Profile> = {}, plans = [plan()]) =>
-  todayCard({ profile: { ...profile, ...change }, checks: [], sessions: [], sets, library: STANDARD, today, running: { plans, goals: [], challenges: [], shoes: [] } } satisfies History);
+  todayCard({ ...EMPTY_HISTORY, profile: { ...SAVED_PROFILE, ...change }, sets, today, running: { ...EMPTY_HISTORY.running, plans } });
 
 describe('the run on the Today screen', () => {
   it('names today’s run and the week', () => {

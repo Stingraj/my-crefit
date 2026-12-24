@@ -6,7 +6,7 @@ import { WeekdayPicker } from '@/components/WeekdayPicker';
 import { RACES, type RaceId } from '@/content/runPlans';
 import { getRepo } from '@/db';
 import { space } from '@/design/tokens';
-import { Button, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { Button, Card, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { addDays, weekOf, type Day } from '@/domain/dates';
 import { currentPlan, firstDay, pausedBy, placeWeek, planState, usualDays, withDays, type RunPlan } from '@/domain/runPlan';
 import { comingDay, daysProblem, shortDate, weekday, workoutText } from '@/domain/runText';
@@ -83,8 +83,8 @@ function Form({ history }: { history: History }) {
 
       {preview ? (
         <Section title={same ? 'This week' : 'Your first full week'}>
-          {(same ? preview.runs.map((r) => ({ name: weekday(r.day), workout: r.workout })) : placeWeek(RACES[race].weeks[0]!, days, long).map((r) => ({ name: weekday(addDays(monday, r.weekday)), workout: r.workout })))
-            .map(({ name, workout }, i, all) => <Row key={name} title={name} detail={`${workoutText(workout)}. ${workout.how}`} last={i === all.length - 1} />)}
+          <Card style={{ paddingVertical: space.xs }}>{(same ? preview.runs.map((r) => ({ name: weekday(r.day), workout: r.workout })) : placeWeek(RACES[race].weeks[0]!, days, long).map((r) => ({ name: weekday(addDays(monday, r.weekday)), workout: r.workout })))
+            .map(({ name, workout }, i, all) => <Row key={name} title={name} detail={`${workoutText(workout)}. ${workout.how}`} last={i === all.length - 1} />)}</Card>
           <Text style={{ marginTop: space.m }}>{same ? (later ? 'The days you chose begin next Monday. ' : '') : `Your first run is ${comingDay(preview.runs[0]!.day, today)}. `}With every week done, you finish on {shortDate(preview.finish)}.</Text>
           {paused ? <Text style={{ marginTop: space.s }}>{paused.text} The plan stays paused until that has changed.</Text> : null}
         </Section>

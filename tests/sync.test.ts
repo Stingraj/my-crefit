@@ -170,6 +170,33 @@ describe('sync', () => {
     expect(currentPlan((await b.repo.running()).plans)).toBeNull();
   });
 
+  it('syncs the numbers of a run, but never where it was', async () => {
+    const server = fakeServer();
+    const [a, b] = [await phone(server), await phone(server)];
+    await a.repo.saveProfile(PROFILE);
+    const start = a.clock.now.getTime();
+    await a.repo.startTrack('run', 'run-easy');
+    await a.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
+    await a.sync(); // In the middle of the run.
+    a.clock.now = new Date(start + 400_000);
+    const session = await a.repo.finishTrack('Easy run', true);
+    await a.sync();
+    const everything = JSON.stringify(SYNCED_TABLES.map((name) => [...server.table(name).values()]));
+    expect(everything).not.toMatch(/latitude|17\.38|78\.48/);
+    await b.sync();
+    expect(await b.repo.outings()).toEqual(await a.repo.outings());
+    expect((await b.repo.outings())[0]!.splits).toHaveLength(1);
+    expect(await b.repo.shapes()).toEqual({});
+
+    b.clock.now = new Date(start + 900_000);
+    await b.repo.deleteSession(session);
+    await b.sync();
+    await a.sync();
+    await a.repo.dropLooseRoutes();
+    expect(await a.repo.outings()).toEqual([]);
+    expect(await a.repo.shapes()).toEqual({}); // Deleting the run on one phone also removes its route on the other.
+  });
+
   it('keeps working when a newer app version stores more than this one knows', async () => {
     const server = fakeServer();
     const a = await phone(server);
