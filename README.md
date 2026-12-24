@@ -98,6 +98,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/combos.js` | Combining things from an idea to a record, the record book, the whole body, Mo's answers about them, and a narrow phone in the dark. All without internet | The same |
 | `node e2e/yoga.js` | A yoga session from start to finish, the Yoga page, yoga in the chat, and yoga with a sore knee or calf | The same |
 | `node e2e/session.js` | Doing sets: the timer that saves by itself, the rest, correcting a set, Mo's voice, a reload in between, and a small phone in the dark with less motion | The same |
+| `node e2e/camera.js` | Counting with the camera: the guide, the live count, the voice, saving, correcting, no permission, and the Body Check. A browser has no body model, so it plays back joints from real videos. It says nothing about a phone's camera | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
@@ -121,7 +122,7 @@ For `account.js` and `friends.js`, `.env.local` points to the local Supabase; `n
 | `src/db` | Storage on the phone |
 | `src/sync` | Accounts and the copy in Supabase |
 | `src/social` | Friends: what the screens ask the server |
-| `src/device` | Location, and the camera and GPS checks |
+| `src/device` | Location, the camera that finds joints, and the check for both |
 | `src/map` | The map. Only `RouteMap.tsx` and `cache.ts` know the map service, so it can be replaced there |
 | `supabase/migrations` | The database and its access rules |
 | `supabase/functions/coach` | Optional AI answers. Runs on the server |

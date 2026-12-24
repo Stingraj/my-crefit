@@ -9,7 +9,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Area | What you can do |
 |---|---|
 | Setup | Eight short questions: name, goals, experience, time, equipment, food, body, pain and health |
-| Body Check | Eleven tests with a timer, by hand. Gives a level in eight areas and your two weakest links, and compares left and right |
+| Body Check | Eleven tests with a timer, by hand. The camera can count the push-ups and time the plank. Gives a level in eight areas and your two weakest links, and compares left and right |
 | Today | One message from Mo, today's plan with a button that starts it at once, quick start for a run and a skate or walk, one card for training, food, water and sleep, and the week. A glass of water is one tap. The plus button logs anything in two taps |
 | Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
@@ -70,6 +70,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Reminders | Profile, then Reminders. Turn on one, allow notifications, and set the training time a few minutes ahead. It should come with the app closed, open the right screen when you tap it, and stay away on a day you already trained, on a rest day, and while you are recording. The rules are tested, but a browser can’t show reminders |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
+| Counting with the camera (beta) | Start a workout with push-ups, squats or a plank, then "Use the camera". Count along and correct the number if it is wrong. It counted well in test videos, but nobody has trained with it on a phone. [CAMERA.md](CAMERA.md) has the numbers |
 | A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
 | A run after closing the app | Start a run, swipe the app away, walk on for a few minutes, open it again. The run should still be recording. Some phones (Xiaomi, Oppo, Vivo and others) stop apps to save battery. Then MOTION says when it stopped |
 | The voice | Start a run with music on and lock the phone. After each kilometre you should hear your time and pace. On an iPhone, and on Android after swiping the app away, it may stay silent |
@@ -77,13 +78,11 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | The map | It should follow you, and look right in light and dark |
 | Sharing a picture | Open a finished run, then "Share as image", then "Share". The list of apps should open with a complete picture in the same letters as on the page |
 
-The camera check does not count reps.
-
 ## Not built yet
 
 | Phase | What |
 |---|---|
-| 4 | Counting reps with the camera, camera Body Check, form feedback |
+| 4 | Counting pull-ups and lunges with the camera, and the other nine tests of the Body Check. More tips on form than depth, straight arms and the line of a plank |
 | 5 | Cooking steps, foods you want to avoid, ordering from a shop inside the app, logging with a barcode or a photo |
 | 6 | 75 Hard with its exact official rules. The ready 75-day challenge is our own, lighter version. Reminders for meals and for practising a skill |
 | 7 | Weekly plans for strength, trick video library, health data |

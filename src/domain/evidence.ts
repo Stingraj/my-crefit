@@ -9,9 +9,11 @@ export type SetEntry = {
   attempts: number | null; successes: number | null; weight_kg: number | null;
   /** Rest taken before this set, when the rest timer ran. */
   rest_seconds: number | null;
+  /** What the camera counted: reps, or seconds of a hold. Null without the camera. Stays as it was when the set is corrected, so its mistakes can be seen. */
+  camera_count: number | null;
 };
 
-export const EMPTY_SET: Omit<SetEntry, 'step_id' | 'day'> = { reps: null, seconds: null, metres: null, attempts: null, successes: null, weight_kg: null, rest_seconds: null };
+export const EMPTY_SET: Omit<SetEntry, 'step_id' | 'day'> = { reps: null, seconds: null, metres: null, attempts: null, successes: null, weight_kg: null, rest_seconds: null, camera_count: null };
 
 /** The parts of an exercise that decide how its sets are counted. */
 export type Measured = Pick<Exercise, 'id' | 'measure' | 'rule' | 'perSide' | 'weighted'>;
