@@ -4,6 +4,7 @@ import type { TrainingSet } from '@/db/repo';
 import { finishedChallenges } from './challenge';
 import { addDays, daysBetween, weekOf, type Day } from './dates';
 import { beats, bestOf, qualifyingDays, type Best } from './evidence';
+import { isWholeRun, proof } from './outings';
 import { sleepMinutes, toMinutes, type Night } from './sleep';
 import { trainedDays, type History } from './today';
 
@@ -98,7 +99,7 @@ export function achievements(h: History): Achievement[] {
   const daysOf = (test: (set: TrainingSet) => boolean) => unique(h.sets.filter(test).map((x) => x.day));
   const byStep = new Map<string, TrainingSet[]>();
   for (const set of h.sets) { const mine = byStep.get(set.step_id); if (mine) mine.push(set); else byStep.set(set.step_id, [set]); }
-  const provenOn = (step: Parameters<typeof qualifyingDays>[0]) => { const mine = byStep.get(step.id); return mine ? qualifyingDays(step, mine)[step.rule.days - 1] ?? null : null; };
+  const provenOn = ({ id }: { id: string }) => { const step = library.find(id)!, mine = isWholeRun(step) ? proof(step, h.sets, library) : byStep.get(id); return mine ? qualifyingDays(step, mine)[step.rule.days - 1] ?? null : null; };
   const steps = library.ladders.flatMap((l) => l.steps.flatMap((x) => provenOn(x) ?? [])).sort();
   const paths = library.ladders.flatMap((l) => provenOn(l.steps[4]) ?? []).sort();
   const records = recordDays(h.sets, library);
