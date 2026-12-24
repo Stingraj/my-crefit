@@ -72,6 +72,7 @@
         "MOTION uses the camera to track your joints and count reps. Video is analysed on your phone and is not saved unless you choose to."
       ],
       "expo-sharing",
+      "@maplibre/maplibre-react-native",
       [
         "expo-image-picker",
         {

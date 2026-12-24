@@ -19,6 +19,7 @@ export default function ProfileScreen() {
   const account = useAccount();
   const [look, setLook] = useSetting('appearance', 'system');
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [sampleFailed, setSampleFailed] = useState(false);
   if (!profile) return <Waiting error={error} retry={retry} />;
 
   const save = async () => {
@@ -27,6 +28,10 @@ export default function ProfileScreen() {
   };
   const wipe = async () => {
     if (await confirm('Delete everything on this phone?', 'Your profile, Body Checks, training, own exercises, notes, runs and videos are deleted. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
+  };
+  const openSample = async () => {
+    setSampleFailed(false);
+    try { router.navigate(`/run/${await (await getRepo()).openSampleRun()}`); } catch { setSampleFailed(true); }
   };
   const signedIn = !!account.email;
 
@@ -56,11 +61,11 @@ export default function ProfileScreen() {
         {signedIn ? null : <Button kind="danger" title="Delete everything on this phone" onPress={() => void wipe()} />}
       </Section>
 
-      {Platform.OS === 'web' ? null : (
-        <Section title="Phone check">
-          <Row title="Test camera and GPS" detail="See whether this phone is ready for the next versions" onPress={() => router.push('/device-check')} last />
-        </Section>
-      )}
+      <Section title="Coming next">
+        {Platform.OS === 'web' ? null : <Row title="Test camera and GPS" detail="See whether this phone is ready for the next versions" onPress={() => router.push('/device-check')} />}
+        <Row title="Open the sample run" detail="See the page that a finished run will get" onPress={() => void openSample()} last />
+        {sampleFailed ? <Text kind="small" tone="error" accessibilityLiveRegion="polite">The sample run didn’t open. Check that your phone has free space, then try again.</Text> : null}
+      </Section>
     </Screen>
   );
 }

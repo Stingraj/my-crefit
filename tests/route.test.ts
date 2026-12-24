@@ -1,6 +1,6 @@
 import { SAMPLE_RUN } from '@/content/sampleRun';
 import { fitRoute, linePath } from '@/domain/mapView';
-import { distances, heightSeries, HIDDEN_METRES, paceSeries, splits, summary, trimEnds, type RoutePoint } from '@/domain/route';
+import { axis, distances, heightSeries, HIDDEN_METRES, paceSeries, splits, summary, trimEnds, type RoutePoint } from '@/domain/route';
 
 const METRES_PER_DEGREE = (Math.PI / 180) * 6_371_000;
 
@@ -120,6 +120,20 @@ describe('pace', () => {
     expect(splits(still)).toEqual([]);
     expect(summary(still)).toEqual({ metres: 0, seconds: 120, pace: null, climb: 0 });
     expect(summary([])).toEqual({ metres: 0, seconds: 0, pace: null, climb: null });
+  });
+});
+
+describe('the scale beside a chart', () => {
+  it('has round steps around all values', () => {
+    expect(axis([318, 366], [5, 10, 15, 30, 60])).toEqual([315, 330, 345, 360, 375]);
+    expect(axis([898.2, 921.7], [5, 10, 20, 50])).toEqual([890, 900, 910, 920, 930]);
+  });
+  it('still has height when every value is the same', () => {
+    expect(axis([900, 900], [5, 10])).toEqual([900, 905]);
+  });
+  it('never has more than six lines, however far the values are apart', () => {
+    expect(axis([0, 4000], [5, 10]).length).toBeLessThanOrEqual(6);
+    expect(axis([0, 4000], [5, 10]).at(-1)).toBeGreaterThanOrEqual(4000);
   });
 });
 

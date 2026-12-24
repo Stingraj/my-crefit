@@ -124,3 +124,12 @@ export function splits(points: readonly RoutePoint[]): Split[] {
   if (full.length > 1) full.reduce((best, r) => (r.pace < best.pace ? r : best)).fastest = true;
   return rows;
 }
+
+/** Round values for the lines behind a chart, from below the smallest value to above the largest. */
+export function axis(values: readonly number[], sizes: readonly number[]): number[] {
+  const low = Math.min(...values), high = Math.max(...values);
+  const lines = (size: number) => Math.max(1, Math.ceil(high / size) - Math.floor(low / size));
+  let size = sizes.find((s) => lines(s) <= 4) ?? sizes.at(-1)!;
+  while (lines(size) > 5) size *= 2;
+  return Array.from({ length: lines(size) + 1 }, (_, i) => (Math.floor(low / size) + i) * size);
+}

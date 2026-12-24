@@ -282,7 +282,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async openSampleRun(): Promise<string> {
       let id = '';
       await db.transaction(async (tx) => {
-        const [existing] = await tx.all<{ id: string }>('SELECT id FROM runs WHERE sample = 1 LIMIT 1', []);
+        const [existing] = await tx.all<{ id: string }>('SELECT id FROM runs WHERE sample = 1 LIMIT 1');
         id = existing?.id ?? tools.newId();
         if (existing) return;
         const started = new Date(now().getTime() - SAMPLE_RUN.points.at(-1)!.t * 1000);
