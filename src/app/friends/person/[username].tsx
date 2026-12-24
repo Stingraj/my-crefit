@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ActivityCard, Failed, Loading } from '@/components/friends/parts';
@@ -13,6 +14,7 @@ export default function PersonScreen() {
   const { social, me } = useFriends();
   const today = useToday();
   const { busy, failed, act } = useAction();
+  const [wait, setWait] = useState(false);
   const { data, error, reload } = useServer(async () => {
     const person = await social.find(username);
     return { person, shared: person ? await social.feed({ person: person.user_id }) : [] };
@@ -23,10 +25,10 @@ export default function PersonScreen() {
 
   const { user_id: id, name } = person;
   const change = (work: () => Promise<unknown>) => void act(async () => { await work(); await reload(); });
-  const leave = async () => { if (await confirm(`Stop following ${name}?`, 'To follow again, you have to ask again.', 'Stop following')) change(() => social.unfollow(id)); };
-  const remove = async () => { if (await confirm(`Remove ${name} as a follower?`, 'They can’t see what you share any more. They aren’t told.', 'Remove')) change(() => social.remove(id)); };
+  const leave = async () => { if (await confirm(`Stop following ${name}?`, 'To follow again, you have to ask again. Your kudos and comments there are deleted.', 'Stop following')) change(() => social.unfollow(id)); };
+  const remove = async () => { if (await confirm(`Remove ${name} as a follower?`, 'They can’t see what you share any more, and their kudos and comments on it are deleted. They aren’t told.', 'Remove')) change(() => social.remove(id)); };
   const block = async () => {
-    if (!await confirm(`Block ${name}?`, 'You stop following each other and can’t see each other anywhere in Friends. Kudos and comments between you are deleted. They aren’t told.', 'Block')) return;
+    if (!await confirm(`Block ${name}?`, 'You stop following each other and can’t see each other anywhere in Friends. Kudos and comments between you are deleted. They aren’t told. If you report them later, the report still holds what they wrote to you.', 'Block')) return;
     if (await act(() => social.block(id))) router.dismissTo('/friends?view=people');
   };
   const cards = shared.map((activity) => <ActivityCard key={activity.id} activity={activity} today={today} person={false} />);
@@ -54,7 +56,8 @@ export default function PersonScreen() {
             </View>
           </Card>
         ) : null}
-        {person.status === null ? <><Text tone="soft">You see what {name} shares after they approve you.</Text><Button kind={person.follower === 'pending' ? 'quiet' : 'primary'} title="Ask to follow" busy={busy} onPress={() => change(() => social.request(id))} /></>
+        {wait && person.status === null ? <Text tone="soft" accessibilityLiveRegion="polite">{name} said no to your last request. You can ask again after 30 days.</Text>
+          : person.status === null ? <><Text tone="soft">You see what {name} shares after they approve you.</Text><Button kind={person.follower === 'pending' ? 'quiet' : 'primary'} title="Ask to follow" busy={busy} onPress={() => change(async () => setWait(await social.request(id) === 'wait'))} /></>
           : person.status === 'pending' ? <><Text tone="soft">Waiting for {name} to approve you.</Text><Button kind="quiet" title="Take back my request" busy={busy} onPress={() => change(() => social.unfollow(id))} /></>
             : <Button kind="quiet" title="Stop following" busy={busy} onPress={() => void leave()} />}
       </View>

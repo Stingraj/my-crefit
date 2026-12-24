@@ -1,9 +1,21 @@
 import * as Speech from 'expo-speech';
 
 import { getRepo } from '@/db';
-import { readSetting } from '@/db/settings';
+import { getSetting, readSetting, useSetting } from '@/db/settings';
 import { extend, newTrace, splitsOf, type Trace } from '@/domain/track';
 import { sayKilometre } from '@/domain/voice';
+
+/** Whether the coach speaks during a workout. Off until someone turns it on, because a phone that talks by itself is a surprise. The voice for each kilometre has its own switch. */
+export const useVoice = () => useSetting('workout_voice', false);
+
+/** Says something during a workout. What is new cuts off what is old. */
+export function say(text: string) {
+  if (!getSetting('workout_voice', false)) return;
+  void Speech.stop();
+  Speech.speak(text, { language: 'en-IN' });
+}
+
+export const hush = () => { void Speech.stop(); };
 
 /** A kilometre that lies further back than this is old news. */
 const FRESH = 60_000;
@@ -13,9 +25,9 @@ let heard: { key: string; trace: Trace; after: number } | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Says the time and pace of each full kilometre, once. Called after positions were saved, also without any screen. */
-export const sayKilometres = () => (queue = queue.then(say).catch(() => undefined));
+export const sayKilometres = () => (queue = queue.then(sayNew).catch(() => undefined));
 
-async function say() {
+async function sayNew() {
   const repo = await getRepo();
   const track = await repo.track();
   if (!track) { heard = null; return; }

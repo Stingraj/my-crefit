@@ -45,11 +45,12 @@ export default function AddFood() {
   const undo = async () => { if (!added) return; try { await (await getRepo()).deleteMeal(added.id); setAdded(null); } catch { setFailed(true); } };
   const item = (food: BookFood) => {
     const n = portion(food), x = asMeal(food, slot, n);
+    const line = `${n === 1 ? `${food.serving}, ` : sayServings(n)}${amount(x.kcal)} kcal, ${Math.round(x.protein)} g protein`;
     return (
       <View key={food.id} style={[styles.item, { backgroundColor: theme.card, borderColor: theme.track }]}>
-        <Press label={`${food.name}, ${food.serving}, ${food.kcal} kcal`} onPress={() => { setServings(n); setChosen(food); setShown(true); }} style={{ flex: 1 }} inner={styles.open}>
+        <Press label={`${food.name}, ${line}`} onPress={() => { setServings(n); setChosen(food); setShown(true); }} style={{ flex: 1 }} inner={styles.open}>
           <FoodIcon look={food.look} size={50} />
-          <View style={{ flex: 1 }}><Text kind="strong">{food.name}</Text><Text kind="small" tone="soft">{n === 1 ? `${food.serving}, ` : sayServings(n)}{amount(x.kcal)} kcal, {Math.round(x.protein)} g protein</Text></View>
+          <View style={{ flex: 1 }}><Text kind="strong">{food.name}</Text><Text kind="small" tone="soft">{line}</Text></View>
         </Press>
         <QuickAdd label={`Log ${food.name} now`} onPress={() => void save(food, n)} />
       </View>

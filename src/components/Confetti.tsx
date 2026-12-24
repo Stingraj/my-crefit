@@ -1,36 +1,50 @@
-import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
+import { useEffect, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { useTheme } from '@/design/theme';
 
-const COUNT = 26;
-/** Looks random and is the same every time. */
-const noise = (n: number) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+const PIECES = 26;
+const MS = 1900;
+/** The same burst every time, but it looks like chance. */
+const spread = (i: number, salt: number) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x); };
 
-/** Falls once, and not at all when the phone asks for less motion. */
-export function Confetti({ width, height, delay = 150 }: { width: number; height: number; delay?: number }) {
-  const still = useReducedMotion();
+/** One short burst from `top`, when something is done or earned. It lies above everything, takes no touches, and stays away when someone wants less motion. */
+export function Confetti({ top = 210 }: { top?: number }) {
   const theme = useTheme();
-  const fall = useSharedValue(0);
-  useEffect(() => { if (!still) fall.set(withDelay(delay, withTiming(1, { duration: 2600, easing: Easing.linear }))); }, [still, fall, delay]);
-  if (still) return null;
-  const colors = [theme.accent, theme.hue.sleep.main, theme.hue.water.main, theme.hue.food.main, theme.amber];
+  const { width } = useWindowDimensions();
+  const still = useReducedMotion();
+  const time = useSharedValue(0);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    if (still) return;
+    time.set(withTiming(1, { duration: MS, easing: Easing.linear }));
+    const end = setTimeout(() => setOver(true), MS + 200);
+    return () => clearTimeout(end);
+  }, [still, time]);
+  if (still || over) return null;
+  const colors = [theme.accent, theme.hue.water.main, theme.amber, theme.hue.sleep.main, theme.hue.food.main];
   return (
-    <View pointerEvents="none" aria-hidden accessible={false} importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-      {Array.from({ length: COUNT }, (_, i) => <Piece key={i} n={i + 1} fall={fall} width={width} height={height} color={colors[i % colors.length]!} />)}
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} aria-hidden>
+      {Array.from({ length: PIECES }, (_, i) => <Piece key={i} i={i} time={time} color={colors[i % colors.length]!} width={Math.min(width, 560)} top={top} />)}
     </View>
   );
 }
 
-function Piece({ n, fall, width, height, color }: { n: number; fall: SharedValue<number>; width: number; height: number; color: string }) {
-  const x = noise(n) * width, start = noise(n + 50) * 0.35, sway = 10 + noise(n + 90) * 26, turns = 1 + noise(n + 130) * 3, size = 7 + noise(n + 170) * 6;
+function Piece({ i, time, color, width, top }: { i: number; time: SharedValue<number>; color: string; width: number; top: number }) {
+  const side = (spread(i, 1) - 0.5) * width * 1.1;
+  const up = 130 + spread(i, 2) * 150;
+  const turn = (spread(i, 3) - 0.5) * 900;
+  const size = 7 + spread(i, 4) * 6;
   const style = useAnimatedStyle(() => {
-    const t = Math.max(0, Math.min(1, (fall.get() - start) / (1 - start)));
+    const t = time.get();
+    // Thrown up from behind Mo, then falling, and gone before it is in the way.
     return {
-      opacity: t <= 0 || t >= 1 ? 0 : t > 0.8 ? (1 - t) * 5 : 1,
-      transform: [{ translateX: x + Math.sin(t * 9 + n) * sway }, { translateY: -20 + t * t * (height + 40) * 0.6 + t * (height + 40) * 0.4 }, { rotate: `${t * turns * 360}deg` }, { scaleX: Math.cos(t * turns * 8) }],
+      opacity: t <= 0 || t >= 1 ? 0 : Math.min(1, (1 - t) * 4),
+      transform: [{ translateX: side * (1 - (1 - t) * (1 - t)) }, { translateY: -up * 4 * t * (1 - t * 1.35) }, { rotate: `${turn * t}deg` }],
     };
   });
-  return <Animated.View style={[{ position: 'absolute', width: size, height: size * 1.5, borderRadius: 2, backgroundColor: color }, style]} />;
+  return <Animated.View style={[styles.piece, { top, left: width / 2 - size / 2, width: size, height: size * 0.6, backgroundColor: color }, style]} />;
 }
+
+const styles = StyleSheet.create({ piece: { position: 'absolute', borderRadius: 2 } });

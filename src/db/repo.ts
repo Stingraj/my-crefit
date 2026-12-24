@@ -3,12 +3,12 @@ import type { Day } from '@/domain/dates';
 import { toDay, weekOf } from '@/domain/dates';
 import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
 import type { ChallengeLog, DayChallenge, Tick } from '@/domain/challenge';
-import type { SharedCopy } from '@/domain/share';
 import { monthOf, type Challenge, type ChallengeKind } from '@/domain/rewards';
 import { withDays, type RunPlan } from '@/domain/runPlan';
 import { currentShoe, type DistanceGoal, type Shoe } from '@/domain/running';
 import type { Running } from '@/domain/today';
 import type { RaceId } from '@/content/runPlans';
+import type { SharedCopy } from '@/domain/share';
 import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
 import type { Recipe } from '@/content/foods';
 import type { OwnExercise, SkillGoal } from '@/content/library';
@@ -257,6 +257,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
       changed();
     },
+    async stopSharingAll() {
+      const at = now().toISOString();
+      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
+      changed();
+    },
 
     /** Exercises added while training. */
     async changePlan(id: string, plan: PlanItem[]) {
@@ -305,6 +310,15 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const id = await insert('training_sets', { ...set, day: session?.day ?? toDay(now()) });
       changed();
       return id;
+    },
+    /** Corrects the repetitions or seconds of a saved set. It adds to what is stored, so quick taps all count. */
+    async correctSet(id: string, by: { reps?: number; seconds?: number }) {
+      await db.transaction(async (tx) => {
+        const [set] = await tx.all<Pick<TrainingSet, 'reps' | 'seconds'>>('SELECT reps, seconds FROM training_sets WHERE id = ? AND deleted_at IS NULL', [id]);
+        if (!set) return;
+        await update('training_sets', id, { ...(by.reps && { reps: Math.max(1, (set.reps ?? 0) + by.reps) }), ...(by.seconds && { seconds: Math.max(1, (set.seconds ?? 0) + by.seconds) }) }, tx);
+      });
+      changed();
     },
     async deleteSet(id: string) {
       await db.transaction((tx) => removeSet(id, tx));

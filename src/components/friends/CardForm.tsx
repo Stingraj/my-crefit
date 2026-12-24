@@ -9,8 +9,9 @@ import { useAction } from '@/social/useSocial';
 import { Failed } from './parts';
 
 /** Choose or change the username and name that friends see. */
-export function CardForm({ social, start, title, action, onBack, onSaved }: {
+export function CardForm({ social, start, title, action, onBack, onSaved, leave }: {
   social: Social; start: { username: string; name: string }; title: string; action: string; onBack: () => void; onSaved: () => Promise<void> | void;
+  leave?: { ask: () => Promise<boolean>; go: () => Promise<void> };
 }) {
   const [username, setUsername] = useState(start.username);
   const [name, setName] = useState(start.name);
@@ -28,6 +29,7 @@ export function CardForm({ social, start, title, action, onBack, onSaved }: {
         <Field label="Username" value={username} onChangeText={(text) => { setUsername(text); setWrong(null); }} autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={21} hint="3 to 20 letters, numbers or underscores" error={wrong ?? undefined} />
         <Field label="Name" value={name} onChangeText={setName} maxLength={40} autoComplete="off" />
       </View>
+      {leave ? <Button kind="danger" style={{ marginTop: space.xxl }} title="Leave Friends" disabled={busy} onPress={() => void leave.ask().then((yes) => { if (yes) void act(leave.go); })} /> : null}
     </Screen>
   );
 }

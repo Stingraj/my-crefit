@@ -94,6 +94,9 @@ describe('the target follows training that was really done', () => {
   it('counts a workout by its time', () => {
     const work = history({ sessions: [session('w', 40)], sets: [set('w', 'push-2', { reps: 12 })] });
     expect(burnedOn(work, TODAY)).toBe(150); // 3.5 more than rest, 65 kg, 40 minutes
+    const by = (step: string) => burnedOn(history({ sessions: [session('w', 60)], sets: [set('w', step, { metres: 5000, seconds: 3600 })] }), TODAY);
+    expect(by('walk-easy')).toBe(165); // 2.5 more than rest, 65 kg, one hour
+    expect(by('ride-easy')).toBeGreaterThan(by('walk-easy'));
     const forgotten = history({ sessions: [session('w', 900)], sets: [set('w', 'push-2', { reps: 12 })] });
     expect(burnedOn(forgotten, TODAY)).toBeLessThanOrEqual(690); // A session left open is not a day of training.
   });

@@ -27,7 +27,7 @@ const toError = (error: unknown) => (error instanceof Error ? error : new Error(
 
 /** Says what to do about a request that failed. A code means that the server answered. */
 export const explain = (error: Error & { code?: string }) =>
-  (error.code ? 'The server couldn’t do this. Try again in a moment.' : 'No connection. Friends need the internet. Try again when you’re online.');
+  (error.message === 'Too many comments' ? 'That’s a lot of comments in a short time. Wait ten minutes, then go on.' : error.code ? 'The server couldn’t do this. Try again in a moment.' : 'No connection. Friends need the internet. Try again when you’re online.');
 
 /** Reads from the server each time the screen comes to the front or `key` changes. Keeps the last answer while it reads again. */
 export function useServer<T>(read: () => Promise<T>, key?: string | number): { data: T | undefined; error: Error | null; reload: () => Promise<void> } {

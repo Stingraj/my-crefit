@@ -34,11 +34,11 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
+  await phone.repo.saveShare(session, { day: '2026-03-04', title: 'Push', minutes: 1, results: [{ title: 'Push-up', detail: '12 reps', best: true }] });
   const dal = await phone.repo.saveOwnFood(null, { name: 'Family dal', serving: '1 bowl', slots: ['lunch'], portions: 4, kcal: null, protein: null, carbs: null, fat: null, price: null, recipe: [{ id: 'toor-dal', grams: 200 }] });
   await phone.repo.savePrice('rice', { pack: 5000, price: 275 });
   await phone.repo.replacePlan([{ day: '2026-03-05', meal: 'lunch', food_id: dal, servings: 1.5 }]);
   await phone.repo.markShopping('rice', 'have');
-  await phone.repo.saveShare(session, { day: '2026-03-04', title: 'Push', minutes: 1, results: [{ title: 'Push-up', detail: '12 reps', best: true }] });
   const start = phone.clock.now.getTime();
   await phone.repo.startTrack('run', 'run-easy');
   await phone.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));

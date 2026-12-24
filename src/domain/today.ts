@@ -308,19 +308,19 @@ export function sessionMinutes(session: Pick<Session, 'id' | 'started_at' | 'fin
 }
 
 /** What changed because of one session. Compares it with everything recorded before. */
-export function sessionReview(session: Session, sets: readonly TrainingSet[], library: Library): { id: string; title: string; detail: string; record: boolean }[] {
+export function sessionReview(session: Session, sets: readonly TrainingSet[], library: Library): { id: string; title: string; detail: string; record: boolean; first: boolean }[] {
   const mine = sets.filter((s) => s.session_id === session.id);
   const before = sets.filter((s) => s.session_id !== session.id && s.day <= session.day);
   return [...new Set(mine.map((s) => s.step_id))].map((id) => {
     const step = library.find(id);
     const count = mine.filter((s) => s.step_id === id).length;
     const amount = `${count} ${count === 1 ? 'set' : 'sets'}`;
-    if (!step) return { id, title: 'Unknown exercise', detail: amount, record: false };
+    if (!step) return { id, title: 'Unknown exercise', detail: amount, record: false, first: false };
     const now = bestOf(step, mine);
     const old = bestOf(step, before);
-    if (!now) return { id, title: step.title, detail: `${amount}, no clean one yet`, record: false };
-    if (old && beats(now, old)) return { id, title: step.title, detail: `New best: ${formatBest(step, now)}, up from ${old.weight || step.measure !== 'reps' ? formatBest(step, old) : old.amount}`, record: true };
-    return { id, title: step.title, detail: `${amount}, best ${formatBest(step, now)}${old ? '' : '. Your first record here'}`, record: false };
+    if (!now) return { id, title: step.title, detail: `${amount}, no clean one yet`, record: false, first: false };
+    if (old && beats(now, old)) return { id, title: step.title, detail: `New best: ${formatBest(step, now)}, up from ${old.weight || step.measure !== 'reps' ? formatBest(step, old) : old.amount}`, record: true, first: false };
+    return { id, title: step.title, detail: `${amount}, best ${formatBest(step, now)}${old ? '' : '. Your first record here'}`, record: false, first: !old };
   });
 }
 

@@ -1,6 +1,6 @@
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { dress } from '@/content/wardrobe';
 import { getRepo } from '@/db';
@@ -23,7 +23,6 @@ const MOST = 6;
 /** Celebrates what was earned since the last time, all of it at once. `quiet` holds it back while something else is going on. */
 export function Awards({ history, quiet }: { history: History; quiet: boolean }) {
   const theme = useTheme();
-  const { width, height } = useWindowDimensions();
   const focused = useIsFocused();
   const [seen, setSeen] = useSetting('seen_awards', NONE);
   const [list, setList] = useState<Achievement[]>([]);
@@ -49,7 +48,7 @@ export function Awards({ history, quiet }: { history: History; quiet: boolean })
   return (
     <Sheet open={open} onClose={close} title={list.length === 1 ? 'You earned something' : `You earned ${list.length} achievements`}>
       <View style={{ alignItems: 'center', gap: space.m }}>
-        <Confetti width={Math.min(width, 560) - 40} height={Math.min(420, height * 0.6)} />
+        <Confetti top={90} />
         <MoPicture move="cheer" size={130} />
         <View style={styles.medals}>
           {list.slice(0, MOST).map((a) => (

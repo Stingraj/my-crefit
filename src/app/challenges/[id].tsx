@@ -31,7 +31,7 @@ function talk(c: DayChallenge, s: ChallengeState): { text: string; move: MoveNam
 
 export default function ChallengeScreen() {
   const theme = useTheme();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: history, error, retry } = useHistory();
   const [shown, setShown] = useState<'today' | 'yesterday'>('today');
@@ -58,7 +58,7 @@ export default function ChallengeScreen() {
   };
 
   return (
-    <Screen onBack={goBack} top={<Hero move={says.move} mood={says.mood} height={210} />} over={state.status === 'done' ? <Confetti key={challenge.id} width={Math.min(width, 560)} height={height * 0.8} /> : undefined}>
+    <Screen onBack={goBack} top={<Hero move={says.move} mood={says.mood} height={210} />} over={state.status === 'done' ? <Confetti key={challenge.id} /> : undefined}>
       <Speech tail="none" style={{ marginTop: -space.xl }}><Text kind="strong" accessibilityLiveRegion="polite">{says.text}</Text></Speech>
       <Text kind="label" tone="soft" style={{ marginTop: space.l }}>{challenge.title}</Text>
       <Text kind="title">{state.status === 'done' ? `All ${challenge.days} days done` : state.status === 'stopped' ? `${state.count} of ${challenge.days} days` : `Day ${state.number} of ${challenge.days}`}</Text>

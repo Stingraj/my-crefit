@@ -40,12 +40,13 @@ export function WorkoutCard({ def, history }: { def: WorkoutDef; history: Histor
   const { plan, minutes } = buildWorkout(def, history);
   const kcal = planKcal(plan, latestWeight(history.weights), history.library);
   const facts = plan.length ? `${minutes} min, ${def.effort.toLowerCase()}${kcal ? `, about ${kcal} kcal` : ''}` : 'Needs equipment, or loads what hurts';
+  const about = def.about.match(/^.+?[.](?=\s|$)/)?.[0] ?? def.about;
   return (
-    <Press label={`${def.title}. ${facts}`} onPress={() => router.push(`/workout/${def.id}`)} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} inner={styles.card}>
+    <Press label={`${def.title}. ${about} ${facts}`} onPress={() => router.push(`/workout/${def.id}`)} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} inner={styles.card}>
       <View style={[styles.picture, { backgroundColor: focusTint(theme, def.focus) }]}><MoPicture move={def.move} size={86} /></View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text kind="heading">{def.title}</Text>
-        <Text kind="small" tone="soft">{def.about.match(/^.+?[.](?=\s|$)/)?.[0] ?? def.about}</Text>
+        <Text kind="small" tone="soft">{about}</Text>
         <Text kind="label" style={{ marginTop: 2 }}>{facts}</Text>
       </View>
     </Press>

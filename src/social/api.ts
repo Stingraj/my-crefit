@@ -59,6 +59,9 @@ export function createSocial(client: SupabaseClient, me: string) {
       return null;
     },
 
+    /** Deletes your username, and with it follows, what followers saw, kudos and comments. */
+    async leave() { await read(client.from('people').delete().eq('user_id', me)); },
+
     async find(typed: string): Promise<Found | null> {
       const username = cleanUsername(typed);
       if (!validUsername(username)) return null;
@@ -69,7 +72,8 @@ export function createSocial(client: SupabaseClient, me: string) {
       const from = (who: string) => follows.find((f) => f.follower_id === who)?.status ?? null;
       return { ...person, status: from(me), follower: from(id) };
     },
-    request: (person: string) => read<FollowStatus | 'not_found'>(client.rpc('request_follow', { person })),
+    /** `wait` when they said no less than 30 days ago. */
+    request: (person: string) => read<FollowStatus | 'not_found' | 'wait'>(client.rpc('request_follow', { person })),
     async accept(person: string) { await read(client.from('follows').update({ status: 'accepted' }).eq('follower_id', person).eq('followed_id', me)); },
     /** Says no to a request, or ends an approved one. */
     async remove(person: string) { await read(client.from('follows').delete().eq('follower_id', person).eq('followed_id', me)); },

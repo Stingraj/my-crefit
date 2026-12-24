@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -32,7 +32,10 @@ export default function Progress() {
   const { data: history, error, retry } = useHistory();
   const [period, setPeriod] = useState<Period>('week');
   const [back, setBack] = useState(0);
-  const [metric, setMetric] = useState<Metric>('training');
+  // The address says which chart is open, so Today can link straight to one.
+  const asked = useLocalSearchParams<{ metric?: string }>().metric;
+  const metric = METRICS.find((m) => m.value === asked)?.value ?? 'training';
+  const setMetric = (next: Metric) => router.setParams({ metric: next });
   const [shown, setShown] = useState(PAGE);
   const [bests, setBests] = useState(PAGE);
   if (!history) return <Waiting error={error} retry={retry} />;

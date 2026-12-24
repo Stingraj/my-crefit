@@ -4,7 +4,7 @@ import type { Weight } from '@/db/repo';
 import type { Day } from './dates';
 import { targetOf, type Target } from './food';
 import { sessionMinutes, type History } from './today';
-import { EFFORT } from './workouts';
+import { EFFORT, OUTDOOR_EFFORT } from './workouts';
 
 type Trained = Pick<History, 'sessions' | 'sets' | 'library' | 'weights'>;
 
@@ -15,7 +15,7 @@ export const weightOn = (weights: readonly Weight[], day: Day): number | null =>
 const LONGEST = 180;
 /** Walking and running in turns. */
 const WALK_RUN = 6;
-const effortOf = (step: Exercise | null | undefined) => (!step ? EFFORT.skill : step.category === 'running' ? WALK_RUN : EFFORT[kindOf(step)]);
+const effortOf = (step: Exercise | null | undefined) => (!step ? EFFORT.skill : step.category === 'running' ? WALK_RUN : (OUTDOOR_EFFORT[step.category] ?? EFFORT[kindOf(step)]));
 
 /**
  * Energy for each kilo and kilometre, on top of what the body uses at rest.

@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
-import { ACTIVITY_SHARES, DAILY_COACH, KITCHEN, migrate, OUTINGS, RUNNING } from '@/db/schema';
-import { challengeState as dayState } from '@/domain/challenge';
+import { ACTIVITY_SHARES, AUTO_PAUSE, DAILY_COACH, KITCHEN, migrate, OUTINGS, RUNNING } from '@/db/schema';
 import { bestOf, qualifyingDays } from '@/domain/evidence';
+import { challengeState as dayState } from '@/domain/challenge';
 import { challengeState } from '@/domain/rewards';
 import { currentPlan, planState } from '@/domain/runPlan';
 import { currentShoe, goalOn, runsOf, shoeMetres } from '@/domain/running';
@@ -124,24 +124,20 @@ describe('storage on the phone', () => {
     rmSync(dir, { recursive: true });
   });
 
-  // Friends, running and the voice were built side by side, and each had test apps of its own.
-  const VOICE = 'ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0; ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;';
-  it.each([
-    ['0.7.0, without Friends', RUNNING, 5], ['the voice, without Friends', `${RUNNING} ${VOICE}`, 6], ['Friends, without running', ACTIVITY_SHARES, 5],
-    ['Friends and running, without the voice', `${ACTIVITY_SHARES} ${RUNNING}`, 6], ['all three', `${ACTIVITY_SHARES} ${RUNNING} ${VOICE}`, 7], ['food, without Friends', `${RUNNING} ${KITCHEN}`, 6], ['none of them', '', 4],
-  ])('gives a phone with %s everything that is missing', async (_, sql, version) => {
+  // The test apps of walks, of the shopping list and of Friends each counted their own version after the same start.
+  it.each([['walks and rides', 5, AUTO_PAUSE, 6], ['the shopping list', 5, KITCHEN, 6], ['Friends', 4, ACTIVITY_SHARES, 5], ['nothing extra', 5, '', 5], ['version 0.8.0 with', 7, '', 7], ['all but the kitchen and', 4, `${ACTIVITY_SHARES} ${RUNNING} ${AUTO_PAUSE}`, 7]])('gives a phone that had %s everything else as well', async (_, from, extra, version) => {
     const dir = mkdtempSync(join(tmpdir(), 'motion-'));
     const file = join(dir, 'motion.db');
-    const old = await openTestDb(file, 4);
-    await old.db.exec(`${sql} PRAGMA user_version = ${version};`);
+    const old = await openTestDb(file, from);
+    await old.db.exec(`${extra}; PRAGMA user_version = ${version};`);
+    await old.repo.saveWeight(62);
     old.close();
     const fresh = await openTestDb();
     const { db, repo, close } = await openTestDb(file);
     const tables = 'SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name';
     expect(await db.all(tables)).toEqual(await fresh.db.all(tables));
-    expect(await repo.shareState('s')).toBe('private');
+    expect(await repo.weights()).toHaveLength(1);
     expect(await repo.dayChallenges()).toEqual({ list: [], ticks: [] });
-    expect(await repo.kitchen()).toEqual({ own: [], prices: [], plan: [], marks: [] });
     fresh.close();
     close();
     rmSync(dir, { recursive: true });
@@ -301,6 +297,20 @@ describe('correcting the past', () => {
     expect(await best(repo)).toMatchObject({ amount: 12, day: '2026-02-20' });
     await repo.deleteSession(old);
     expect(await best(repo)).toBeNull();
+  });
+
+  it('counts every quick correction of a set, and stops at one', async () => {
+    const { repo } = await openTestDb();
+    const session = await repo.startSession('Push', plan);
+    const reps = await repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12, weight_kg: 5, rest_seconds: 40 });
+    await Promise.all([repo.correctSet(reps, { reps: 1 }), repo.correctSet(reps, { reps: 1 }), repo.correctSet(reps, { reps: 1 })]);
+    expect((await repo.sets(session))[0]).toMatchObject({ reps: 15, seconds: null, weight_kg: 5, rest_seconds: 40 });
+    const hold = await repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'core-1', position: 1, seconds: 2 });
+    for (let i = 0; i < 4; i++) await repo.correctSet(hold, { seconds: -1 });
+    expect((await repo.sets(session)).find((s) => s.id === hold)).toMatchObject({ seconds: 1, reps: null });
+    await repo.deleteSet(reps);
+    await repo.correctSet(reps, { reps: 1 }); // A tap that arrives after the set was removed.
+    expect(await repo.sets(session)).toHaveLength(1);
   });
 
   it('moves the evidence when the day of a session changes', async () => {
@@ -566,71 +576,6 @@ describe('running', () => {
   });
 });
 
-describe('challenges over several days', () => {
-  const values = { title: '30 days', days: 30, rule: 'carry' as const, tasks: [{ id: 'water', kind: 'water' as const, amount: 500 }, { id: 'read', kind: 'hand' as const, amount: 1, title: 'Read 10 pages' }], started_on: '2026-03-04' };
-
-  it('saves a challenge, its ticks and what is undone again', async () => {
-    const { repo, clock } = await openTestDb();
-    const id = await repo.startDayChallenge(values);
-    expect((await repo.dayChallenges()).list).toMatchObject([{ id, ...values, ended_on: null }]);
-    await repo.tickTask(id, '2026-03-04', 'read', true);
-    await repo.tickTask(id, '2026-03-04', 'read', true);
-    expect((await repo.dayChallenges()).ticks).toHaveLength(1);
-    await repo.addWater(500);
-    clock.now = new Date('2026-03-05T09:00:00');
-    const log = await repo.dayChallenges();
-    const h = { sessions: [], sets: [], library: STANDARD, nights: [], meals: [], water: await repo.waterDays(), today: '2026-03-05' };
-    expect(dayState(log.list[0]!, h, log.ticks)).toMatchObject({ number: 2, count: 1 });
-    await repo.tickTask(id, '2026-03-04', 'read', false);
-    expect((await repo.dayChallenges()).ticks).toEqual([]);
-  });
-
-  it('has one running challenge, keeps the old one, and stops or deletes it', async () => {
-    const { repo, clock } = await openTestDb();
-    const first = await repo.startDayChallenge(values);
-    await repo.tickTask(first, '2026-03-04', 'read', true);
-    clock.now = new Date('2026-03-06T09:00:00');
-    const second = await repo.startDayChallenge({ ...values, title: 'Week', days: 7, started_on: '2026-03-06' });
-    expect((await repo.dayChallenges()).list.map((c) => [c.id, c.ended_on])).toEqual([[first, '2026-03-06'], [second, null]]);
-    await repo.stopDayChallenge(second);
-    expect((await repo.dayChallenges()).list.map((c) => c.ended_on)).toEqual(['2026-03-06', '2026-03-06']);
-    await repo.deleteDayChallenge(first);
-    const { list, ticks } = await repo.dayChallenges();
-    expect(list.map((c) => c.id)).toEqual([second]);
-    expect(ticks).toEqual([]);
-  });
-
-  it('is part of the export and of the wipe', async () => {
-    const { repo } = await openTestDb();
-    await repo.saveProfile({ ...PROFILE, mo_wears: ['cap'] });
-    await repo.tickTask(await repo.startDayChallenge(values), '2026-03-04', 'read', true);
-    const data = await repo.exportAll() as unknown as Record<string, { mo_wears?: string[] }[]>;
-    expect([data.day_challenges!.length, data.challenge_ticks!.length, data.profiles![0]!.mo_wears]).toEqual([1, 1, ['cap']]);
-    await repo.wipe();
-    expect(await repo.dayChallenges()).toEqual({ list: [], ticks: [] });
-  });
-
-  it('comes to a phone with version 0.7 without losing anything', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
-    const file = join(dir, 'motion.db');
-    const old = await openTestDb(file, 4);
-    const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
-    await old.db.exec(`
-      ${RUNNING} PRAGMA user_version = 5;
-      INSERT INTO profiles (id, created_at, updated_at, deleted_at, dirty, name, coach_name) VALUES ('p', ${row}, 'Asha', 'Raja');
-      INSERT INTO run_challenges (id, created_at, updated_at, deleted_at, dirty, month, kind, target) VALUES ('c', ${row}, '2026-03-01', 'runs', 8);`);
-    old.close();
-    const { repo, close } = await openTestDb(file);
-    expect(await repo.profile()).toMatchObject({ name: 'Asha', coach_name: 'Raja', mo_wears: [] });
-    expect((await repo.running()).challenges).toHaveLength(1);
-    await repo.startDayChallenge(values);
-    await repo.saveProfile({ mo_wears: ['cap', 'medal'] });
-    expect((await repo.profile())!.mo_wears).toEqual(['cap', 'medal']);
-    close();
-    rmSync(dir, { recursive: true });
-  });
-});
-
 describe('your kitchen', () => {
   const dal = { name: 'Family dal', serving: '1 bowl', slots: ['lunch' as const], portions: 4, kcal: null, protein: null, carbs: null, fat: null, price: null, recipe: [{ id: 'toor-dal', grams: 200 }] };
 
@@ -706,5 +651,69 @@ describe('your kitchen', () => {
     await repo.savePrice('rice', { pack: 1000, price: 70 });
     await repo.wipe();
     expect(await repo.kitchen()).toEqual({ own: [], prices: [], plan: [], marks: [] });
+  });
+});
+
+describe('challenges over several days', () => {
+  const values = { title: '30 days', days: 30, rule: 'carry' as const, tasks: [{ id: 'water', kind: 'water' as const, amount: 500 }, { id: 'read', kind: 'hand' as const, amount: 1, title: 'Read 10 pages' }], started_on: '2026-03-04' };
+
+  it('saves a challenge, its ticks and what is undone again', async () => {
+    const { repo, clock } = await openTestDb();
+    const id = await repo.startDayChallenge(values);
+    expect((await repo.dayChallenges()).list).toMatchObject([{ id, ...values, ended_on: null }]);
+    await repo.tickTask(id, '2026-03-04', 'read', true);
+    await repo.tickTask(id, '2026-03-04', 'read', true);
+    expect((await repo.dayChallenges()).ticks).toHaveLength(1);
+    await repo.addWater(500);
+    clock.now = new Date('2026-03-05T09:00:00');
+    const log = await repo.dayChallenges();
+    const h = { sessions: [], sets: [], library: STANDARD, nights: [], meals: [], water: await repo.waterDays(), today: '2026-03-05' };
+    expect(dayState(log.list[0]!, h, log.ticks)).toMatchObject({ number: 2, count: 1 });
+    await repo.tickTask(id, '2026-03-04', 'read', false);
+    expect((await repo.dayChallenges()).ticks).toEqual([]);
+  });
+
+  it('has one running challenge, keeps the old one, and stops or deletes it', async () => {
+    const { repo, clock } = await openTestDb();
+    const first = await repo.startDayChallenge(values);
+    await repo.tickTask(first, '2026-03-04', 'read', true);
+    clock.now = new Date('2026-03-06T09:00:00');
+    const second = await repo.startDayChallenge({ ...values, title: 'Week', days: 7, started_on: '2026-03-06' });
+    expect((await repo.dayChallenges()).list.map((c) => [c.id, c.ended_on])).toEqual([[first, '2026-03-06'], [second, null]]);
+    await repo.stopDayChallenge(second);
+    expect((await repo.dayChallenges()).list.map((c) => c.ended_on)).toEqual(['2026-03-06', '2026-03-06']);
+    await repo.deleteDayChallenge(first);
+    const { list, ticks } = await repo.dayChallenges();
+    expect(list.map((c) => c.id)).toEqual([second]);
+    expect(ticks).toEqual([]);
+  });
+
+  it('is part of the export and of the wipe', async () => {
+    const { repo } = await openTestDb();
+    await repo.saveProfile({ ...PROFILE, mo_wears: ['cap'] });
+    await repo.tickTask(await repo.startDayChallenge(values), '2026-03-04', 'read', true);
+    const data = await repo.exportAll() as unknown as Record<string, { mo_wears?: string[] }[]>;
+    expect([data.day_challenges!.length, data.challenge_ticks!.length, data.profiles![0]!.mo_wears]).toEqual([1, 1, ['cap']]);
+    await repo.wipe();
+    expect(await repo.dayChallenges()).toEqual({ list: [], ticks: [] });
+  });
+
+  it('comes to a phone with version 0.7 without losing anything', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 5);
+    const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
+    await old.db.exec(`
+      INSERT INTO profiles (id, created_at, updated_at, deleted_at, dirty, name, coach_name) VALUES ('p', ${row}, 'Asha', 'Raja');
+      INSERT INTO run_challenges (id, created_at, updated_at, deleted_at, dirty, month, kind, target) VALUES ('c', ${row}, '2026-03-01', 'runs', 8);`);
+    old.close();
+    const { repo, close } = await openTestDb(file);
+    expect(await repo.profile()).toMatchObject({ name: 'Asha', coach_name: 'Raja', mo_wears: [] });
+    expect((await repo.running()).challenges).toHaveLength(1);
+    await repo.startDayChallenge(values);
+    await repo.saveProfile({ mo_wears: ['cap', 'medal'] });
+    expect((await repo.profile())!.mo_wears).toEqual(['cap', 'medal']);
+    close();
+    rmSync(dir, { recursive: true });
   });
 });

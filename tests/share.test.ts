@@ -64,7 +64,7 @@ describe('sharing on the phone', () => {
     expect(await repo.shareState(id)).toBe('sharing');
     await sync();
     expect(await repo.shareState(id)).toBe('shared');
-    await repo.stopSharing(id);
+    await repo.stopSharingAll(); // Leaving Friends ends every share.
     expect(await repo.shareState(id)).toBe('stopping'); // The server hasn't heard yet.
     await sync();
     expect(await repo.shareState(id)).toBe('private');

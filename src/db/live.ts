@@ -10,19 +10,22 @@ export function useLive<T>(read: (db: Db) => Promise<T>, key = ''): { data: T | 
   const reader = useRef(read);
   useEffect(() => { reader.current = read; });
   const run = useRef(0);
+  /** The newest read on the screen. While someone keeps saving, every finished read shows, not only the last one. */
+  const shown = useRef(0);
 
   const load = useCallback(() => {
     const mine = ++run.current;
+    const newer = () => mine > shown.current && !!(shown.current = mine);
     openDb().then((db) => reader.current(db)).then(
-      (data) => { if (mine === run.current) setState({ data, error: null, key }); },
-      (error: unknown) => { if (mine === run.current) setState((s) => ({ ...s, error: error instanceof Error ? error : new Error(String(error)), key })); },
+      (data) => { if (newer()) setState({ data, error: null, key }); },
+      (error: unknown) => { if (newer()) setState((s) => ({ ...s, error: error instanceof Error ? error : new Error(String(error)), key })); },
     );
   }, [key]);
 
   useEffect(() => {
     load();
     const stop = onChange(load);
-    return () => { stop(); run.current++; };
+    return () => { stop(); shown.current = run.current; };
   }, [load]);
 
   return { data: state.key === key ? state.data : undefined, error: state.error, retry: load };

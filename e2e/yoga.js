@@ -23,8 +23,8 @@ async function practise(browser) {
   await p.tap('Start workout');
   for (const [i, pose] of ['Easy seat', 'Alternate nostril breathing', 'Resting pose'].entries()) {
     ok(await p.see(`Exercise ${i + 1} of 3`) && await p.see(pose), `${pose} is number ${i + 1}`); await p.shot(`112-pose-${i + 1}`);
-    await p.fill('seconds', i ? 120 : 60); await p.tap(/^Save set 1/);
-    await p.see('Save an extra set'); await p.tap(i < 2 ? 'Next exercise' : 'Finish session');
+    await p.tap('Type it in instead'); await p.fill('seconds', i ? 120 : 60); await p.tap(/^Save set 1/);
+    await p.see('Do an extra set'); await p.tap(i < 2 ? 'Next exercise' : 'Finish session');
   }
   ok(await p.see('How did it feel?'), 'the session is saved'); await p.shot('113-yoga-done', true);
   await p.page.goto(URL); ok(await p.see('Start the Body Check', 15000) && !await p.see('Done for today', 500), 'five minutes of breathing don’t end the training day');

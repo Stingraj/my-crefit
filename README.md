@@ -81,7 +81,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm run typecheck` | Types | |
-| `npm test` | Levels, coach rules, running plans, food, sleep, chat, GPS maths, recording, challenges, achievements, reminders, dates, storage and sync | |
+| `npm test` | Levels, coach rules, running plans, food, sleep, chat, GPS maths, recording, dates, storage and sync | |
 | `npm run test:zones` | The same tests with the clock in India, New York, Auckland and UTC | macOS or Linux |
 | `npm run test:db` | That one person can't read or change another's data, and that strangers and blocked people can't see shared sessions | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
@@ -93,14 +93,17 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/challenges.js` | A long challenge over several days by moving the clock, filling in yesterday, a refused task about skipping dinner, finishing, the celebration, achievements, and dressing Mo | The same |
 | `node e2e/running.js` | A running plan, a missed week or long run, a long break, build-up weeks, pain in the shin, midnight at the end of a month, a flight across time zones, goals, challenges, badges, shoes, and a planned run recorded with a simulated GPS signal. It sets the browser's clock itself | The same |
 | `node e2e/yoga.js` | A yoga session from start to finish, the Yoga page, yoga in the chat, and yoga with a sore knee or calf | The same |
+| `node e2e/session.js` | Doing sets: the timer that saves by itself, the rest, correcting a set, Mo's voice, a reload in between, and a small phone in the dark with less motion | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
 | `node e2e/friends.js` | Four people: following, sharing, kudos, comments, the week, reports, blocking | The same, with local Supabase connected |
 
+Put `READABLE=1` in front of any walkthrough and it also measures every screen it photographs: contrast, names for screen readers and the size of what you tap. The findings are in `readable.jsonl` next to the pictures.
+
 On a computer without a graphics card, put `WAIT=30000` in front, because Mo is slow to draw there.
 
-For the last two, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
+For `account.js` and `friends.js`, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are
 

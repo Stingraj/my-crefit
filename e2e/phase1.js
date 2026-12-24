@@ -52,7 +52,7 @@ run(async (browser) => {
   ok(await p.see('Today’s plan'), 'Today has a plan');
   await p.shot('13-today');
 
-  await p.tap(/Ask why$/);
+  await p.tap(/Why this\?$/);
   ok(await p.see('What I looked at'), 'the coach shows its sources');
   await p.shot('14-why');
   await p.tap('Go back');
@@ -70,22 +70,33 @@ run(async (browser) => {
   ok(await p.see(/^Record to beat|^No record yet/), 'the workout lists exercises with records'); await p.shot('15-workout');
   await p.tap('Start workout');
   ok(await p.see(/^Exercise 1 of/), 'the session starts'); await p.shot('15-session');
-  let sets = 0;
+  let sets = 0, timed = false;
   for (let guard = 0; guard < 60; guard++) {
     if (await p.page.getByRole('button', { name: 'Skip the rest' }).filter({ visible: true }).count()) {
       if (sets === 1) await p.shot('16-rest');
       await p.tap('Skip the rest');
     }
     const finish = p.page.getByRole('button', { name: 'Finish session', exact: true }).filter({ visible: true });
-    const extra = p.page.getByRole('button', { name: 'Save an extra set' }).filter({ visible: true });
+    const extra = p.page.getByRole('button', { name: 'Do an extra set' }).filter({ visible: true });
     if (await extra.count()) { if (await finish.count()) break; await p.tap('Next exercise'); await p.page.waitForTimeout(400); continue; }
     if (sets === 2) {
       await p.page.reload();
       ok(await p.page.getByRole('progressbar', { name: /^2 of \d+ sets done/ }).last().waitFor({ timeout: 20000 }).then(() => true, () => false), 'a reload in the middle of a session keeps the saved sets');
     }
-    const seconds = p.page.getByLabel('seconds', { exact: true }).filter({ visible: true });
-    if (await seconds.count()) await seconds.last().fill('31');
-    else if (await p.page.getByRole('button', { name: 'Clean', exact: true }).filter({ visible: true }).count()) { for (let i = 0; i < 7; i++) await p.tap('Clean'); for (let i = 0; i < 3; i++) await p.tap('Missed'); await p.shot('16-tries'); }
+    if (await p.page.getByRole('button', { name: 'Type it in instead' }).filter({ visible: true }).count()) {
+      if (!timed) {
+        // The real timer once: count in, hold, stop. The set is saved without another tap.
+        timed = true;
+        await p.tap(/^Start set/); ok(await p.see('Get into position'), 'a hold counts you in');
+        await p.page.waitForTimeout(8000); await p.shot('15-hold'); await p.tap('Stop and save'); sets++;
+        await p.page.getByRole('progressbar', { name: new RegExp(`^${sets} of \\d+ sets done`) }).last().waitFor();
+        ok(await p.see(/^Saved: [2-5] seconds$/), 'stopping saves the seconds that were held');
+        const held = Number((await p.page.getByText(/^Saved: \d+ seconds$/).filter({ visible: true }).last().innerText()).match(/\d+/)[0]);
+        await p.tap('One second less'); ok(await p.see(`Saved: ${held - 1} second${held === 2 ? '' : 's'}`), 'the saved seconds can be corrected while resting'); await p.shot('16-correct');
+        continue;
+      }
+      await p.tap('Type it in instead'); await p.fill('seconds', 31);
+    } else if (await p.page.getByRole('button', { name: 'Clean', exact: true }).filter({ visible: true }).count()) { for (let i = 0; i < 7; i++) await p.tap('Clean'); for (let i = 0; i < 3; i++) await p.tap('Missed'); await p.shot('16-tries'); }
     await p.tap(/^Save (set|these tries)/);
     sets++;
     await p.page.getByRole('progressbar', { name: new RegExp(`^${sets} of \\d+ sets done`) }).last().waitFor();
@@ -97,12 +108,12 @@ run(async (browser) => {
   await p.shot('17-review');
   await p.tap('Done');
   ok(await p.see('You trained today.'), 'Today knows the session is done');
-  await p.tap('Add 250 millilitres of water');
-  ok(await p.see('Water: 0.25 of 2.5 litres'), 'water is counted');
+  await p.tap(/add 250 millilitres of water$/);
+  ok(await p.see('0.25 of 2.5 litres'), 'water is counted');
   await p.shot('18-today-done');
 
   await p.page.reload();
-  ok(await p.see('You trained today.', 60000) && await p.see('Water: 0.25 of 2.5 litres'), 'everything is still there after a reload');
+  ok(await p.see('You trained today.', 60000) && await p.see('0.25 of 2.5 litres'), 'everything is still there after a reload');
 
   await p.tab('Train'); ok(await p.see('Full body'), 'Train lists workouts'); await p.shot('19-train');
   await p.tap(/^Full body\./); ok(await p.see('Exercises'), 'a workout opens'); await p.shot('19-full-body');
@@ -167,7 +178,7 @@ run(async (browser) => {
     await second.fill('Password', 'correct-horse-battery'); await second.tap('Sign in');
     ok(await second.see('Up to date'), 'the second phone signs in');
     await second.tap('Go to Today');
-    ok(await second.see('You trained today.') && await second.see('Water: 0.25 of 2.5 litres'), 'the second phone has the same training');
+    ok(await second.see('You trained today.') && await second.see('0.25 of 2.5 litres'), 'the second phone has the same training');
     await second.shot('31-second-phone');
 
     // A different person signs in on a phone that still holds the first person's training.

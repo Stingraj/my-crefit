@@ -101,7 +101,7 @@ async function workouts(browser) {
   await p.tap('Move Bench press up'); await p.fill('Bench press, sets', 2); await p.shot('71-builder'); await p.tap('Save workout');
   ok(await p.see(/^2 × /), 'a workout can be built'); await p.shot('72-workout');
   await p.tap('Start workout');
-  await p.fill('kilograms', 40); await p.shot('73-lift'); await p.tap(/^Save set 1/); await p.see('Rest. Then: set 2'); await p.page.waitForTimeout(2200); await p.tap('Skip the rest');
+  await p.fill('kilograms', 40); await p.shot('73-lift'); await p.tap(/^Save set 1/); ok(await p.see(/^Next: Set 2 of 2/), 'the rest says what comes next'); await p.page.waitForTimeout(2200); await p.tap('Skip the rest');
   ok(await value(p, 'kilograms') === '40', 'the weight stays for the next set');
   await p.fill('kilograms', 42.5); await p.tap(/^Save set 2/); await p.tap('Next exercise');
   await p.tap('Add an exercise'); await p.fill('Search', 'burpee'); await p.tap(/^Burpee/); ok(await p.see('Target: 3 sets of 10 reps'), 'an exercise can be added while training');

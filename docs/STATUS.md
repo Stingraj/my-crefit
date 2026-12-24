@@ -1,6 +1,6 @@
 # Status
 
-Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.8.0: one app with running plans, yoga, walks and rides, a food tracker with a meal plan and shopping list, Friends, long challenges, achievements for everything you save, things Mo can wear, and reminders.
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.9.0: long challenges, achievements for everything you save, things Mo can wear, and reminders, on top of the rebuilt Today, training and finishing.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -10,15 +10,17 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 |---|---|
 | Setup | Eight short questions: name, goals, experience, time, equipment, food, body, pain and health |
 | Body Check | Eleven tests with a timer, by hand. Gives a level in eight areas and your two weakest links, and compares left and right |
-| Today | One message from Mo, today's plan, quick start for a run or skate, rings for training, water and sleep, food, the week. The plus button logs anything in two taps |
+| Today | One message from Mo, today's plan with a button that starts it at once, quick start for a run or skate, one card for training, food, water and sleep, and the week. A glass of water is one tap. The plus button logs anything in two taps |
 | Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
-| Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
+| Training | Guided sessions: sets, reps, holds, distance, tries, weights. A hold counts you in, fills a ring up to your target and is saved when you stop it. While you rest you see what comes next, can add 15 seconds, and can correct the set. Mo's voice explains the exercise and says when to go, when half is done, when the target is reached and what is next. It stays off until you turn it on, and then stays on. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
 | Running plans | A first 5 km in 8 weeks, 10 km in 9 or a half marathon in 12, on 2 to 4 weekdays you choose. Today shows the run and starts it, with GPS or typed in. A run on another day of the week still counts. Miss most of a week, or its long run, and it repeats |
 | Safe running plans | A long run is never planned at more than a quarter above your longest single run of the last six weeks. After a break the plan starts lower, down to build-up weeks of 3 km. The 10 km plan needs a recent run of 3 km and the half marathon one of 5 km and an age of 16. Pain in the hip, knee, shin, calf, foot or ankle, a Body Check test that hurt there, or a health warning pauses the plan. No fast run beside the long run, and no leg training the day before or after it |
 | Running goals | A weekly distance goal, up to three challenges a month, and 21 badges worked out from your saved runs |
 | Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
 | Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load or stretch a sore place, or that need a doctor's okay with a health condition, are left out. Mo answers questions about pregnancy, eyes, bones, heart and cramps with a doctor, not with a pose |
+| Finishing | The end of a session shows its time, sets, new bests or first records, and what it means for your week. Nothing is praised that wasn't recorded |
+| Readability | 335 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
 | Exercise library | Eleven categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
@@ -114,13 +116,13 @@ The camera check does not count reps.
 - A very slow car ride in heavy traffic can still look like running. You can correct or delete the run afterwards.
 - Changing how many days a week you train also changes how earlier weeks count for the streak.
 - Warnings about pain and health are simple rules. They are not medical advice.
-- Friends needs the internet. Sharing without internet waits, and the session says so.
-- Friends has no notifications. Today shows how many people wait for your answer.
-- Someone you blocked can make a new account. It still can't see anything until you approve it.
-- A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.
 - A run saved with only its time counts for the running plan, but adds no kilometres to goals, badges or shoes.
 - No yoga teacher or doctor has checked the poses. There is no place for neck pain in the profile yet, so Mo can't leave out poses for it.
 - Running plans don’t aim at a fixed race date.
 - The rules for running plans are careful general rules, not medical advice, and no coach or doctor has checked them. They only know the runs that are saved in the app.
 - A long run has to be one run. Two halves on the same day don’t count as one.
 - If two phones run different versions of the app, the older one can remove which shoes a run was done in. Fix this before accounts go live.
+- Friends needs the internet. Sharing without internet waits, and the session says so.
+- Friends has no notifications. Today shows how many people wait for your answer.
+- Someone you blocked can make a new account. It still can't see anything until you approve it.
+- A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.

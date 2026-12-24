@@ -99,6 +99,7 @@ function People() {
           {data.blocked.map((p) => (
             <View key={p.user_id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: space.xs }}>
               <View style={{ flex: 1 }}><Text kind="strong">{p.name}</Text><Text kind="small" tone="soft">@{p.username}</Text></View>
+              <Button kind="text" title="Report" accessibilityHint={`Reports ${p.name}, with what they wrote to you`} onPress={() => router.push({ pathname: '/friends/report', params: { kind: 'person', id: p.user_id, person: p.user_id, name: p.name } })} />
               <Button kind="text" title="Unblock" accessibilityHint={`${p.name} can find you again and ask to follow you`} disabled={busy} onPress={() => change(() => social.unblock(p.user_id))} />
             </View>
           ))}
