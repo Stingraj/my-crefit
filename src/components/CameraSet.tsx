@@ -64,7 +64,7 @@ function Guide({ move, onOpen, onClose }: Props & { onOpen: () => void }) {
         <Toggle title={move === 'plank' ? 'Tell me the time' : 'Count out loud'} detail="So you don’t have to look at the phone" value={voice} onChange={setVoice} last />
       </Card>
       <Text style={{ marginTop: space.xl }}>{FULL[move]} You can correct the number afterwards.</Text>
-      <Text style={{ marginTop: space.m }}>This is a beta. It hasn’t been proven on many phones and people yet, so keep an eye on the number.</Text>
+      <Text style={{ marginTop: space.m }}>This is a beta. It was tested with videos and not yet on real phones, so count along and keep an eye on the number.</Text>
       <Text tone="soft" style={{ marginTop: space.m }}>The picture is looked at on this phone and forgotten at once. Nothing is recorded or sent.</Text>
     </Screen>
   );
