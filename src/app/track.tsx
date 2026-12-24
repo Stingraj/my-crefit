@@ -208,7 +208,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
       const id = await finishRecording(step?.title ?? Word);
       tap('success');
       if (id === track.session_id) router.dismissTo(`/session/${id}`);
-      else router.replace(`/session/${id}`);
+      else router.replace(`/session/${id}?done=1`);
     } catch { onClosing(false); setProblem('This wasn’t saved. Nothing is lost. Try again.'); }
   };
 
