@@ -13,6 +13,8 @@ import { callServer } from './stream';
 type Spoken = { audio: string; seconds: number; sounds: Sound[] };
 /** After a failure the phone's own voice speaks for a while, so nobody waits for a server that is down again and again. */
 const REST = 60_000;
+/** How soon a server that didn't answer is asked again. */
+const AGAIN = 10_000;
 /** Nobody waits longer than this for one sentence. */
 const PATIENCE = 6000;
 
@@ -24,14 +26,24 @@ export class MoMouth implements Mouth {
   private playing: { stop: () => void; at: () => number; read: ReturnType<typeof readSounds> } | null = null;
   private tiredUntil = 0;
   private awake: Promise<boolean> | null = null;
+  private asked = 0;
+  private up = true;
 
   /** Wakes the voice server while the screen opens. */
   wake(): Promise<boolean> {
-    return (this.awake ??= callServer('speak', { check: true }, AbortSignal.timeout(PATIENCE)).then((r) => !!r, () => false));
+    if (this.awake) return this.awake;
+    this.asked = Date.now();
+    return (this.awake = callServer('speak', { check: true }, AbortSignal.timeout(PATIENCE)).then((r) => !!r, () => false).then((up) => (this.up = up)));
+  }
+  /** A server that was asleep may be ready by now. This asks again without anyone waiting for it. */
+  private askAgain() {
+    if (this.up || Date.now() < this.asked + AGAIN) return;
+    this.awake = null; void this.wake();
   }
 
   async make(text: string, voice: VoiceDef, signal: AbortSignal): Promise<Clip> {
-    if (!getSetting('talk_phone_voice', false) && Date.now() > this.tiredUntil && (await this.wake())) {
+    const own = !getSetting('talk_phone_voice', false) && Date.now() > this.tiredUntil;
+    if (own && (await this.wake()) && !signal.aborted) {
       const late = new AbortController(), stop = () => late.abort(), timer = setTimeout(stop, PATIENCE);
       signal.addEventListener('abort', stop);
       try {
@@ -42,6 +54,7 @@ export class MoMouth implements Mouth {
         return { own: true, bytes: Math.round(spoken.audio.length * 0.75), play: (started) => this.playFile(file.uri, spoken.sounds, spoken.seconds, started).finally(file.remove) };
       } catch { if (!signal.aborted) this.tiredUntil = Date.now() + REST; } finally { clearTimeout(timer); signal.removeEventListener('abort', stop); }
     }
+    if (own) this.askAgain();
     return { own: false, bytes: 0, play: (started) => this.playPhone(forSpeech(text), voice, started) };
   }
 
