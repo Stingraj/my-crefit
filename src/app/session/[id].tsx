@@ -17,8 +17,8 @@ import { clock } from '@/domain/dates';
 import { amountOf, EMPTY_SET, setText } from '@/domain/evidence';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
-import { readLibrary } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
+import { readLibrary } from '@/lib/library';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { buildLibrary } from '@/content/library';
-import { useRepo, type Repo } from '@/db';
+import { useRepo } from '@/db';
 import { toDay } from '@/domain/dates';
 import type { History } from '@/domain/today';
+
+import { readLibrary } from './library';
 
 /** Today's date, updated when the app comes back after midnight. */
 export function useToday(): string {
@@ -16,12 +17,6 @@ export function useToday(): string {
     return () => { app.remove(); clearInterval(timer); };
   }, []);
   return day;
-}
-
-/** Built-in exercises together with the user's own exercises and targets. */
-export async function readLibrary(repo: Repo) {
-  const [own, goals] = await Promise.all([repo.ownExercises(), repo.skillGoals()]);
-  return buildLibrary(own, goals);
 }
 
 /** Everything the coach and the progress screens calculate from. */

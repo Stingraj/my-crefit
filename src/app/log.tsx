@@ -12,8 +12,10 @@ import { Button, Field, goBack, IconButton, Screen, Section, Stepper, Text } fro
 import { addDays, dayLabel } from '@/domain/dates';
 import { EMPTY_SET } from '@/domain/evidence';
 import { sessionMinutes } from '@/domain/today';
-import { readLibrary, useToday } from '@/lib/history';
+import { useToday } from '@/lib/history';
 import { useLeaveForm } from '@/lib/leave';
+import { readLibrary } from '@/lib/library';
+import { refreshShare } from '@/lib/share';
 
 /** Types in a workout that already happened, or corrects a saved one. */
 export default function LogScreen() {
@@ -63,10 +65,12 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
     try {
       // Sets of exercises this phone doesn't know yet are kept as they are.
       const unknown = sets.filter((s) => !library.find(s.step_id)).map((s) => ({ ...values(s), id: s.id, step_id: s.step_id }));
-      const saved = await (await getRepo()).saveSession(session?.id ?? null, {
+      const repo = await getRepo();
+      const saved = await repo.saveSession(session?.id ?? null, {
         title: title.trim() || groups.slice(0, 2).map((g) => g.exercise.title).join(' and '), day, minutes: Math.max(1, Math.round(minutes)),
         sets: [...groups.flatMap((g) => g.sets.map((s) => ({ ...values(s), step_id: g.exercise.id, ...(s.id && { id: s.id }) }))), ...unknown],
       });
+      await refreshShare(repo, saved);
       if (session) goBack();
       else router.replace(`/session/${saved}`);
     } catch { setMessage('Your changes weren’t saved. Try again.'); setSaving(false); }

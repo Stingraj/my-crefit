@@ -59,6 +59,10 @@ const MIGRATIONS: string[] = [
   CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, step_id TEXT NOT NULL, day TEXT NOT NULL, file TEXT NOT NULL, created_at TEXT NOT NULL);
   CREATE INDEX videos_step ON videos(step_id, created_at);
   `,
+  `
+  -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
+  CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
+  `,
 ];
 
 /** Tables that sync, parents before children. */
@@ -68,6 +72,7 @@ export const SYNCED = {
   body_check_results: { json: [], bool: ['pain'] },
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
+  activity_shares: { json: ['results'], bool: [] },
   water_logs: { json: [], bool: [] },
   exercises: { json: ['rule', 'loads'], bool: ['is_skill', 'per_side', 'weighted'] },
   skill_goals: { json: ['rule'], bool: [] },

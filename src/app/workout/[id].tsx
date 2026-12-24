@@ -7,7 +7,7 @@ import { getRepo, useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, goBack, Row, Screen, Text } from '@/design/ui';
 import { describePlan, itemMinutes } from '@/domain/today';
-import { readLibrary } from '@/lib/history';
+import { readLibrary } from '@/lib/library';
 
 export default function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

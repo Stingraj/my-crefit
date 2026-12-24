@@ -12,8 +12,8 @@ import { line, space } from '@/design/tokens';
 import { Button, Field, goBack, IconButton, Screen, Text } from '@/design/ui';
 import { planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
-import { readLibrary } from '@/lib/history';
 import { useLeaveForm } from '@/lib/leave';
+import { readLibrary } from '@/lib/library';
 
 export default function EditWorkout() {
   const { id } = useLocalSearchParams<{ id?: string }>();

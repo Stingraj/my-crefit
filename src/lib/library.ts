@@ -1,0 +1,8 @@
+import { buildLibrary } from '@/content/library';
+import type { Repo } from '@/db/repo';
+
+/** Built-in exercises together with the user's own exercises and targets. */
+export async function readLibrary(repo: Repo) {
+  const [own, goals] = await Promise.all([repo.ownExercises(), repo.skillGoals()]);
+  return buildLibrary(own, goals);
+}
