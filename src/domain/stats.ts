@@ -3,7 +3,7 @@ import type { Session, TrainingSet } from '@/db/repo';
 
 import { addDays, daysBetween, fromDay, toDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, type Best } from './evidence';
-import { sessionMinutes } from './today';
+import { sessionMinutes, trainedDays } from './today';
 
 export type Period = 'week' | 'month' | 'year';
 /** One bar of a chart. */
@@ -69,7 +69,7 @@ export function totals({ sessions, sets, library }: Records, from: Day, to: Day)
     clean += set.successes ?? 0;
   }
   return {
-    sessions: done.length, days: new Set(mine.map((s) => s.day)).size, minutes: done.reduce((n, s) => n + sessionMinutes(s, mine), 0), sets: mine.length,
+    sessions: done.length, days: trainedDays(mine).length, minutes: done.reduce((n, s) => n + sessionMinutes(s, mine), 0), sets: mine.length,
     runMetres, walkMetres, rideMetres, pace: timedMetres >= 100 ? timedSeconds / (timedMetres / 1000) : null, skates: skates.size, skateMetres, tries, clean,
   };
 }

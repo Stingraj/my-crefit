@@ -80,8 +80,9 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, a car ride, refused or withdrawn permission, deleting routes | The same |
 | `node e2e/record.js` | A simulated 5 km run with a red light, a pause and a restart, what the voice says, then a ride and a walk | The same |
-| `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/running.js` | A running plan, a missed week or long run, a long break, build-up weeks, pain in the shin, midnight at the end of a month, a flight across time zones, goals, challenges, badges, shoes, and a planned run recorded with a simulated GPS signal. It sets the browser's clock itself | The same |
+| `node e2e/yoga.js` | A yoga session from start to finish, the Yoga page, yoga in the chat, and yoga with a sore knee or calf | The same |
+| `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
 

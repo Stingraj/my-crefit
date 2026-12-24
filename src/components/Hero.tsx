@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Mo, MoPicture, type Mood, type MoveName } from '@/mo/Mo';
+import { moodOf } from '@/mo/moves';
 
 /** Mo on his band of colour, at the top of a screen. */
-export function Hero({ move, mood = 'focus', height = 250, label, tint, children }: { move: MoveName; mood?: Mood; height?: number; label?: string; tint?: string; children?: ReactNode }) {
+export function Hero({ move, mood = moodOf(move), height = 250, label, tint, children }: { move: MoveName; mood?: Mood; height?: number; label?: string; tint?: string; children?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();

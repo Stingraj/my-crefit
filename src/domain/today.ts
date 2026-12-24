@@ -1,4 +1,4 @@
-import type { Exercise, Library } from '@/content/library';
+import { STANDARD, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
@@ -58,8 +58,10 @@ export function allProgress(h: Pick<History, 'checks' | 'sets' | 'library'>): Re
   return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
 }
 
+const RESTFUL = new Set(STANDARD.all.filter((e) => e.restful).map((e) => e.id));
+/** Days with training. Five minutes of breathing are good for you, but don't take the place of a session. */
 export function trainedDays(sets: readonly TrainingSet[]): Day[] {
-  return [...new Set(sets.map((s) => s.day))].sort();
+  return [...new Set(sets.filter((s) => !RESTFUL.has(s.step_id)).map((s) => s.day))].sort();
 }
 
 /** A ladder's name, or what the user renamed it to. */
@@ -114,7 +116,7 @@ export function itemMinutes(item: PlanItem, library: Library): number {
   const step = library.find(item.step_id);
   if (!step) return 0;
   const sides = step.perSide ? 2 : 1;
-  const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * 4 : step.measure === 'distance' ? item.amount * SECONDS_PER_METRE : (step.rule.tries ?? 10) * 30;
+  const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * (step.repSeconds ?? 4) : step.measure === 'distance' ? item.amount * SECONDS_PER_METRE : (step.rule.tries ?? 10) * 30;
   return (item.sets * (work * sides + item.rest)) / 60;
 }
 

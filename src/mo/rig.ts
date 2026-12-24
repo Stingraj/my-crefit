@@ -61,15 +61,15 @@ export function solve(p: readonly number[], j: Joints = newJoints()): Joints {
   arm(j.armL, 1, 9);
   arm(j.armR, -1, 12);
 
-  const leg = (limb: Limb, turn: Quaternion, s: number, at: number, toes: number) => {
+  const leg = (limb: Limb, turn: Quaternion, s: number, at: number, toes: number, knee: number) => {
     limb.from.set(s * BODY.hip, -0.02, 0).applyQuaternion(j.torsoTurn).add(j.hip);
-    turn.setFromAxisAngle(X, rad(toes));
+    turn.setFromAxisAngle(Y, rad(s * knee)).multiply(q.setFromAxisAngle(X, rad(toes)));
     limb.to.set(0, BODY.sole, 0).applyQuaternion(turn);
     limb.to.x += p[at]!; limb.to.y += p[at + 1]!; limb.to.z += p[at + 2]!;
-    bend(limb, BODY.leg, up.set(s * 0.25, 0.6, 1));
+    bend(limb, BODY.leg, up.set(s * 0.25, 0.6, 1).applyAxisAngle(Y, rad(s * knee)));
   };
-  leg(j.legL, j.footTurnL, 1, 15, p[21]!);
-  leg(j.legR, j.footTurnR, -1, 18, p[22]!);
+  leg(j.legL, j.footTurnL, 1, 15, p[21]!, p[23]!);
+  leg(j.legR, j.footTurnR, -1, 18, p[22]!, p[24]!);
   return j;
 }
 
