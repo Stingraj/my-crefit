@@ -23,7 +23,13 @@ node e2e/food.js       # logging food, recipes, a meal plan and its shopping lis
 node e2e/friends.js    # four people following, sharing, blocking (needs local Supabase)
 ```
 
+Put `WAIT=30000` in front on a computer without a graphics card, because Mo is slow to draw there.
+
 `npm run test:db` checks who can read what. It needs Docker and `npx supabase start`. Run it when you touch `supabase/`.
+
+`node e2e/account.js` and `node e2e/friends.js` need the same, and the app connected to it.
+
+After solving merge conflicts, run `npm run typecheck` before you push. On GitHub's conflict page, branch names are easily left in the code.
 
 Never say something works on a phone unless it ran on one. The browser can't test a locked screen, background GPS or the camera.
 

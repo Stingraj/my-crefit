@@ -140,4 +140,4 @@ The camera check does not count reps.
 - Someone can’t delete a comment they left while they can’t see the session. It goes when they stop following, are removed or are blocked.
 - Friends has no notifications. Today shows how many people wait for your answer.
 - Someone you blocked can make a new account. It still can't see anything until you approve it.
-- A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.
+- A shared run, walk, ride or skate has its distance and time, and a run or walk its pace, but no route. A route is never sent to followers.
