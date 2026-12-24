@@ -12,7 +12,7 @@ import type { History } from './today';
 const NOT_PLANNED = ['whey'];
 
 /** Meals for some days. They fit the diet, the energy and the budget of each day, and share ingredients so fewer packs are left over. `atHome` are ingredients that don't have to be bought, `logged` is what was eaten on the first day. */
-export function planMeals(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, target: Pick<Nutrients, 'kcal' | 'protein'> | null, from: Day, days: number, book: Book, turn = 0, atHome: readonly string[] = [], logged: readonly Meal[] = []): Omit<PlannedMeal, 'id'>[] {
+export function planMeals(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, targetOn: (day: Day) => Pick<Nutrients, 'kcal' | 'protein'> | null, from: Day, days: number, book: Book, turn = 0, atHome: readonly string[] = [], logged: readonly Meal[] = []): Omit<PlannedMeal, 'id'>[] {
   const meals: Omit<PlannedMeal, 'id'>[] = [];
   const basket = new Set(atHome);
   for (let n = 0; n < days; n++) {
@@ -21,7 +21,7 @@ export function planMeals(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, ta
     const lately = addDays(day, -2);
     const often = (id: string) => meals.filter((m) => m.food_id === id).length >= 2;
     const avoid = new Set([...NOT_PLANNED, ...meals.filter((m) => m.day >= lately || often(m.food_id)).map((m) => m.food_id)]);
-    for (const { slot, food, servings } of mealIdeas(profile, target, day, turn, n ? [] : logged, book, { avoid, basket }).ideas) {
+    for (const { slot, food, servings } of mealIdeas(profile, targetOn(day), day, turn, n ? [] : logged, book, { avoid, basket }).ideas) {
       meals.push({ day, meal: slot, food_id: food.id, servings });
       for (const part of food.recipe) basket.add(part.id);
     }

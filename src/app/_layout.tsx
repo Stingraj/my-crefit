@@ -79,6 +79,9 @@ function Screens() {
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="sleep" />
           <Stack.Screen name="food/add" />
+          <Stack.Screen name="food/own" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="food/plan" />
+          <Stack.Screen name="food/list" />
           <Stack.Screen name="why" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />

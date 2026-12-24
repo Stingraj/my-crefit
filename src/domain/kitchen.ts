@@ -49,8 +49,11 @@ export function sayPack(x: Pick<Ingredient, 'piece' | 'liquid'>, amount: number)
   return amount >= 1000 ? `${big} ${x.liquid && big === 1 ? 'litre' : large}` : `${Math.round(amount)} ${small}`;
 }
 
-/** What goes into the pot, in words: "2 eggs", "60 g rice", "200 ml milk". */
-export function sayPart(x: Ingredient, grams: number): string {
-  if (x.piece) { const n = Math.round((grams / x.piece.grams) * 4) / 4; return n >= 0.25 ? `${n} ${n <= 1 ? x.piece.one : x.piece.many}` : `a little ${x.piece.one}`; }
-  return `${Math.round(grams / (x.liquid ?? 1))} ${x.liquid ? 'ml' : 'g'} ${x.name.charAt(0).toLowerCase()}${x.name.slice(1)}`;
+/** How an ingredient is measured, and how many grams one of it weighs. */
+export const unitOf = (x: Pick<Ingredient, 'piece' | 'liquid'>) => (x.piece ? { unit: 'pc', grams: x.piece.grams } : x.liquid ? { unit: 'ml', grams: x.liquid } : { unit: 'g', grams: 1 });
+
+/** What the meals need of an ingredient, in words: "2 eggs", "60 g", "200 ml". */
+export function sayNeed(x: Pick<Ingredient, 'piece' | 'liquid'>, grams: number): string {
+  const n = grams / unitOf(x).grams;
+  return x.piece ? `${Math.max(0.5, Math.round(n * 2) / 2)} ${n <= 1 ? x.piece.one : x.piece.many}` : sayPack(x, n < 10 ? Math.max(1, Math.round(n)) : Math.round(n / 5) * 5);
 }

@@ -206,7 +206,7 @@ describe('planning and shopping', () => {
 
   it('plans whole days inside the diet and the budget, without the same dish two days in a row', () => {
     for (const diet of DIETS) for (const days of [1, 3, 7]) {
-      const meals = planMeals({ ...you, diet }, { kcal: 2200, protein: 100 }, TODAY, days, STANDARD_BOOK);
+      const meals = planMeals({ ...you, diet }, () => ({ kcal: 2200, protein: 100 }), TODAY, days, STANDARD_BOOK);
       const byDay = Array.from({ length: days }, (_, n) => meals.filter((m) => m.day === addDays(TODAY, n)));
       for (const [n, list] of byDay.entries()) {
         expect(list).toHaveLength(4);
@@ -218,6 +218,27 @@ describe('planning and shopping', () => {
         }
       }
     }
+  });
+
+  it('swaps a meal for something about as filling while there is energy left', () => {
+    const target = { kcal: 2030, protein: 99 };
+    const logged = [meal({ kcal: 531, protein: 26 }), meal({ kcal: 0, protein: 0, meal: 'breakfast' })];
+    const now = mealIdeas(you, target, TODAY, 0, logged);
+    const old = now.ideas.find((x) => x.slot === 'snack')!;
+    const next = swapIdea(now, 'snack', [old.food.id], you, target, TODAY, logged).ideas.find((x) => x.slot === 'snack')!;
+    expect(next.food.id).not.toBe(old.food.id);
+    expect(next.food.kcal * next.servings).toBeGreaterThan(old.food.kcal * old.servings * 0.7);
+  });
+
+  it('plans the first day around what was already eaten, and uses what is at home', () => {
+    const target = () => ({ kcal: 2200, protein: 100 });
+    const lunch = meal({ kcal: 800, protein: 25 });
+    const meals = planMeals(you, target, TODAY, 2, STANDARD_BOOK, 0, [], [lunch]);
+    expect(meals.filter((m) => m.day === TODAY).map((m) => m.meal)).not.toContain('lunch');
+    expect(meals.filter((m) => m.day === addDays(TODAY, 1))).toHaveLength(4);
+    const home = ['rice', 'atta', 'oil', 'onion', 'tomato', 'ginger', 'garlic', 'chilli', 'coriander', 'toor-dal'];
+    const cost = (atHome: string[]) => { const p = planMeals(you, target, TODAY, 3, STANDARD_BOOK, 0, atHome).map((m, n) => ({ ...m, id: String(n) })); return shoppingList(p, STANDARD_BOOK, home.map((ingredient_id) => ({ ingredient_id, state: 'have' as const })), 200, 3).pay; };
+    expect(cost(home)).toBeLessThanOrEqual(cost([]));
   });
 
   it('adds up the ingredients of all meals and rounds up to whole packs', () => {
@@ -248,7 +269,7 @@ describe('planning and shopping', () => {
     expect(shoppingList(meals, STANDARD_BOOK, [], 100, 7).over).toBe(0);
     expect(shoppingList(meals, STANDARD_BOOK, [], null, 1).over).toBe(0);
     for (const food_budget_inr of [60, 120, 250]) for (const days of [1, 3, 7]) {
-      const planned = planMeals({ ...you, food_budget_inr }, { kcal: 2200, protein: 100 }, TODAY, days, STANDARD_BOOK).map((m, n) => ({ ...m, id: String(n) }));
+      const planned = planMeals({ ...you, food_budget_inr }, () => ({ kcal: 2200, protein: 100 }), TODAY, days, STANDARD_BOOK).map((m, n) => ({ ...m, id: String(n) }));
       const shop = shoppingList(planned, STANDARD_BOOK, [], food_budget_inr, days);
       expect(shop.over).toBe(Math.max(0, shop.pay - food_budget_inr * days));
       expect(shop.uses).toBeLessThanOrEqual(shop.pay);

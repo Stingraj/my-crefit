@@ -263,7 +263,8 @@ export function swapIdea(now: DayIdeas, slot: MealSlot, tried: readonly string[]
       const kcal = rest.total.kcal + food.kcal * servings;
       if (rest.price + ideaPrice(idea) > left.budget || kcal > most) continue;
       // Bigger portions only when the usual one is clearly too little.
-      const score = scoreOf(kcal, rest.total.protein + food.protein * servings, aim, luck(`${day}/swap/${slot}/${food.id}`)) + (servings - 1) * 0.05;
+      // What was turned down never comes back, so this can go by what is still needed. Chance only settles a close call.
+      const score = scoreOf(kcal, rest.total.protein + food.protein * servings, aim, luck(`${day}/swap/${slot}/${food.id}`) * 0.1) + (servings - 1) * 0.05;
       if (!best || score < best.score) best = { idea, score };
     }
   }

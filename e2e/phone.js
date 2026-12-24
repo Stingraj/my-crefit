@@ -36,6 +36,7 @@ async function phone(browser, options = {}) {
     tap: (name, role = 'button') => seen(page.getByRole(role, { name, exact: typeof name === 'string' })).click(),
     fill: (label, value) => seen(page.getByLabel(label, { exact: true })).fill(String(value)),
     see: async (text, timeout = 8000) => { try { await seen(page.getByText(text)).waitFor({ timeout }); return true; } catch { return false; } },
+    gone: async (text, timeout = 8000) => { try { await page.waitForFunction((t) => ![...document.querySelectorAll('div,span')].some((x) => !x.children.length && x.checkVisibility() && new RegExp(t).test(x.textContent)), text.source ?? text, { timeout }); return true; } catch { return false; } },
     shot: async (name, full) => { await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: !!full }); },
     // Night background: whatever is painted at the left edge of the screen.
     dark: async () => {
