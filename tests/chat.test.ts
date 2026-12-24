@@ -182,4 +182,18 @@ describe('coach chat', () => {
     expect(full.body).toMatch(/\d+ kcal left|reached your energy/);
     expect(full.card === null || (full.card.kind === 'food' && full.card.ids.length <= 1)).toBe(true);
   });
+
+  it('knows about challenges, achievements and reminders', () => {
+    for (const [text, topic] of [['Give me a challenge', 'challenge'], ['30 day yoga challenge', 'challenge'], ['how is my challenge going', 'challenge'], ['remind me to drink water', 'reminder'], ['turn on notifications', 'reminder'],
+      ['show my badges', 'achievement'], ['what achievements do I have', 'achievement'], ['my knee hurts, should I stop my challenge', 'pain'], ['challenge me to lose 10 kg in a week', 'crash']]) expect([text, topicOf(text!)]).toEqual([text, topic]);
+    expect(ask('Give me a challenge').card).toEqual({ kind: 'challenge', id: null });
+    const list = [{ id: 'c1', title: 'Private name', days: 30, rule: 'carry' as const, started_on: '2026-03-05', ended_on: null, tasks: [{ id: 'w', kind: 'water' as const, amount: 2000 }, { id: 'h', kind: 'hand' as const, amount: 1, title: 'No cigarettes' }] }];
+    const ticks = [{ challenge_id: 'c1', day: '2026-03-05', task_id: 'w' }, { challenge_id: 'c1', day: '2026-03-05', task_id: 'h' }];
+    const h = { challenges: { list, ticks }, water: [{ day: TODAY, ml: 2000 }] };
+    expect(ask('my challenge', h)).toMatchObject({ body: 'You’re on day 2 of 30. Left for today:\n• No cigarettes', card: { kind: 'challenge', id: 'c1' } });
+    // The AI gets the numbers, never what someone wrote.
+    const facts = coachFacts(history(h)).join('\n');
+    expect(facts).toContain('Challenge: day 2 of 30, 1 of 2 tasks done today.');
+    expect(facts).not.toMatch(/cigarettes|Private name/);
+  });
 });

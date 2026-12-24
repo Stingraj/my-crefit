@@ -49,6 +49,25 @@ export function skin(surface: Surface, color: string, detail = 48): THREE.Buffer
   return paint(geometry, color);
 }
 
+/** The top of a surface, down to a height between 1 and -1. Hats are made of this. */
+export function dome(surface: Surface, color: string, down: number, detail = 40): THREE.BufferGeometry {
+  return grid(14, detail, (r, c) => {
+    const polar = r * Math.acos(down), a = c * Math.PI * 2;
+    return surface(new THREE.Vector3(Math.sin(a) * Math.sin(polar), Math.cos(polar), Math.cos(a) * Math.sin(polar)));
+  }, color, true);
+}
+
+/** A tube that doesn't move, with its own thickness along the way. */
+export function tube(color: string, points: readonly V3[], radius: number | ((t: number) => number), segments = 24): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+  const thick = typeof radius === 'number' ? () => radius : radius;
+  const { normals, binormals } = curve.computeFrenetFrames(segments, false);
+  return grid(segments, 12, (t, c) => {
+    const i = Math.round(t * segments), a = c * Math.PI * 2, r = thick(t);
+    return curve.getPointAt(t).addScaledVector(normals[i]!, Math.cos(a) * r).addScaledVector(binormals[i]!, Math.sin(a) * r);
+  }, color);
+}
+
 /** Lays a small flat shape on a surface. `at` is the direction of its middle; u goes right and v goes up. */
 function lay(surface: Surface, at: V3, lift: number, turn: number) {
   const middle = new THREE.Vector3(...at).normalize();
@@ -64,7 +83,8 @@ function lay(surface: Surface, at: V3, lift: number, turn: number) {
   };
 }
 
-function grid(rows: number, columns: number, point: (row: number, column: number) => THREE.Vector3, color: string, flip = false): THREE.BufferGeometry {
+/** A sheet of points, `row` and `column` from 0 to 1. */
+export function grid(rows: number, columns: number, point: (row: number, column: number) => THREE.Vector3, color: string, flip = false): THREE.BufferGeometry {
   const positions: number[] = [];
   const index: number[] = [];
   for (let r = 0; r <= rows; r++) for (let c = 0; c <= columns; c++) positions.push(...point(r / rows, c / columns).toArray());

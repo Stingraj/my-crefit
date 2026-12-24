@@ -4,12 +4,16 @@ import { AppState, Image, Platform, View, type StyleProp, type ViewStyle } from 
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import type { WearId } from '@/content/wardrobe';
+import { useTheme } from '@/design/theme';
 import { bump } from '@/design/touch';
 
 import { MoView } from './MoView';
 import type { MoveName } from './moves';
+import { useOutfit } from './outfit';
 import { FACES, PICTURES } from './pictures';
 import { Stage, type Mood } from './stage';
+import { WEAR_PICTURES } from './wearPictures';
 
 export type { Mood, MoveName };
 export type ViewProps = { stage: Stage; running: boolean; width: number; height: number; onFail: () => void; onReady: () => void };
@@ -22,6 +26,10 @@ type Props = {
   bust?: boolean;
   /** What a screen reader says. */
   label?: string;
+  /** What he has on, instead of what the user chose. */
+  wears?: readonly string[];
+  /** Degrees he is turned round, 180 to show his back. */
+  facing?: number;
   /** Tap him and drag him round. Off for small or decorative places. */
   playful?: boolean;
   onPress?: () => void;
@@ -38,7 +46,9 @@ function useAwake() {
 }
 
 /** Mo in live 3D. Where 3D is not available he is a picture of the same move. */
-export function Mo({ move = 'idle', mood = 'happy', width, height, talking = false, bust = false, label = 'Mo, your coach', playful = true, onPress, style }: Props) {
+export function Mo({ move = 'idle', mood = 'happy', width, height, talking = false, bust = false, label = 'Mo, your coach', wears, facing = 0, playful = true, onPress, style }: Props) {
+  const chosen = useOutfit();
+  const outfit = wears ?? chosen;
   const focused = useIsFocused();
   const awake = useAwake();
   const still = useReducedMotion();
@@ -48,6 +58,8 @@ export function Mo({ move = 'idle', mood = 'happy', width, height, talking = fal
 
   useEffect(() => { stage.setMove(move); }, [stage, move]);
   useEffect(() => { stage.setMood(mood); }, [stage, mood]);
+  useEffect(() => { stage.setWears(outfit); }, [stage, outfit]);
+  useEffect(() => { stage.setFacing(facing); }, [stage, facing]);
   useEffect(() => { stage.setTalking(talking); }, [stage, talking]);
   useEffect(() => { stage.setView(bust, still); }, [stage, bust, still]);
   useEffect(() => () => stage.dispose(), [stage]);
@@ -78,6 +90,16 @@ export function MoPicture({ move, size, label, style }: { move: MoveName; size: 
   return (
     <View style={[{ width: size, height: size }, style]} accessible={!!label} accessibilityRole={label ? 'image' : undefined} accessibilityLabel={label}>
       <Image source={PICTURES[move]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} />
+    </View>
+  );
+}
+
+/** Mo with one thing on, close up. */
+export function WearPicture({ id, size }: { id: WearId; size: number }) {
+  const theme = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.24, overflow: 'hidden', backgroundColor: theme.sun }}>
+      <Image source={WEAR_PICTURES[id]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} />
     </View>
   );
 }

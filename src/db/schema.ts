@@ -7,7 +7,7 @@ import type { Db } from './types';
  * decides which copy is newer, `deleted_at` marks a removal so it can sync, and
  * `dirty` (phone only) marks rows that still have to be uploaded.
  *
- * Records, streaks, levels, badges and progress through a running plan are not stored. They are calculated from these rows.
+ * Records, streaks, levels, badges, achievements and progress through plans and challenges are not stored. They are calculated from these rows.
  */
 const synced = `id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 1`;
 
@@ -94,6 +94,14 @@ export const KITCHEN = `
   CREATE TABLE shopping_marks (${synced}, ingredient_id TEXT NOT NULL, state TEXT NOT NULL);
   `;
 
+/** Challenges over several days, the tasks ticked by hand, and what Mo wears. */
+export const CHALLENGES = `
+  CREATE TABLE day_challenges (${synced}, title TEXT NOT NULL, days INTEGER NOT NULL, rule TEXT NOT NULL, tasks TEXT NOT NULL, started_on TEXT NOT NULL, ended_on TEXT);
+  CREATE TABLE challenge_ticks (${synced}, challenge_id TEXT NOT NULL REFERENCES day_challenges(id), day TEXT NOT NULL, task_id TEXT NOT NULL);
+  CREATE INDEX challenge_ticks_challenge ON challenge_ticks(challenge_id, day);
+  ALTER TABLE profiles ADD COLUMN mo_wears TEXT NOT NULL DEFAULT '[]';
+  `;
+
 /** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. `table.column` asks for a column. */
 type Migration = string | Record<string, string>;
 
@@ -155,11 +163,12 @@ const MIGRATIONS: Migration[] = [
   // Twice, because some of those test apps had already counted one version further.
   LATEST,
   LATEST,
+  { ...LATEST, day_challenges: CHALLENGES },
 ];
 
 /** Tables that sync, parents before children. */
 export const SYNCED = {
-  profiles: { json: ['goals', 'equipment', 'pain_areas', 'skill_names'], bool: ['medical_flag'] },
+  profiles: { json: ['goals', 'equipment', 'pain_areas', 'skill_names', 'mo_wears'], bool: ['medical_flag'] },
   body_checks: { json: [], bool: [] },
   body_check_results: { json: [], bool: ['pain'] },
   shoes: { json: [], bool: [] },
@@ -179,6 +188,8 @@ export const SYNCED = {
   distance_goals: { json: [], bool: [] },
   run_challenges: { json: [], bool: [] },
   outings: { json: ['splits', 'efforts'], bool: [] },
+  day_challenges: { json: ['tasks'], bool: [] },
+  challenge_ticks: { json: [], bool: [] },
   own_foods: { json: ['slots', 'recipe'], bool: [] },
   food_prices: { json: [], bool: [] },
   planned_meals: { json: [], bool: [] },

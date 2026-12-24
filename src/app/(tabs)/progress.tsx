@@ -9,7 +9,8 @@ import { Waiting } from '@/components/State';
 import { Facts } from '@/components/workout';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
-import { Button, Card, Chip, Chips, Icon, IconButton, Row, Screen, Section, Segments, Text } from '@/design/ui';
+import { Badge, Button, Card, Chip, Chips, Icon, IconButton, Row, Screen, Section, Segments, Text } from '@/design/ui';
+import { achievements, earnedOnly, nextUp, soFar } from '@/domain/achievements';
 import { currentLevels, latestResults, weakLinks } from '@/domain/bodyCheck';
 import { averageTarget, series, type Metric } from '@/domain/charts';
 import { dayLabel, weekStreak } from '@/domain/dates';
@@ -39,6 +40,7 @@ export default function Progress() {
   const [bests, setBests] = useState(PAGE);
   if (!history) return <Waiting error={error} retry={retry} />;
   const { sessions, sets, checks, profile, today, library } = history;
+  const all = achievements(history), earned = earnedOnly(all), next = nextUp(all, 1)[0];
   const check = checks[0];
   const minutes = sessions.reduce((n, s) => n + sessionMinutes(s, sets), 0);
   const streak = weekStreak(trainedDays(sets, library), today, profile.days_per_week);
@@ -74,6 +76,11 @@ export default function Progress() {
 
       <Section title="All time">
         <Facts items={[{ label: 'Sessions', value: String(sessions.length) }, { label: 'Training', value: minutes < 60 ? String(minutes) : (minutes / 60).toFixed(1), unit: minutes < 60 ? 'min' : 'hours' }, { label: 'Streak', value: String(streak), unit: streak === 1 ? 'week' : 'weeks' }]} />
+      </Section>
+
+      <Section title="Achievements" card>
+        <Row title={`${earned.length} of ${all.length} earned`} detail={next ? `Next: ${next.title}, ${soFar(next)}` : earned.length === all.length ? 'All of them. Wow.' : 'The first one comes with your first training day'} left={<Badge icon="medal" topic="train" />} onPress={() => router.push('/achievements')} />
+        <Row title="Challenges" detail="A few small things every day" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} />
       </Section>
 
       <Section title="Levels">

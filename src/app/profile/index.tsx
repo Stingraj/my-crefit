@@ -10,14 +10,17 @@ import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, Card, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { FOOD_GOALS } from '@/domain/food';
+import type { ReminderKind, ReminderSettings } from '@/domain/reminders';
 import { sayLength, sayTime } from '@/domain/sleep';
 import { aiReady } from '@/lib/ai';
 import { confirm } from '@/lib/confirm';
 import { shareExport } from '@/lib/export';
+import { canRemind } from '@/lib/reminders';
 import { MoFace } from '@/mo/Mo';
 import { useAccount } from '@/sync/account';
 
 const LOOKS = [{ value: 'system', label: 'Same as my phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
+const REMIND: [ReminderKind, string][] = [['train', 'Training'], ['challenge', 'Challenge'], ['water', 'Water'], ['bed', 'Bedtime']];
 const list = (items: string[], none: string) => items.join(', ') || none;
 
 export default function ProfileScreen() {
@@ -25,12 +28,15 @@ export default function ProfileScreen() {
   const { data, error, retry } = useRepo(async (repo) => ({ profile: await repo.profile(), weight: (await repo.weights()).at(-1) ?? null }));
   const profile = data?.profile;
   const [ai, setAi] = useSetting('ai_coach', false);
+  const [reminders] = useSetting<ReminderSettings | null>('reminders', null);
   const [asking, setAsking] = useState<'idle' | 'busy' | 'missing'>('idle');
   const account = useAccount();
   const [look, setLook] = useSetting('appearance', 'system');
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
   if (!profile) return <Waiting error={error} retry={retry} />;
 
+  const on = reminders ? REMIND.filter(([k]) => reminders[k].on).map(([, name]) => name) : [];
+  const remind = !canRemind ? 'Only in the app on your phone' : on.length ? on.join(', ') : 'Off';
   const save = async () => {
     setExporting('busy');
     try { await shareExport(await (await getRepo()).exportAll()); setExporting('idle'); } catch { setExporting('failed'); }
@@ -66,13 +72,17 @@ export default function ProfileScreen() {
       </Section>
 
       <Section title="Your coach">
-        <Card style={{ paddingVertical: 4 }}><Row title="Name" value={profile.coach_name} left={<MoFace size={40} background={theme.sun} />} last onPress={() => router.push('/profile/coach')} /></Card>
+        <Card style={{ paddingVertical: 4 }}><Row title="Name" value={profile.coach_name} left={<MoFace size={40} background={theme.sun} />} onPress={() => router.push('/profile/coach')} /><Row title={`What ${profile.coach_name} wears`} detail="Earn new things by training" last onPress={() => router.push('/wardrobe')} /></Card>
         <View style={{ marginTop: space.m, gap: space.s }}>
           <Text kind="strong">How should {profile.coach_name} answer?</Text>
           {signedIn ? <Choice options={[{ value: 'rules', label: 'Fixed rules', detail: 'From your own records. Works offline, and nothing is sent anywhere.' }, { value: 'ai', label: 'With AI', detail: 'Freer answers, up to 40 questions a day. Your records are sent to Claude.' }]} selected={[ai ? 'ai' : 'rules']} onToggle={(v) => void turnAi(v === 'ai')} />
             : <Text tone="soft">Fixed rules, from your own records. AI answers need an account.</Text>}
           {asking === 'busy' ? <Text kind="small" tone="soft" accessibilityLiveRegion="polite">Checking the server…</Text> : asking === 'missing' ? <Text kind="small" tone="error" accessibilityLiveRegion="polite">AI answers couldn’t be reached. The server may not be set up for them yet, or you’re offline.</Text> : null}
         </View>
+      </Section>
+
+      <Section title="Reminders" card>
+        <Row title="Reminders" detail={remind} onPress={() => router.push('/profile/reminders')} last />
       </Section>
 
       <Section title="Privacy" card>

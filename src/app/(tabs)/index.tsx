@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Awards } from '@/components/Awards';
+import { ChallengeCard } from '@/components/Challenge';
 import { DayCard } from '@/components/DayCard';
 import { LogSheet } from '@/components/LogSheet';
 import { RunCard } from '@/components/RunCard';
@@ -12,7 +14,8 @@ import type { Workout } from '@/content/runPlans';
 import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, lip, radius, space } from '@/design/tokens';
-import { Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text } from '@/design/ui';
+import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text } from '@/design/ui';
+import { currentChallenge } from '@/domain/challenge';
 import { fromDay, weekLine, weekOf, weekStreak } from '@/domain/dates';
 import { latestWeight } from '@/domain/food';
 import { WORDS } from '@/domain/outings';
@@ -63,6 +66,8 @@ export default function Today() {
   const mood: Mood = advice.kind === 'done' ? 'joy' : advice.intensity === 'light' ? 'sleepy' : 'happy';
   const move: MoveName = !greeted ? 'wave' : advice.kind === 'done' ? 'cheer' : advice.kind === 'rest' ? 'sit' : 'idle';
   const sun = Math.min(width - gutter * 2, 330);
+
+  const challenge = currentChallenge(history.challenges, history);
 
   // On a day with a run, the run is the main thing on this screen.
   const card = todayCard(history);
@@ -124,6 +129,8 @@ export default function Today() {
         )}
 
         {runFirst ? null : runCard}
+        {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} />
+          : days.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card> : null}
 
         <DayCard history={history} />
 
@@ -131,6 +138,7 @@ export default function Today() {
           <WeekCard days={days} today={today} goal={profile.days_per_week} />
         </Press>
       </Screen>
+      <Awards history={history} quiet={logging || !!open || !!track} />
       <LogSheet open={logging} onClose={() => setLogging(false)} history={history} />
     </>
   );
