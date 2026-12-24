@@ -3,6 +3,7 @@ import { findStep } from '@/content/path';
 import type { Profile, Session, TrainingSet } from '@/db/repo';
 import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
+import { runToday, type RunPlan } from '@/domain/runPlan';
 import { decide, neglected, nextPractice, sessionMinutes, sessionReview, type History } from '@/domain/today';
 
 import { EMPTY_SET, PROFILE } from './support/db';
@@ -102,5 +103,61 @@ describe('what to practise', () => {
     expect(nextPractice(push, [1, 2].map(() => set('push-2', TODAY, { reps: push.rule.amount })))).toBe('You did 2 sets of 12 reps in one day. Your target is 3 sets.');
     const trick = STANDARD.all.find((e) => e.measure === 'attempts')!;
     expect(nextPractice(trick, [set(trick.id, TODAY, { attempts: 10, successes: 0 })])).toContain('No clean one in your last 10 tries');
+  });
+});
+
+describe('coach with a running plan', () => {
+  // Friday 6 March. Runs on Monday, Wednesday and Friday, or on other days when asked.
+  const plan = (days = [0, 2, 4], long = 4): RunPlan => ({ id: 'r', race: '10k', started_on: '2026-03-02', schedule: [{ from: '2026-03-02', days, long }], ended_on: null });
+  const running = (p: RunPlan = plan()) => ({ plans: [p], goals: [], challenges: [], shoes: [] });
+  const RUNNER: Profile = { ...profile, goals: ['running'], days_per_week: 5 };
+  const isRun = (p: { step_id: string }) => STANDARD.find(p.step_id)!.category === 'running';
+
+  it('offers only easy movement beside a planned run', () => {
+    const advice = decide(history({ profile: RUNNER, running: running() }));
+    expect(advice.kind).toBe('rest');
+    expect(advice.title).toBe('Beside your run');
+    expect(advice.plan.length).toBeGreaterThan(0);
+    expect(advice.plan.every((p) => /^(mobility|balance)/.test(p.step_id))).toBe(true);
+    expect(advice.message).toContain('run');
+  });
+
+  it('leaves running to the plan on the other days', () => {
+    // Pulling and legs were yesterday, so running is what the coach would pick by itself.
+    const sets = ['pull-1', 'legs-1'].map((id) => set(id, '2026-03-05', { reps: 5, seconds: 5 }));
+    const checks = [check({ ...FIT, run_1km: 700 })];
+    expect(decide(history({ profile: RUNNER, checks, sets })).plan.some(isRun)).toBe(true);
+    const advice = decide(history({ profile: RUNNER, checks, sets, running: running(plan([0, 2, 5], 5)) }));
+    expect(advice.kind).toBe('train');
+    expect(advice.plan.some(isRun)).toBe(false);
+    expect(advice.plan.length).toBeGreaterThan(0);
+  });
+
+  it('keeps training days free for the runs still to come', () => {
+    // Two strength days done, runs on Saturday and Sunday, four training days a week.
+    const sets = ['2026-03-02', '2026-03-04'].map((d) => set('push-3', d, { reps: 3 }));
+    const runs = running({ ...plan([5, 6], 6), started_on: '2026-03-05' });
+    const four = decide(history({ profile: { ...profile, days_per_week: 4 }, sets, running: runs }));
+    expect(four.kind).toBe('rest');
+    expect(four.message).toContain('for running');
+    expect(decide(history({ profile: { ...profile, days_per_week: 5 }, sets, running: runs })).kind).toBe('train');
+  });
+
+  it('works as before when the run is done, the plan is over or paused', () => {
+    const after = decide(history({ running: running(), sets: [set('run-long', TODAY, { metres: 5000 })] }));
+    expect(after.kind).toBe('done');
+    const ended = decide(history({ running: running({ ...plan(), ended_on: '2026-03-05' }) }));
+    expect(ended).toEqual(decide(history({})));
+    const paused = decide(history({ profile: { ...RUNNER, pain_areas: ['knee'] }, running: running() }));
+    expect(paused.title).not.toBe('Beside your run');
+    expect(paused.plan.some(isRun)).toBe(false);
+  });
+
+  it('still says a run is waiting after strength in the morning', () => {
+    const h = history({ running: running(), sets: [set('push-3', TODAY, { reps: 8 })] });
+    expect(runToday(h)!.due).not.toBeNull();
+    const advice = decide(h);
+    expect(advice.kind).toBe('done');
+    expect(advice.message).toContain('run is still open');
   });
 });

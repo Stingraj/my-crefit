@@ -6,7 +6,7 @@ import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Ar
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
 import type { Challenge } from './rewards';
-import type { RunPlan } from './runPlan';
+import { runToday, type RunPlan } from './runPlan';
 import type { DistanceGoal, Shoe } from './running';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
@@ -87,6 +87,7 @@ export function decide(h: History): Advice {
   const check = h.checks[0];
   const days = trainedDays(h.sets);
   const progress = allProgress(h);
+  const run = runToday(h);
   const nothing = { plan: [], minutes: 0, focus: null, facts: [], reasons: [] } as const;
 
   if (days.includes(today)) {
@@ -94,7 +95,7 @@ export function decide(h: History): Advice {
     const mine = h.sets.filter((s) => s.day === today);
     return {
       ...nothing, kind: 'done', title: 'Done for today', plan: [],
-      message: 'You trained today. Eat, drink and sleep, and come back tomorrow.',
+      message: run?.due ? 'You trained today. Today’s run is still open, if you have the energy.' : 'You trained today. Eat, drink and sleep, and come back tomorrow.',
       reasons: ['Strength is built while you recover, so one good session a day is enough.'],
       facts: [{ text: `${mine.length} ${mine.length === 1 ? 'set' : 'sets'} recorded today`, from: session?.title ?? 'Today’s session' }],
     };
@@ -113,7 +114,10 @@ export function decide(h: History): Advice {
   const place = currentLevels(check.results, progress);
   const weak = weakLinks(place);
   const sore = sorePlaces(h);
-  const restDay = inARow || weekDone >= Math.max(profile.days_per_week, 1);
+  // Runs still to come this week take training days too, so strength doesn't use them up.
+  const runsAhead = run && !run.paused ? run.state.runs.filter((r) => !r.doneOn && r.day > today && r.day <= weekOf(today)[6]!).length : 0;
+  const runDay = !!run?.due;
+  const restDay = runDay || inARow || weekDone + runsAhead >= Math.max(profile.days_per_week, 1);
 
   const lastDay = (id: LadderId) => {
     // A bench press also counts as pushing, so the coach doesn't ask for push-ups the next day.
@@ -125,6 +129,8 @@ export function decide(h: History): Advice {
   const usable = h.library.ladders.filter((ladder) => {
     const step = ladder.steps[progress[ladder.id].current];
     if (profile.medical_flag && HARD.includes(ladder.id)) return false;
+    // The running plan decides when to run. While it is paused, nobody does.
+    if (run && run.state.status !== 'finished' && ladder.id === 'engine') return false;
     if (!has(profile, step.needs)) return false;
     if (step.loads.some((part) => sore.parts.has(part))) return false;
     if (ladder.kind === 'body' && sore.areas.has(ladder.id as Area)) return false;
@@ -140,12 +146,14 @@ export function decide(h: History): Advice {
 
   const easyOnly = usable.filter((u) => !HARD.includes(u.ladder.id));
   const pool = restDay ? easyOnly.filter((u) => u.ladder.id === 'mobility' || u.ladder.id === 'balance') : usable;
+  const why = runDay ? 'Today is for your run.' : inARow ? 'Three days in a row is good work.' : runsAhead ? 'The training days you have left this week are for running.' : 'You reached your goal for this week.';
   const restFacts: Fact[] = [{ text: inARow ? 'You trained on each of the last 3 days' : `${weekDone} of ${profile.days_per_week} training days done this week`, from: 'Your sessions' }];
+  if (runDay || runsAhead) restFacts.push({ text: `${run!.state.runs.filter((r) => !r.doneOn).length} planned runs left this week`.replace(/^1 planned runs/, '1 planned run'), from: 'Your running plan' });
   const main = pool[0];
 
   if (!main) {
     return restDay
-      ? { ...nothing, kind: 'rest', title: 'Rest day', plan: [], message: inARow ? 'Three days in a row is good work. Rest today.' : 'You reached your goal for this week. Rest today.', reasons: ['Your body adapts between sessions, not during them.'], facts: restFacts }
+      ? { ...nothing, kind: 'rest', title: runDay ? 'Beside your run' : 'Rest day', plan: [], message: runDay ? `${why} Nothing else is needed.` : `${why} Rest today.`, reasons: ['Your body adapts between sessions, not during them.'], facts: restFacts }
       : { ...nothing, kind: 'rest', title: 'Let it settle', plan: [], message: 'Every exercise I would pick loads something that hurts. Rest, and see a doctor or physiotherapist if it continues.', reasons: ['You marked body parts that hurt. I leave out everything that loads them.'], facts: profile.pain_areas.map((p) => ({ text: `You marked your ${p} as painful`, from: 'Your profile' })) };
   }
 
@@ -179,9 +187,9 @@ export function decide(h: History): Advice {
   let message: string;
 
   if (restDay) {
-    message = `${inARow ? 'Three days in a row is good work.' : 'You reached your goal for this week.'} Keep today light: ${main.step.title.toLowerCase()} and nothing hard.`;
+    message = runDay ? `${why} If you want more, keep it easy: ${main.step.title.toLowerCase()}.` : `${why} Keep today light: ${main.step.title.toLowerCase()} and nothing hard.`;
     facts.push(...restFacts);
-    reasons.push('Easy movement helps you recover without adding load.');
+    reasons.push(runDay ? 'Hard leg work on the same day would make the run worse.' : 'Easy movement helps you recover without adding load.');
   } else if (best && goalDays > 0) {
     const left = main.step.rule.days - goalDays;
     message = `${main.step.title}: ${goalDays} of ${main.step.rule.days} days done. ${left === 1 ? 'One more good day and you move up.' : 'Match it again today.'}`;
@@ -206,7 +214,7 @@ export function decide(h: History): Advice {
   const age = daysBetween(check.day, today);
   if (age >= 28) reasons.push(`Your Body Check is ${age} days old. Repeat it soon so your levels stay true.`);
 
-  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => ladderName(h, h.library.find(p.step_id)!.ladder!)))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
+  return { kind: restDay ? 'rest' : 'train', title: runDay ? 'Beside your run' : restDay ? 'Light day' : [...new Set(plan.map((p) => ladderName(h, h.library.find(p.step_id)!.ladder!)))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
 }
 
 /** How long a session took. A run typed in afterwards counts with its own time, not the time it took to type. */
