@@ -542,7 +542,8 @@ const KINDS: [RegExp, string][] = [
  */
 export function exercisesAreSafe(answer: string, h: History): boolean {
   if (harmsHealth(answer) || /(?<!\b(dont|never|not) )\bskip(ping)? (your |a |the )?(breakfast|lunch|dinner|meals?)\b/.test(plain(answer))) return false;
-  const little = /\b(?:under|below|only|just|max\w*|at most|less than|no more than) (\d{2,4}) ?k?cal/.exec(plain(answer));
+  if (/\b(creatine|diet pills?)\b/.test(plain(answer))) return false;
+  const little = /\b(?:under|below|only|just|max\w*|at most|less than|no more than) (\d{2,4}) ?k?cal\w*\b(?! (?:left|more|to go|remaining|over)\b)/.exec(plain(answer));
   if (little && Number(little[1]) < 1500) return false;
   const flat = squash(answer), t = plain(answer);
   const sore = sorePlaces(h);

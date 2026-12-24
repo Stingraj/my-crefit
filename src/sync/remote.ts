@@ -3,8 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Refused, type Remote } from './engine';
 
 /** Data that doesn't fit (Postgres classes 22 and 23), or a table or column this server doesn't have yet. Anything else, such as no connection, stops the sync until later. */
-const refused = (code: string | undefined) => /^(22|23)/.test(code ?? '') || code === '42P01' || code === 'PGRST204' || code === 'PGRST205';
-const failure = (text: string, code: string | undefined) => (refused(code) ? new Refused(text) : new Error(text));
+const badRow = (code: string | undefined) => /^(22|23)/.test(code ?? '');
+const unknownTable = (code: string | undefined) => code === '42P01' || code === 'PGRST204' || code === 'PGRST205';
+const failure = (text: string, code: string | undefined) => (badRow(code) || unknownTable(code) ? new Refused(text, unknownTable(code)) : new Error(text));
 
 /** Supabase as the sync target. Row security on the server decides what this user may touch. */
 export function supabaseRemote(client: SupabaseClient): Remote {

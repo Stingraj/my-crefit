@@ -29,7 +29,8 @@ function fakeServer() {
       async push(name, rows) {
         if (server.offline) throw new Error('Network request failed');
         server.uploads++;
-        if (server.missing.has(name) || rows.some((row) => server.refuses(name, row))) throw new Refused(`Upload of ${name} refused`);
+        if (server.missing.has(name)) throw new Refused(`No table ${name}`, true);
+        if (rows.some((row) => server.refuses(name, row))) throw new Refused(`Upload of ${name} refused`);
         for (const row of rows as Stored[]) {
           const old = table(name).get(row.id);
           if (old && Date.parse(row.updated_at) < Date.parse(old.updated_at)) continue;
@@ -39,7 +40,7 @@ function fakeServer() {
       },
       async pull(name, since, after, limit) {
         if (server.offline) throw new Error('Network request failed');
-        if (server.missing.has(name)) throw new Refused(`No table ${name}`);
+        if (server.missing.has(name)) throw new Refused(`No table ${name}`, true);
         const page = [...table(name).values()].filter((r) => (after ? r.synced_at > after.at || (r.synced_at === after.at && r.id > after.id) : !since || r.synced_at >= since))
           .sort((a, b) => a.synced_at.localeCompare(b.synced_at) || (a.id < b.id ? -1 : 1)).slice(0, limit).map((r) => ({ ...r }));
         server.afterPage();
@@ -291,6 +292,21 @@ describe('sync', () => {
     await a.db.run('UPDATE water_logs SET ml = 500 WHERE ml = 9000');
     expect(await a.sync()).toMatchObject({ refused: 0, pushed: 1 });
     expect(await unsyncedRows(a.db)).toBe(0);
+  });
+
+  it('asks once and not row by row when the server doesn’t know a table yet', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    server.missing.add('water_logs');
+    await a.db.transaction(async (tx) => {
+      for (let i = 0; i < 700; i++) await tx.run("INSERT INTO water_logs (id, day, ml, created_at, updated_at, dirty) VALUES (?, '2026-03-04', 250, '2026-03-04T08:00:00.000Z', '2026-03-04T08:00:00.000Z', 1)", [`w${i}`]);
+    });
+    await a.repo.saveWeight(70);
+    expect(await a.sync()).toMatchObject({ refused: 700, pushed: 1 });
+    expect(server.uploads).toBe(2);
+    // Nothing is lost: it all goes up once the server knows the table.
+    server.missing.clear();
+    expect(await a.sync()).toMatchObject({ refused: 0, pushed: 700 });
   });
 
   it('gets past more refused rows than fit on one page', async () => {

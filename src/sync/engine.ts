@@ -3,7 +3,10 @@ import { columnsOf, NEW_COLUMNS, SYNCED, SYNCED_TABLES, type Columns, type Synce
 import type { Db, Row } from '@/db/types';
 
 /** The server answered, but it won't take these rows or doesn't know this table. Trying again later doesn't help the other rows. */
-export class Refused extends Error {}
+export class Refused extends Error {
+  /** `whole` when no row of this table can go up, so there is no point in looking for the bad one. */
+  constructor(message: string, readonly whole = false) { super(message); }
+}
 
 /** The last row of a page. The next page starts right after it. */
 export type Mark = { at: string; id: string };
@@ -90,11 +93,13 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
 
   for (const table of SYNCED_TABLES) {
     const whole = new Set((await columnsOf(db, table)).filter((c) => c.type === 'INTEGER').map((c) => c.name));
+    let unknown = false;
     /** Looks for refused rows in halves, so one bad row among hundreds is found quickly. */
     const send = async (rows: Row[]): Promise<Row[]> => {
       try { await remote.push(table, rows.map((row) => toRemote(table, row, whole))); return []; } catch (error) {
         if (!(error instanceof Refused)) throw error;
-        if (rows.length === 1) return rows;
+        if (error.whole) unknown = true;
+        if (rows.length === 1 || unknown) return rows;
         const half = Math.ceil(rows.length / 2);
         return [...await send(rows.slice(0, half)), ...await send(rows.slice(half))];
       }
@@ -108,6 +113,11 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
         for (const row of rows) if (!bad.includes(row)) await tx.run(`UPDATE ${table} SET dirty = 0 WHERE id = ? AND updated_at = ?`, [row.id!, row.updated_at!]);
       });
       pushed += rows.length - bad.length;
+      if (unknown) {
+        const [left] = await db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE dirty = 1`);
+        refused += left!.n;
+        break;
+      }
       refused += bad.length;
       skip += bad.length;
       if (rows.length < PAGE) break;

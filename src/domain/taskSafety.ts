@@ -52,7 +52,7 @@ const CALL = 'This sounds serious, and you don’t have to handle it alone. Plea
 
 /** Why something can't be a daily task or the name of a challenge, or null when it can. A challenge must never push anyone to eat too little or to train while hurt. */
 export function taskProblem(title: string): string | null {
-  const text = title.toLowerCase().replace(/[’']/g, '').replace(/(\d),(\d{3})\b/g, '$1$2').trim();
+  const text = title.toLowerCase().replace(/[’']/g, '').replace(/(\d),(\d{3})\b/g, '$1$2').trim().replace(/\b(dont|do not|never|no) (skip|skipping|miss) (any |a |my )?(meals?|breakfast|lunch|dinner)\b/, '').replace(/\b(dont|do not|never|no) (\w+ ){1,2}(through|with|despite) (the |my )?pain\b/, '');
   const topic = topicOf(title);
   if (topic === 'support' || SERIOUS.test(text)) return CALL;
   if (topic === 'crash' || HUNGRY.some((r) => r.test(text)) || tooFewCalories(text)) return 'A challenge can’t be about eating less, skipping meals or losing weight. Pick something that gives you energy instead.';

@@ -46,7 +46,7 @@ export default function AddFood() {
     try { const id = await (await getRepo()).addMeal({ ...asMeal(food, slot, n), day }); bump('success'); setAdded({ id, name: food.name }); setFailed(false); setShown(false); setQuery(''); } catch { setFailed(true); }
     setTimeout(() => { saving.current = false; }, 600);
   };
-  const undo = async () => { if (!added) return; try { await (await getRepo()).deleteMeal(added.id); setAdded(null); } catch { setFailed(true); } };
+  const undo = async () => { if (!added) return; try { await (await getRepo()).deleteMeal(added.id); setAdded(null); saving.current = false; } catch { setFailed(true); } };
   const item = (food: BookFood) => {
     const n = portion(food), x = asMeal(food, slot, n);
     const line = `${n === 1 ? `${food.serving}, ` : sayServings(n)}${amount(x.kcal)} kcal, ${Math.round(x.protein)} g protein`;

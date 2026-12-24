@@ -35,7 +35,8 @@ async function challenge(browser) {
   ok(await p.see('Day 1 of 7') && await p.see('5 things left today. Start with the easiest.'), 'it starts today with five tasks'); await p.shot('122-day-1', true);
 
   await p.tap('Practise guitar', 'checkbox'); ok(await ticked(p, 'Practise guitar'), 'an own task is ticked by hand');
-  for (let i = 0; i < 12 && await p.page.getByRole('button', { name: '+ 1 glass' }).filter({ visible: true }).count(); i++) { await p.tap('+ 1 glass'); await p.page.waitForTimeout(250); }
+  // The button leaves with the last glass, so wait until each glass is counted before the next one.
+  for (let litres = 0.25; litres <= 3 && !await ticked(p, /^Drink .* of water$/); litres += 0.25) { await p.tap('+ 1 glass'); await p.see(new RegExp(`^${litres} of .* litres$`), 5000); }
   ok(await ticked(p, /^Drink .* of water$/), 'the water task ticks itself once the target is reached');
   await p.tap('Read 10 pages', 'checkbox'); await p.tap(/^Sleep /, 'checkbox');
   ok(await p.see('1 thing left today. Start with the easiest.'), 'Mo counts what is left'); await p.shot('123-one-left', true);

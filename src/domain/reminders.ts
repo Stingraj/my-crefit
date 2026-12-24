@@ -1,6 +1,7 @@
 import { addDays, fromDay, toDay, weekdayIndex, weekOf, type Day } from './dates';
 import { currentChallenge, lastDay } from './challenge';
 import { bedtimeFor, sayLength, sayTime, toMinutes, toTime } from './sleep';
+import { attemptSoon } from './officialRecords';
 import { runToday } from './runPlan';
 import { decide, trainedDays, type History } from './today';
 
@@ -35,10 +36,10 @@ function moment(day: Day, time: string): Date {
   return at;
 }
 
-/** Whether Today would say to rest on that day, as far as it is known now. A planned run is still a reason to remind. */
+/** Whether Today would say to rest on that day, as far as it is known now. A planned run is still a reason to remind, but not right before a record attempt. */
 function restsOn(day: Day, h: History): boolean {
   const then = { ...h, today: day };
-  return decide(then).kind === 'rest' && !runToday(then)?.due;
+  return decide(then).kind === 'rest' && (!!attemptSoon(then) || !runToday(then)?.due);
 }
 
 /**
