@@ -1,6 +1,6 @@
 # Status
 
-Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.9.0: long challenges, achievements for everything you save, things Mo can wear, and reminders, on top of the rebuilt Today, training and finishing. Walks, rides, Friends, and food with a shopping list are part of the same app now.
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.9.1: long challenges, achievements for everything you save, things Mo can wear, and reminders, on top of the rebuilt Today, training and finishing. Walks, rides, Friends, and food with a shopping list are part of the same app now.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
