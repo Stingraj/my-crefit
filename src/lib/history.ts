@@ -30,7 +30,7 @@ export function useHistory() {
   return useRepo(async (repo): Promise<History | null> => {
     const profile = await repo.profile();
     if (!profile) return null;
-    const [checks, sessions, sets, library] = await Promise.all([repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo)]);
-    return { profile, checks, sessions, sets, library, today };
+    const [checks, sessions, sets, outings, library] = await Promise.all([repo.bodyChecks(), repo.sessions(), repo.sets(), repo.outings(), readLibrary(repo)]);
+    return { profile, checks, sessions, sets, outings, library, today };
   }, today);
 }

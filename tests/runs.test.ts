@@ -1,7 +1,7 @@
 import { buildLibrary, STANDARD, type OwnExercise } from '@/content/library';
-import type { BodyCheck, Session, TrainingSet } from '@/db/repo';
+import type { BodyCheck, Outing, Session, TrainingSet } from '@/db/repo';
 import { qualifyingDays } from '@/domain/evidence';
-import { proof, runFacts, runRecords, type Efforts } from '@/domain/runs';
+import { proof, runFacts, runRecords } from '@/domain/runs';
 import { allProgress } from '@/domain/today';
 
 import { EMPTY_SET } from './support/db';
@@ -11,7 +11,7 @@ let n = 0;
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `x${++n}`, session_id: `s${n}`, position: 0, step_id, day, ...values });
 const run = (day: string, metres: number, seconds: number | null = null, step = 'run-easy') => set(step, day, { metres, seconds });
 const oneKm = (day: string, value: number | null, pain = false): BodyCheck => ({ id: `check-${day}`, day, finished_at: `${day}T09:00:00.000Z`, results: [{ test: 'run_1km', value, pain }] });
-const history = (sets: TrainingSet[], more: { checks?: BodyCheck[]; efforts?: ReadonlyMap<string, Efforts> } = {}) => ({ sessions: [] as Session[], sets, checks: [], library: STANDARD, today: TODAY, ...more });
+const history = (sets: TrainingSet[], more: { checks?: BodyCheck[]; outings?: Outing[] } = {}) => ({ sessions: [] as Session[], sets, checks: [], outings: [], library: STANDARD, today: TODAY, ...more });
 const days = (step: string, sets: TrainingSet[]) => qualifyingDays(STANDARD.find(step)!, proof(STANDARD.find(step)!, sets, STANDARD));
 
 describe('runs as proof for the level', () => {
@@ -76,10 +76,13 @@ describe('running records', () => {
   it('uses the fastest stretch of a recorded run', () => {
     const gps = run('2026-03-02', 10100, 3700);
     const typed = run('2026-03-01', 5000, 1800);
-    const { best } = runRecords(history([typed, gps], { efforts: new Map([[gps.id, { '1000': 300, '5000': 1750, '10000': 3650 }]]) }));
+    const outing: Outing = { id: gps.id, session_id: gps.session_id, kind: 'run', metres: 10104, seconds: 3700, climb: null, top_speed: null, splits: [], efforts: { '1000': 300, '5000': 1750, '10000': 3650 }, lost_seconds: 0 };
+    const { best } = runRecords(history([typed, gps], { outings: [outing] }));
     expect(best['1000']).toMatchObject({ value: 300, open: `/session/${gps.session_id}` });
     expect(best['5000']).toMatchObject({ value: 1750, day: '2026-03-02' });
     expect(best['10000']).toMatchObject({ value: 3650 });
+    // After a correction by hand, only the typed numbers are left.
+    expect(runRecords(history([typed, { ...gps, metres: 9000 }], { outings: [outing] })).best).toEqual({ '1000': null, '5000': { value: 1800, day: '2026-03-01', open: `/session/${typed.session_id}` }, '10000': null });
   });
 
   it('counts the kilometre of the Body Check, unless it hurt or was left out', () => {

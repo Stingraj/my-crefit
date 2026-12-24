@@ -7,8 +7,8 @@ import { Waiting } from '@/components/State';
 import { space } from '@/design/tokens';
 import { Button, goBack, IconButton, Row, Screen, Section, Text } from '@/design/ui';
 import { activities, compareText, describeActivity, kmText, sumUp, timeText, type Filter } from '@/domain/activities';
-import { clock, dayLabel } from '@/domain/dates';
-import { DISTANCES, formatKm, runRecords, type RunRecord } from '@/domain/runs';
+import { dayLabel } from '@/domain/dates';
+import { recordRows, runRecords } from '@/domain/runs';
 import { datesOf, rangeOf, stretchBefore, type Period } from '@/domain/stats';
 import type { History } from '@/domain/today';
 import { useHistory } from '@/lib/history';
@@ -77,17 +77,13 @@ export default function HistoryScreen() {
 
 /** Longest run and best times of all time. Each one opens the run it came from. */
 function Records({ history }: { history: History }) {
-  const { longest, best } = runRecords(history);
-  const rows: { title: string; record: RunRecord | null; value: (n: number) => string }[] = [
-    { title: 'Longest run', record: longest, value: formatKm },
-    ...DISTANCES.map((d) => ({ title: `Best ${Number(d) / 1000} km`, record: best[d], value: clock })),
-  ];
+  const rows = recordRows(runRecords(history));
   if (!rows.some((r) => r.record)) return null;
   return (
     <Section title="Running records">
       <Text tone="soft">Of all time, from your saved runs.</Text>
-      {rows.map(({ title, record, value }, i) => (
-        <Row key={title} title={title} detail={record ? dayLabel(record.day, history.today) : undefined} value={record ? value(record.value) : 'Not yet'} last={i === rows.length - 1} onPress={record ? () => router.push(record.open as Href) : undefined} />
+      {rows.map(({ title, record, text }, i) => (
+        <Row key={title} title={title} detail={record ? dayLabel(record.day, history.today) : undefined} value={record ? text(record.value) : 'Not yet'} last={i === rows.length - 1} onPress={record ? () => router.push(record.open as Href) : undefined} />
       ))}
     </Section>
   );

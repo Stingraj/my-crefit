@@ -1,7 +1,8 @@
 import type { TestId } from '@/domain/bodyCheck';
 import type { Day } from '@/domain/dates';
 import { toDay } from '@/domain/dates';
-import type { SetEntry } from '@/domain/evidence';
+import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
+import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
 
@@ -26,6 +27,13 @@ export type Note = { id: string; step_id: string; day: Day; body: string };
 export type Video = { id: string; step_id: string; day: Day; file: string; created_at: string };
 /** A finished session as it is typed in or corrected by hand. Sets without an id are new. */
 export type SessionDraft = { title: string; day: Day; minutes: number; sets: (Omit<TrainingSet, 'id' | 'session_id' | 'position' | 'day'> & { id?: string })[] };
+/** A run or skate that is being recorded on this phone. */
+export type Track = {
+  id: string; kind: Kind; step_id: string; /** The guided session it belongs to, if any. */ session_id: string | null; started_at: number;
+  /** Set when recording ended without the user, for example because the phone closed the app. */
+  stopped_at: number | null; legs: Leg[]; tries: { step_id: string; attempts: number; successes: number }[];
+};
+export type Outing = Summary & { id: string; session_id: string; kind: Kind };
 export type BodyCheck = { id: string; day: Day; finished_at: string | null; results: { test: TestId; value: number | null; pain: boolean }[] };
 
 /** Turns a stored row into app values: JSON text into objects, 0 and 1 into booleans. */
@@ -81,6 +89,18 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     const saved = id ?? await insert(table, values);
     changed();
     return saved;
+  }
+
+  /** A set and, for a GPS run, what was saved with it. */
+  async function removeSet(id: string, to: Db) {
+    const at = now().toISOString();
+    await remove('training_sets', id, to);
+    await to.run('UPDATE outings SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
+    await to.run('DELETE FROM routes WHERE id = ?', [id]);
+  }
+
+  async function clearTrack(to: Db) {
+    for (const table of ['track_tries', 'track_points', 'track_legs', 'tracks']) await to.run(`DELETE FROM ${table}`);
   }
 
   const live = async <T>(table: SyncedTable, rest = '', params: Value[] = []) =>
@@ -160,7 +180,9 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const at = now().toISOString();
       await db.transaction(async (tx) => {
         await tx.run('UPDATE training_sets SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
+        await tx.run('UPDATE outings SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('UPDATE training_sessions SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?', [at, at, id]);
+        await tx.run('DELETE FROM routes WHERE session_id = ?', [id]);
       });
       changed();
     },
@@ -187,7 +209,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         if (id) await update('training_sessions', id, session, tx);
         else saved = await insert('training_sessions', session, tx);
         const kept = new Set(draft.sets.map((s) => s.id));
-        for (const set of before) if (!kept.has(set.id)) await remove('training_sets', set.id, tx);
+        for (const set of before) if (!kept.has(set.id)) await removeSet(set.id, tx);
         for (const [position, { id: setId, ...values }] of draft.sets.entries()) {
           const row = { ...values, session_id: saved, day: draft.day, position };
           const was = before.find((s) => s.id === setId);
@@ -212,8 +234,143 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       return id;
     },
     async deleteSet(id: string) {
-      await remove('training_sets', id);
+      await db.transaction((tx) => removeSet(id, tx));
       changed();
+    },
+
+    /** The run or skate that is being recorded. There is never more than one. */
+    async track(): Promise<Track | null> {
+      const [track] = await db.all<Omit<Track, 'legs' | 'tries'>>('SELECT * FROM tracks ORDER BY started_at LIMIT 1');
+      if (!track) return null;
+      return {
+        ...track, legs: await db.all<Leg>('SELECT started_at, ended_at FROM track_legs WHERE track_id = ? ORDER BY leg', [track.id]),
+        tries: await db.all('SELECT step_id, COUNT(*) AS attempts, SUM(clean) AS successes FROM track_tries WHERE track_id = ? GROUP BY step_id ORDER BY MIN(id)', [track.id]),
+      };
+    },
+    /** Starts recording, or returns the recording that is already open. */
+    async startTrack(kind: Kind, stepId: string, sessionId: string | null = null): Promise<string> {
+      const open = await repo.track();
+      if (open) return open.id;
+      const id = tools.newId();
+      const at = now().getTime();
+      await db.transaction(async (tx) => {
+        await tx.run('INSERT INTO tracks (id, kind, step_id, session_id, started_at) VALUES (?, ?, ?, ?, ?)', [id, kind, stepId, sessionId, at]);
+        await tx.run('INSERT INTO track_legs (track_id, leg, started_at) VALUES (?, 0, ?)', [id, at]);
+      });
+      changed();
+      return id;
+    },
+    /** Saves positions as they arrive. Returns false when nothing is being recorded, so the phone can stop measuring. */
+    async addFixes(fixes: readonly Fix[]): Promise<boolean> {
+      const track = await repo.track();
+      if (!track) return false;
+      const mine = fixes.flatMap((fix): LegFix[] => { const leg = legAt(track.legs, fix.at); return leg < 0 ? [] : [{ ...fix, leg }]; });
+      if (mine.length) {
+        await db.transaction(async (tx) => {
+          for (const f of mine) {
+            await tx.run('INSERT INTO track_points (track_id, leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+              [track.id, f.leg, Math.round(f.at), f.latitude, f.longitude, f.accuracy, f.altitude, f.altitude_accuracy, f.speed]);
+          }
+        });
+      }
+      return track.legs.at(-1)?.ended_at === null;
+    },
+    /** Positions saved after a given one, so a screen only has to read what is new. */
+    async fixes(trackId: string, after = 0): Promise<(LegFix & { id: number })[]> {
+      return db.all('SELECT id, leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? AND id > ? ORDER BY id', [trackId, after]);
+    },
+    async pauseTrack() {
+      await db.run('UPDATE track_legs SET ended_at = ? WHERE ended_at IS NULL', [now().getTime()]);
+      changed();
+    },
+    async resumeTrack() {
+      const track = await repo.track();
+      if (!track || track.legs.at(-1)?.ended_at === null) return;
+      await db.transaction(async (tx) => {
+        await tx.run('INSERT INTO track_legs (track_id, leg, started_at) VALUES (?, ?, ?)', [track.id, track.legs.length, now().getTime()]);
+        await tx.run('UPDATE tracks SET stopped_at = NULL WHERE id = ?', [track.id]);
+      });
+      changed();
+    },
+    /** When the last position arrived, or when this stretch began if there was none. */
+    async lastSeen(): Promise<number | null> {
+      const [row] = await db.all<{ at: number }>('SELECT COALESCE((SELECT MAX(at) FROM track_points p WHERE p.track_id = l.track_id AND p.leg = l.leg), l.started_at) AS at FROM track_legs l WHERE ended_at IS NULL');
+      return row?.at ?? null;
+    },
+    /** How many positions were taken between two moments of the open recording. */
+    async countFixes(after: number, before: number): Promise<number> {
+      const [row] = await db.all<{ n: number }>('SELECT COUNT(*) AS n FROM track_points WHERE at > ? AND at < ?', [after, before]);
+      return row?.n ?? 0;
+    },
+    /** Recording ended without the user. What came after `last` is not counted, because nobody knows what happened in between. */
+    async stopTrack(last?: number) {
+      const at = last ?? await repo.lastSeen();
+      if (at === null) return;
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM track_points WHERE at > ? AND leg = (SELECT MAX(leg) FROM track_legs WHERE ended_at IS NULL)', [at]);
+        await tx.run('UPDATE track_legs SET ended_at = ? WHERE ended_at IS NULL', [at]);
+        await tx.run('UPDATE tracks SET stopped_at = ?', [at]);
+      });
+      changed();
+    },
+    async addTry(stepId: string, clean: boolean) {
+      await db.run('INSERT INTO track_tries (track_id, step_id, clean) SELECT id, ?, ? FROM tracks', [stepId, Number(clean)]);
+      changed();
+    },
+    async undoTry(stepId: string) {
+      await db.run('DELETE FROM track_tries WHERE id = (SELECT MAX(id) FROM track_tries WHERE step_id = ?)', [stepId]);
+      changed();
+    },
+    async discardTrack() {
+      await db.transaction(clearTrack);
+      changed();
+    },
+    /** Turns the recording into a session, all of it or nothing. Returns the session. */
+    async finishTrack(title: string, keepRoute: boolean): Promise<string> {
+      const track = await repo.track();
+      if (!track) throw new Error('Nothing is being recorded.');
+      const end = now().getTime();
+      const legs = track.legs.map((leg) => ({ ...leg, ended_at: leg.ended_at ?? end }));
+      const trace = extend(newTrace(track.kind), await repo.fixes(track.id));
+      const summary = summarise(trace, legs, end);
+      const route = keepRoute ? routeOf(trace, legs) : [];
+      const guided = track.session_id ? await repo.session(track.session_id) : null;
+      const before = guided && !guided.finished_at ? await repo.sets(guided.id) : [];
+      let sessionId = guided && !guided.finished_at ? guided.id : '';
+      await db.transaction(async (tx) => {
+        const day = sessionId ? guided!.day : toDay(new Date(track.started_at));
+        // The time in between pauses is left out, so training time stays honest.
+        if (!sessionId) sessionId = await insert('training_sessions', { day, title, plan: [], started_at: new Date(track.started_at).toISOString(), finished_at: new Date(track.started_at + summary.seconds * 1000).toISOString() }, tx);
+        const set = await insert('training_sets', { ...EMPTY_SET, session_id: sessionId, step_id: track.step_id, day, position: before.length, metres: summary.metres || null, seconds: summary.seconds }, tx);
+        await insert('outings', { id: set, session_id: sessionId, kind: track.kind, ...summary }, tx);
+        for (const [i, tries] of track.tries.entries()) await insert('training_sets', { ...EMPTY_SET, ...tries, session_id: sessionId, day, position: before.length + 1 + i }, tx);
+        if (route.length) await tx.run('INSERT INTO routes (id, session_id, points, shape) VALUES (?, ?, ?, ?)', [set, sessionId, JSON.stringify(route), shapeOf(route)]);
+        await clearTrack(tx);
+      });
+      changed();
+      return sessionId;
+    },
+
+    async outings(): Promise<Outing[]> {
+      return (await live<Outing>('outings', 'ORDER BY created_at DESC')).map(({ id, session_id, kind, metres, seconds, climb, top_speed, splits, efforts, lost_seconds }) => ({ id, session_id, kind, metres, seconds, climb, top_speed, splits, efforts, lost_seconds }));
+    },
+    async route(id: string): Promise<RouteLeg[] | null> {
+      const [row] = await db.all<{ points: string }>('SELECT points FROM routes WHERE id = ?', [id]);
+      return row ? (JSON.parse(row.points) as RouteLeg[]) : null;
+    },
+    /** Small drawings of all saved routes, by the id of their set. */
+    async shapes(): Promise<Record<string, string>> {
+      return Object.fromEntries((await db.all<{ id: string; shape: string }>('SELECT id, shape FROM routes')).map((row) => [row.id, row.shape]));
+    },
+    /** Deletes one route, or all of them. Distance, time and records stay. */
+    async deleteRoutes(id?: string) {
+      if (id) await db.run('DELETE FROM routes WHERE id = ?', [id]);
+      else await db.run('DELETE FROM routes');
+      changed();
+    },
+    /** A run deleted on another phone takes its route on this phone with it. */
+    async dropLooseRoutes() {
+      await db.run('DELETE FROM routes WHERE id IN (SELECT id FROM outings WHERE deleted_at IS NOT NULL)');
     },
 
     /** The user's own exercises and tricks, with removed ones, so old sessions keep their names. */
@@ -289,6 +446,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         if (table === 'exercises') { out[table] = await repo.ownExercises(); continue; } // Old sets still point to removed ones.
         out[table] = (await live<Record<string, unknown>>(table)).map(({ dirty: _dirty, deleted_at: _deleted, ...row }) => row);
       }
+      out.routes = (await db.all<{ id: string; session_id: string; points: string }>('SELECT id, session_id, points FROM routes')).map((row) => ({ ...row, points: JSON.parse(row.points) as unknown }));
       return { app: 'MOTION', exported_at: now().toISOString(), ...out };
     },
     /** Removes all personal data from this phone. Does not touch the account. */
@@ -296,6 +454,8 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       await db.transaction(async (tx) => {
         for (const table of (Object.keys(SYNCED) as SyncedTable[]).reverse()) await tx.run(`DELETE FROM ${table}`);
         await tx.run('DELETE FROM videos');
+        await clearTrack(tx);
+        await tx.run('DELETE FROM routes');
         await tx.run('DELETE FROM gps_check_points');
         await tx.run('DELETE FROM settings');
       });

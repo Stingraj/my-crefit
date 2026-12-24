@@ -1,6 +1,6 @@
 import type { Exercise, Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
-import type { BodyCheck, PlanItem, Profile, Session, TrainingSet } from '@/db/repo';
+import type { BodyCheck, Outing, PlanItem, Profile, Session, TrainingSet } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
@@ -10,7 +10,7 @@ import { formatKm, isRun, proof, runFacts, runsLately } from './runs';
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
 
-export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day };
+export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; outings: Outing[]; library: Library; today: Day };
 
 export type Advice = {
   kind: 'check' | 'train' | 'rest' | 'done';

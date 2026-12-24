@@ -27,7 +27,7 @@ async function phone(runs: Typed[]) {
   await repo.saveBodyCheck(TESTS.map((t) => ({ test: t.id, value: FIT[t.id] ?? null, pain: false })));
   const ids: string[] = [];
   for (const run of runs) ids.push(await repo.saveSession(null, draft(run)));
-  const history = async (): Promise<History> => ({ profile: (await repo.profile())!, checks: await repo.bodyChecks(), sessions: await repo.sessions(), sets: await repo.sets(), library: STANDARD, today: TODAY });
+  const history = async (): Promise<History> => ({ profile: (await repo.profile())!, checks: await repo.bodyChecks(), sessions: await repo.sessions(), sets: await repo.sets(), outings: await repo.outings(), library: STANDARD, today: TODAY });
   return { repo, ids, history };
 }
 
