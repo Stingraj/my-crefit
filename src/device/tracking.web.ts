@@ -39,6 +39,8 @@ async function save() {
 }
 
 export async function begin(_kind: Kind) {
+  const now = await access();
+  if (now !== 'ok') throw new Error(`No location: ${now}`);
   if (recording !== null) return;
   recording = navigator.geolocation.watchPosition(({ timestamp, coords }) => {
     waiting.push({ at: timestamp, latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy, altitude: coords.altitude, altitude_accuracy: coords.altitudeAccuracy, speed: coords.speed });

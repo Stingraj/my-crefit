@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import type { RouteLeg } from '@/domain/track';
 
-/** Everything a screen knows about maps. The map service itself is only used in RouteMap.tsx. */
+/** Everything a screen knows about maps. The map service itself is only used in RouteMap.tsx and cache.ts. */
 export type RouteMapProps = {
   /** One line for each stretch between pauses, as [latitude, longitude]. */
   legs: readonly (readonly (readonly [latitude: number, longitude: number, ...unknown[]])[])[] | readonly RouteLeg[];

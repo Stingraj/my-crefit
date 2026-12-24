@@ -9,7 +9,8 @@ import { radius, space, type Topic } from '@/design/tokens';
 import { Badge, Button, Press, Stepper, Text, type IconName } from '@/design/ui';
 import { bump } from '@/design/touch';
 import { slotAt } from '@/domain/food';
-import { allProgress, planItem, type History } from '@/domain/today';
+import { runItem, sorePlaces, type History } from '@/domain/today';
+import { tooHard } from '@/domain/workouts';
 
 import { startPlan } from './workout';
 
@@ -23,7 +24,13 @@ export function LogSheet({ open, onClose, history }: { open: boolean; onClose: (
   const last = history.weights.at(-1)?.kg ?? 65;
   const close = () => { onClose(); setView('menu'); setKg(null); };
   const leave = (go: () => void) => () => { close(); go(); };
-  const run = () => { const p = allProgress(history).engine; const step = history.library.find(p.ladder.steps[p.current].id)!; void startPlan(step.title, [planItem(step)]); };
+  const run = () => {
+    const item = runItem(history);
+    const step = history.library.find(item.step_id)!;
+    // The page of the exercise says why it is not a good idea now.
+    if (sorePlaces(history).why(step) || tooHard(step, history.profile)) router.push(`/exercise/${step.id}`);
+    else void startPlan(step.title, [item]);
+  };
 
   const items: Item[] = [
     { icon: 'food', topic: 'food', title: 'Food', go: leave(() => router.push({ pathname: '/food/add', params: { slot: slotAt(new Date().getHours()) } })) },

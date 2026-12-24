@@ -7,7 +7,9 @@ import { openDb } from '@/db/client';
 import { notifyChange, onChange } from '@/db/changes';
 import { getSetting, loadSettings, setSetting } from '@/db/settings';
 import { discardRecording } from '@/lib/recording';
+import { removeExport } from '@/lib/export';
 import { removeAllVideoFiles } from '@/lib/videos';
+import { clearMapCache } from '@/map/cache';
 
 import { syncOnce, unsyncedRows, type Cursors } from './engine';
 import { supabaseRemote } from './remote';
@@ -112,6 +114,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const db = await openDb();
       await discardRecording(); // Stops measuring as well.
       await removeAllVideoFiles();
+      removeExport();
+      await clearMapCache().catch(() => undefined); // The personal data still has to go if the map doesn't answer.
       await (await getRepo()).wipe();
       await loadSettings(db);
       await setSetting('appearance', appearance, db);

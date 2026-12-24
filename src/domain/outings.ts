@@ -19,10 +19,12 @@ export function outdoorKind(e: Pick<Exercise, 'category' | 'measure' | 'rule'>):
 /** One session outdoors, whether GPS recorded it or it was typed in. */
 export type Trip = {
   session: Session; metres: number; seconds: number; tries: number; clean: number;
-  /** What GPS measured. Missing for typed runs, and for runs whose numbers were corrected by hand. */
-  outing?: Outing;
-  /** The recording, also when its numbers were corrected. Routes are saved under this id. */
-  recording?: string;
+  /** Seconds per kilometre, from the sets that have both a distance and a time. */
+  pace: number | null;
+  /** What GPS measured, oldest first. Without typed runs, and without runs whose numbers were corrected by hand. */
+  outings: Outing[];
+  /** All recordings, also corrected ones. Routes are saved under these ids. */
+  recordings: string[];
   /** The longest single run in the session. */
   longest: number;
 };
@@ -38,10 +40,13 @@ export function tripsOf(kind: Kind, { sessions, sets, library, outings }: Record
   return sessions.flatMap((session): Trip[] => {
     const mine = sets.filter((s) => s.session_id === session.id && library.find(s.step_id)?.category === category);
     if (!mine.length) return [];
-    const sum = (key: 'metres' | 'seconds' | 'attempts' | 'successes') => mine.reduce((n, s) => n + (s[key] ?? 0), 0);
-    const recorded = outings.find((o) => o.session_id === session.id);
-    const outing = recorded && mine.some((s) => s.id === recorded.id && !isCorrected(recorded, s)) ? recorded : undefined;
-    return [{ session, metres: sum('metres'), seconds: sum('seconds'), tries: sum('attempts'), clean: sum('successes'), longest: Math.max(...mine.map((s) => s.metres ?? 0)), ...(outing && { outing }), ...(recorded && { recording: recorded.id }) }];
+    const sum = (key: 'metres' | 'seconds' | 'attempts' | 'successes', of = mine) => of.reduce((n, s) => n + (s[key] ?? 0), 0);
+    const timed = mine.filter((s) => s.metres && s.seconds);
+    const recorded = mine.flatMap((s) => { const o = outings.find((x) => x.id === s.id && x.kind === kind); return o ? [{ o, true: !isCorrected(o, s) }] : []; });
+    return [{
+      session, metres: sum('metres'), seconds: sum('seconds'), tries: sum('attempts'), clean: sum('successes'), longest: Math.max(...mine.map((s) => s.metres ?? 0)),
+      pace: pace(sum('metres', timed), sum('seconds', timed)), outings: recorded.filter((r) => r.true).map((r) => r.o), recordings: recorded.map((r) => r.o.id),
+    }];
   });
 }
 
@@ -50,12 +55,17 @@ export const kmh = (metresPerSecond: number) => `${(metresPerSecond * 3.6).toFix
 export const distanceText = (metres: number) => formatAmount({ measure: 'distance' }, metres);
 
 /** What a trip was, in a few words. */
-export function tripText(kind: Kind, trip: Pick<Trip, 'metres' | 'seconds' | 'tries' | 'clean'>): string {
-  const speed = kind === 'run' ? pace(trip.metres, trip.seconds) : null;
+export function tripText(kind: Kind, trip: Pick<Trip, 'metres' | 'seconds' | 'tries' | 'clean' | 'pace'>): string {
+  const speed = kind === 'run' ? trip.pace : null;
   return [trip.metres ? distanceText(trip.metres) : '', trip.seconds ? clock(trip.seconds) : '', speed ? formatPace(speed) : '', trip.tries ? `${trip.clean} of ${trip.tries} clean` : ''].filter(Boolean).join(', ');
 }
 
 export type OutdoorRecord = { title: string; value: string; day: Day; session: string };
+
+/** The fastest time over a distance in any recording of a session. */
+const fastest = (trip: Trip, metres: '1000' | '5000' | '10000') => { const all = trip.outings.flatMap((o) => o.efforts[metres] ?? []); return all.length ? Math.min(...all) : null; };
+/** The highest speed held in any recording of a session. */
+export const topOf = (trip: Pick<Trip, 'outings'>) => Math.max(0, ...trip.outings.map((o) => o.top_speed ?? 0)) || null;
 
 /** The best of everything outdoors. Best times come from GPS runs only, because only they know every kilometre. */
 export function outdoorRecords(kind: Kind, trips: readonly Trip[]): OutdoorRecord[] {
@@ -70,14 +80,14 @@ export function outdoorRecords(kind: Kind, trips: readonly Trip[]): OutdoorRecor
   return kind === 'run'
     ? [
         ...best('Longest run', (t) => t.longest, distanceText),
-        ...best('Fastest 1 km', (t) => t.outing?.efforts['1000'], clock, true),
-        ...best('Fastest 5 km', (t) => t.outing?.efforts['5000'], clock, true),
-        ...best('Fastest 10 km', (t) => t.outing?.efforts['10000'], clock, true),
+        ...best('Fastest 1 km', (t) => fastest(t, '1000'), clock, true),
+        ...best('Fastest 5 km', (t) => fastest(t, '5000'), clock, true),
+        ...best('Fastest 10 km', (t) => fastest(t, '10000'), clock, true),
       ]
     : [
         ...best('Longest distance', (t) => t.longest, distanceText),
         ...best('Longest session', (t) => t.seconds, clock),
-        ...best('Top speed', (t) => t.outing?.top_speed, kmh),
+        ...best('Top speed', topOf, kmh),
       ];
 }
 
@@ -90,10 +100,10 @@ export function comparison(kind: Kind, trip: Trip, trips: readonly Trip[], today
   const last = earlier[0]!;
   const word = WORDS[kind].one;
   if (kind === 'run') {
-    const mine = pace(trip.metres, trip.seconds);
-    const alike = earlier.find((t) => Math.abs(t.metres / trip.metres - 1) <= NEAR && pace(t.metres, t.seconds));
+    const mine = trip.pace;
+    const alike = earlier.find((t) => Math.abs(t.metres / trip.metres - 1) <= NEAR && t.pace);
     if (mine && alike) {
-      const change = Math.round(pace(alike.metres, alike.seconds)! - mine);
+      const change = Math.round(alike.pace! - mine);
       const when = `your ${distanceText(alike.metres)} run ${describeDay(alike.session.day, today)}`;
       if (Math.abs(change) < 3) return `The same pace as ${when}.`;
       return `${clock(Math.abs(change))} per km ${change > 0 ? 'faster' : 'slower'} than ${when}.`;

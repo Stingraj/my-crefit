@@ -7,7 +7,8 @@ import { useTheme } from '@/design/theme';
 import { line, space } from '@/design/tokens';
 import { Button, Card, Icon, Row, Section, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
-import { comparison, distanceText, kmh, newRecords, pace, type Trip } from '@/domain/outings';
+import { km } from '@/domain/evidence';
+import { comparison, kmh, newRecords, topOf, type Trip } from '@/domain/outings';
 import type { Kind } from '@/domain/track';
 import { useToday } from '@/lib/history';
 import { RouteMap } from '@/map/RouteMap';
@@ -37,11 +38,11 @@ export function RouteShape({ kind, shape, size = 48 }: { kind: Kind; shape?: str
   );
 }
 
-/** The finished route across the top of a page. */
-export function RouteTop({ id, label }: { id: string; label: string }) {
+/** The finished routes of one session across the top of a page. */
+export function RouteTop({ ids, label }: { ids: string[]; label: string }) {
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const { data: route } = useRepo((repo) => repo.route(id), id);
+  const { data: route } = useRepo(async (repo) => (await Promise.all(ids.map((id) => repo.route(id)))).flatMap((legs) => legs ?? []), ids.join());
   return <View style={[styles.top, { height: Math.min(width * 0.92, 400), backgroundColor: theme.fill }]}>{route?.length ? <RouteMap legs={route} label={label} /> : null}</View>;
 }
 
@@ -49,32 +50,34 @@ export function RouteTop({ id, label }: { id: string; label: string }) {
 export function OutdoorReview({ kind, trip, trips }: { kind: Kind; trip: Trip; trips: readonly Trip[] }) {
   const today = useToday();
   const theme = useTheme();
-  const { outing } = trip;
-  const speed = pace(trip.metres, trip.seconds);
+  const { outings, pace: speed } = trip;
   const compared = comparison(kind, trip, trips, today);
   const records = newRecords(kind, trip, trips);
-  const lost = outing && outing.lost_seconds >= 30 ? outing.lost_seconds : 0;
-  const top = kind === 'skate' ? outing?.top_speed : null;
+  const missing = outings.reduce((n, o) => n + o.lost_seconds, 0);
+  const lost = missing >= 30 ? missing : 0;
+  const top = kind === 'skate' ? topOf(trip) : null;
+  const climb = outings.reduce((n, o) => n + (o.climb ?? 0), 0);
+  const split = kind === 'run' ? outings.filter((o) => o.splits.length > 1) : [];
   return (
     <View>
       <Facts items={[
-        ...(trip.metres ? [{ label: 'Distance', value: (trip.metres / 1000).toFixed(2), unit: 'km' }] : []),
+        ...(trip.metres ? [{ label: 'Distance', value: km(trip.metres).toFixed(2), unit: 'km' }] : []),
         ...(trip.seconds ? [{ label: 'Time', value: clock(trip.seconds) }] : []),
         ...(speed ? [kind === 'run' ? { label: 'Pace', value: clock(speed), unit: '/km' } : { label: 'Average', value: kmh(1000 / speed).replace(' km/h', ''), unit: 'km/h' }] : []),
       ]} />
       {compared ? <Text kind="strong" style={{ marginTop: space.l }}>{compared}</Text> : null}
-      {lost ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>GPS had no signal for {clock(lost)}. The route is a straight line there, so the distance is less exact.</Text> : null}
-      {trip.recording && !outing ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>You corrected these numbers by hand, so the kilometre times of the recording no longer count.</Text> : null}
+      {lost ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>For {clock(lost)}, GPS had no signal or you moved faster than anyone {kind === 'run' ? 'runs' : 'skates'}. What wasn’t measured is a straight line. What was too fast isn’t counted.</Text> : null}
+      {trip.recordings.length > outings.length ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>You corrected a recording by hand, so its kilometre times no longer count.</Text> : null}
       {records.length ? (
         <Section title={records.length === 1 ? 'New record' : 'New records'} card>
           {records.map((r, i) => <Row key={r.title} left={<Icon name="trophy" color={theme.hue.train.text} />} title={r.title} value={r.value} last={i === records.length - 1} />)}
         </Section>
       ) : null}
-      {kind === 'run' && outing && outing.splits.length > 1 ? <Splits splits={outing.splits} /> : null}
-      {top || outing?.climb ? (
+      {split.map((o, i) => <Splits key={o.id} title={split.length > 1 ? `Each kilometre, run ${i + 1}` : 'Each kilometre'} splits={o.splits} />)}
+      {top || climb ? (
         <Card style={{ marginTop: space.l, paddingVertical: space.xs }}>
-          {top ? <Row title="Top speed" detail="Held for at least four seconds" value={kmh(top)} last={!outing?.climb} /> : null}
-          {outing?.climb ? <Row title="Climbed" detail="Rough, because phones measure height poorly" value={`about ${outing.climb} m`} last /> : null}
+          {top ? <Row title="Top speed" detail="Held for at least four seconds" value={kmh(top)} last={!climb} /> : null}
+          {climb ? <Row title="Climbed" detail="Rough, because phones measure height poorly" value={`about ${climb} m`} last /> : null}
         </Card>
       ) : null}
     </View>
@@ -84,13 +87,13 @@ export function OutdoorReview({ kind, trip, trips }: { kind: Kind; trip: Trip; t
 const FIRST = 10;
 
 /** Time for each full kilometre. A longer line is a faster kilometre. */
-function Splits({ splits }: { splits: readonly number[] }) {
+function Splits({ title, splits }: { title: string; splits: readonly number[] }) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
   const best = Math.min(...splits);
   const quickest = splits.indexOf(best);
   return (
-    <Section title="Each kilometre"><Card>
+    <Section title={title}><Card>
       <Text kind="small" tone="soft" style={{ marginBottom: space.s }}>The longer the line, the faster you were. Kilometre {quickest + 1} was the fastest.</Text>
       {(all ? splits : splits.slice(0, FIRST)).map((seconds, i) => (
         <View key={i} accessible accessibilityLabel={`Kilometre ${i + 1}: ${clock(seconds)}${i === quickest ? ', the fastest' : ''}`} style={styles.split}>
