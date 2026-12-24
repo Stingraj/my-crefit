@@ -61,13 +61,15 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm run typecheck` | Types | |
-| `npm test` | Levels, coach rules, dates, storage and sync | |
+| `npm test` | Levels, coach rules, running plans, dates, storage and sync | |
+| `npm run test:zones` | The same tests with the clock in India, New York, Auckland and UTC | macOS or Linux |
 | `npm run test:db` | That one person can't read or change another's data | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
+| `node e2e/running.js` | A running plan, a missed week, midnight at the end of a month, a flight across time zones, goals, challenges, badges, shoes. It sets the browser's clock itself | The same |
 | `node e2e/account.js` | No internet, password reset, logging a run | The same, with local Supabase connected |
 
-For the last three, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
+For `e2e/account.js`, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are
 
@@ -76,6 +78,7 @@ For the last three, `.env.local` points to the local Supabase; `npx supabase sta
 | `src/app` | The screens. The file name is the address |
 | `src/domain` | The rules: levels, evidence, what to train today. No screen code, fully tested |
 | `src/content/path.ts` | Every ladder, exercise and lesson |
+| `src/content/runPlans.ts` | The three running plans, week by week |
 | `src/athlete` | The figure, drawn from joint angles |
 | `src/design` | Colours, type, spacing and the shared controls |
 | `src/db` | Storage on the phone |

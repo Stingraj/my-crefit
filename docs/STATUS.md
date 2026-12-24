@@ -1,6 +1,6 @@
 # Status
 
-Phase 2 of 7, 23 December 2026. Version 0.2.0.
+Phase 2 of 7, with running plans added. 24 December 2026. Version 0.2.0.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. **Nothing has run on a real phone yet.**
 
@@ -13,6 +13,9 @@ Phase 2 of 7, 23 December 2026. Version 0.2.0.
 | Today | The week, one coach message, today's session, quick logging of a run or skate, water |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. It is not an AI yet |
 | Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues, "something hurts". Add an exercise on the way. Continue after closing the app |
+| Running plans | A first 5 km in 8 weeks, 10 km in 9 or a half marathon in 12, on 2 to 4 weekdays you choose. Today shows the run and starts it. A run on another day of the week still counts. Miss most of a week and it repeats; two empty weeks take you back one. A sore knee, ankle or hip, or a health warning, pauses the plan |
+| Running goals | A weekly distance goal, up to three challenges a month, and 21 badges worked out from your saved runs |
+| Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
 | Exercise library | Eight categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
 | Past workouts | Type in a workout you did earlier. Correct or delete any session. Records, levels and streaks are worked out again each time |
@@ -42,7 +45,7 @@ The camera check does not count reps. The GPS check does not save a run.
 | 3 | GPS runs and skate sessions with map, pace and history |
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Indian food database, meals for your budget, calories and protein |
-| 6 | 75 Hard and other challenges, achievements, the figure's accessories, reminders |
+| 6 | 75 Hard and other long challenges, achievements outside running, the figure's accessories, reminders |
 | 7 | AI chat coach, weekly plans, trick video library, health data |
 
 ## Blocked or waiting
@@ -59,5 +62,7 @@ The camera check does not count reps. The GPS check does not save a run.
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup.
+- You type in the distance of a run yourself until GPS comes in Phase 3. A run saved with only its time counts for the plan, but adds no kilometres to goals, badges or shoes.
+- Running plans don't aim at a fixed race date.
 - Skate sessions count tries and time. Speed, distance and route come with GPS in Phase 3.
 - The timer needs the app to stay open. If the phone closes the app during a long run, type the time in by hand.
