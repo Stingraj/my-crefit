@@ -15,7 +15,7 @@ const start = async (browser, options) => {
 
 async function practise(browser) {
   const p = await start(browser);
-  await p.tab('Train'); await p.tap('Yoga', 'radio');
+  await p.workouts(); await p.tap('Yoga', 'radio');
   for (const title of ['First yoga', 'Sun salutations', 'Strong yoga', 'Evening yoga', 'Breathe and rest']) ok(await p.see(title), `${title} is offered`);
   ok(!await p.see('Leg day', 500), 'the filter shows only yoga'); await p.shot('110-yoga-filter', true);
 
@@ -45,7 +45,7 @@ async function coach(browser) {
   await ask('how to do surya namaskar', /One round counts as one rep/, 'Mo explains the sun salutation');
   await ask('I’m pregnant, can I do yoga?', /please ask one before you train/, 'a pregnancy goes to a doctor first');
   await ask('What should I eat before yoga?', /eat something small with quick energy/, 'a food question stays a food question');
-  await p.tab('Train'); await p.tap('Yoga', 'radio'); await p.shot('118-yoga-dark', true);
+  await p.workouts(); await p.tap('Yoga', 'radio'); await p.shot('118-yoga-dark', true);
   await p.page.goto(`${URL}/train`); await p.tap('Yoga', 'radio'); await p.tap(/^First yoga/); await p.tap('Start workout'); await p.see(/^Exercise 1 of/);
   await p.tap('Something hurts'); await p.tap('Knee', 'checkbox'); await p.tap(/^Save and skip/); await p.see(/^Exercise 1 of/);
   const seen = new Set();

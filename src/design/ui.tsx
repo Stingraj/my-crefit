@@ -204,14 +204,18 @@ export function Segments<T extends string>({ options, value, onChange }: { optio
   const still = useReducedMotion();
   const [width, setWidth] = useState(0);
   const at = Math.max(0, options.findIndex((o) => o.value === value));
-  const part = (width - 8) / options.length;
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: still ? at * part : withSpring(at * part, { duration: 380, dampingRatio: 0.8 }) }] }), [at, part, still]);
+  // Four words don't fit side by side in equal parts on a narrow phone, so longer words get more room.
+  const tight = options.length > 3;
+  const shares = options.map((o) => (tight ? o.label.length + 4 : 1));
+  const unit = (width - 8) / shares.reduce((a, b) => a + b, 0);
+  const part = shares[at]! * unit, from = shares.slice(0, at).reduce((a, b) => a + b, 0) * unit;
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: still ? from : withSpring(from, { duration: 380, dampingRatio: 0.8 }) }] }), [from, still]);
   return (
     <View accessibilityRole="radiogroup" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={[styles.segments, { backgroundColor: theme.track }]}>
       {width ? <Animated.View style={[styles.segmentOn, { width: part, backgroundColor: theme.card }, slide]} /> : null}
-      {options.map((o) => (
-        <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} aria-checked={o.value === value} accessibilityLabel={o.label} onPress={() => { bump('tick'); onChange(o.value); }} style={styles.segment}>
-          <Text kind="strong" center tone={o.value === value ? 'ink' : 'soft'} numberOfLines={1}>{o.label}</Text>
+      {options.map((o, i) => (
+        <Pressable key={o.value} accessibilityRole="radio" accessibilityState={{ checked: o.value === value }} aria-checked={o.value === value} accessibilityLabel={o.label} onPress={() => { bump('tick'); onChange(o.value); }} style={[styles.segment, { flexGrow: shares[i] }, tight && { paddingHorizontal: 0 }]}>
+          <Text kind={tight && width < 340 ? 'label' : 'strong'} center tone={o.value === value ? 'ink' : 'soft'} numberOfLines={1} {...(tight && { adjustsFontSizeToFit: true, maxFontSizeMultiplier: 1.15 })}>{o.label}</Text>
         </Pressable>
       ))}
     </View>
@@ -334,7 +338,7 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   choice: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 54, paddingHorizontal: space.l, paddingVertical: 10 },
   segments: { flexDirection: 'row', borderRadius: radius.pill, padding: 4 },
-  segment: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs },
+  segment: { flexBasis: 0, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs },
   segmentOn: { position: 'absolute', left: 4, top: 4, bottom: 4, borderRadius: radius.pill },
   chip: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.l },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },

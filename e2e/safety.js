@@ -26,7 +26,7 @@ async function chat(browser) {
 
 async function pain(browser) {
   const p = await start(browser);
-  await p.tab('Train'); await p.tap(/^Leg day/); await p.tap('Start workout');
+  await p.workouts(); await p.tap(/^Leg day/); await p.tap('Start workout');
   const first = await p.see(/^Exercise 1 of/); ok(first, 'leg day starts');
   const now = async () => ((await p.page.locator('body').innerText()).match(/Exercise \d of \d\n[^\n]+/g) ?? []).at(-1)?.replace('\n', ' ') ?? '';
   await p.tap(/[Hh]urts/); await p.shot('62-hurts'); await p.tap('Knee', 'checkbox'); await p.tap(/^Save and skip/);

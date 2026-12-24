@@ -2,6 +2,7 @@ import { FITS, READY } from '@/content/combos';
 import { areasOf, buildLibrary, inCategory, kindOf, needsOf, STANDARD, type OwnExercise } from '@/content/library';
 import type { Equipment } from '@/content/path';
 import { clash, comboDraft, comboSteps, ideas, ideaOfTheDay, twist, type Idea } from '@/domain/combos';
+import { addDays } from '@/domain/dates';
 import { EMPTY_SET, stageOf, type SetEntry } from '@/domain/evidence';
 import { outdoorKind, tripsOf } from '@/domain/outings';
 import { sorePlaces } from '@/domain/sore';
@@ -242,5 +243,17 @@ describe('learning a combo', () => {
     const said = twist(combo, person({}, { sets: good }))!;
     expect(said.length).toBeGreaterThan(20);
     expect(said).not.toMatch(/eyes closed|close your eyes/i); // Never on a rolling board.
+  });
+});
+
+describe('the idea of the day', () => {
+  it('is two things at the same time on most days, because that is what MOTION is about', () => {
+    for (const profile of [{}, { experience: 'some' as const, equipment: ['bar' as const, 'skateboard' as const], goals: ['strength' as const, 'skills' as const] }]) {
+      const days = Array.from({ length: 28 }, (_, i) => ideaOfTheDay({ ...EMPTY_HISTORY, today: addDays('2026-03-01', i), profile: { ...SAVED_PROFILE, ...profile } })!);
+      const together = days.filter((i) => i.style === 'together').length;
+      expect(together).toBeGreaterThanOrEqual(16);
+      expect(together).toBeLessThanOrEqual(26);
+      expect(new Set(days.map((i) => i.title)).size).toBeGreaterThanOrEqual(8);
+    }
   });
 });

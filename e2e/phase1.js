@@ -104,7 +104,7 @@ run(async (browser) => {
   await p.page.reload();
   ok(await p.see('You trained today.', 60000) && await p.see('Water: 0.25 of 2.5 litres'), 'everything is still there after a reload');
 
-  await p.tab('Train'); ok(await p.see('Full body'), 'Train lists workouts'); await p.shot('19-train');
+  await p.workouts(); ok(await p.see('Full body'), 'Train lists workouts'); await p.shot('19-train');
   await p.tap(/^Full body\./); ok(await p.see('Exercises'), 'a workout opens'); await p.shot('19-full-body');
   await p.tap(/^How to do /); ok(await p.see('Record to beat'), 'an exercise opens'); await p.shot('21-exercise');
   await p.tap('Go back'); await p.tap('Go back');

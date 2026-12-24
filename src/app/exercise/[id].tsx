@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { ComboPath } from '@/components/combo';
 import { HealthNote } from '@/components/HealthNote';
 import { Hero } from '@/components/Hero';
 import { Notes } from '@/components/Notes';
@@ -10,7 +11,7 @@ import { Waiting } from '@/components/State';
 import { Trend } from '@/components/Trend';
 import { Videos } from '@/components/Videos';
 import { planText, startPlan } from '@/components/workout';
-import { CATEGORIES, type Exercise } from '@/content/library';
+import { CATEGORIES, needsOf, type Exercise } from '@/content/library';
 import { LEVELS } from '@/content/path';
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
@@ -38,7 +39,8 @@ export default function ExerciseScreen() {
   const lesson = exercise.cues.length > 0;
   // Before the first practice the lesson matters most, afterwards the record does.
   const view = !lesson ? 'record' : chosen ?? (practised ? 'record' : 'lesson');
-  const missing = exercise.needs && !history.profile.equipment.includes(exercise.needs);
+  const missing = needsOf(exercise).filter((n) => !history.profile.equipment.includes(n));
+  const official = history.official.find((r) => r.step_id === id && r.status === 'goal');
   const best = bestOf(exercise, history.sets);
   const item = { ...planItem(exercise), amount: targetFor(exercise, history) };
   const { ladder } = exercise;
@@ -53,7 +55,7 @@ export default function ExerciseScreen() {
 
       {exercise.deleted ? <Card style={styles.note}><Text>You removed this exercise. Its records stay in your history.</Text></Card> : null}
       <HealthNote exercise={exercise} history={history} />
-      {missing && !practised ? <Card style={styles.note}><Text>You need: {labelOf(EQUIPMENT, exercise.needs!).toLowerCase()}. Once you have that, add it in your profile.</Text></Card> : null}
+      {missing.length && !practised ? <Card style={styles.note}><Text>You need: {missing.map((n) => labelOf(EQUIPMENT, n).toLowerCase()).join(' and ')}. Once you have that, add it in your profile.</Text></Card> : null}
       {exercise.caution ? <Card tint={theme.errorTint} style={styles.note}><Text>{exercise.caution}</Text></Card> : null}
 
       <Section title="Your numbers" card>
@@ -61,9 +63,12 @@ export default function ExerciseScreen() {
         <Row title="Record to beat" value={best ? `${formatBest(exercise, best)}, ${describeDay(best.day, history.today)}` : 'No record yet'} last />
       </Section>
 
+      {exercise.parts ? <ComboPath combo={exercise} history={history} /> : null}
       {lesson ? <View style={{ marginTop: space.xl }}><Segments options={VIEWS} value={view} onChange={setChosen} /></View> : null}
       {view === 'lesson' ? <Lesson exercise={exercise} /> : <Record exercise={exercise} history={history} />}
       {ladder ? <Button kind="text" style={{ marginTop: space.m }} title={`See all of ${ladderName(history, ladder).toLowerCase()}`} onPress={() => router.push(`/ladder/${ladder}`)} /> : null}
+      {official ? <Button kind="quiet" icon="trophy" style={{ marginTop: space.l }} title="Open your record attempt" onPress={() => router.push(`/records/${official.id}`)} />
+        : exercise.deleted || exercise.restful ? null : <Button kind="text" style={{ marginTop: space.s }} title="Go for an official record" onPress={() => router.push(`/records/edit?step=${exercise.id}`)} />}
     </Screen>
   );
 }
@@ -149,7 +154,7 @@ function Record({ exercise, history }: { exercise: Exercise; history: History })
       {exercise.own && exercise.setup ? <Section title="How to do it"><Text>{exercise.setup}</Text></Section> : null}
       <Notes stepId={exercise.id} today={today} />
       {exercise.skill ? <Videos stepId={exercise.id} today={today} /> : null}
-      {exercise.own && !exercise.deleted ? <Button kind="quiet" icon="edit" style={{ marginTop: space.xl }} title="Edit this exercise" onPress={() => router.push(`/exercise/edit?id=${exercise.id}`)} /> : null}
+      {exercise.own && !exercise.deleted ? <Button kind="quiet" icon="edit" style={{ marginTop: space.xl }} title={exercise.parts ? 'Edit this combo' : 'Edit this exercise'} onPress={() => router.push(`/exercise/edit?id=${exercise.id}`)} /> : null}
     </>
   );
 }

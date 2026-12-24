@@ -15,6 +15,7 @@ import { series, type Metric } from '@/domain/charts';
 import { dayLabel, weekStreak } from '@/domain/dates';
 import { bestOf, formatBest, formatPace, stageOf } from '@/domain/evidence';
 import { latestWeight, targetOf } from '@/domain/food';
+import { heldText } from '@/domain/officialRecords';
 import { improvements, rangeOf, sameStretchBefore, totals, type Period, type Totals } from '@/domain/stats';
 import { allProgress, sessionMinutes, trainedDays, type History } from '@/domain/today';
 import { useHistory } from '@/lib/history';
@@ -73,6 +74,11 @@ export default function Progress() {
       <Section title="All time">
         <Facts items={[{ label: 'Sessions', value: String(sessions.length) }, { label: 'Training', value: minutes < 60 ? String(minutes) : (minutes / 60).toFixed(1), unit: minutes < 60 ? 'min' : 'hours' }, { label: 'Streak', value: String(streak), unit: streak === 1 ? 'week' : 'weeks' }]} />
       </Section>
+
+      <Card style={{ marginTop: space.l, paddingVertical: space.xs }}>
+        <Row title="Your whole body" detail="What grows, what you keep and what’s fading" onPress={() => router.push('/body')} />
+        <Row title="Record book" detail={heldText(history.official) ?? 'National and world records, yours and the next ones'} last onPress={() => router.push('/records')} />
+      </Card>
 
       <Section title="Levels">
         {check ? (

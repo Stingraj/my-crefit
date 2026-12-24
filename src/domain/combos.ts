@@ -77,6 +77,9 @@ function knows(e: Exercise, h: Known): boolean {
 
 const CAP: Record<History['profile']['experience'], number> = { new: 1, some: 2, regular: 3 };
 
+/** Two things at once is what MOTION is about, so those come up more often than rows. */
+const TOGETHER = 0.5;
+
 /** Every combination that fits this person now, best first. The order changes from day to day. */
 function ranked(h: History): Idea[] {
   const { library, profile } = h;
@@ -115,7 +118,7 @@ function ranked(h: History): Idea[] {
           : areas.length === 1 ? `Every part trains your ${noun(areas[0]!)}.` : areas.length ? `It trains ${list(areas.map(noun))} in one go.` : `${cap(list(parts.map(lower)))} in one go.`;
     const second = helps.length ? ` It works your ${list(helps.map(noun))}, your weakest ${helps.length > 1 ? 'areas' : 'area'}.` : '';
     const day = ready && last.get(ready.id);
-    const score = (recorded.length === parts.length ? 5 : recorded.length ? 3 : 0) + (helps.length ? 2 : 0) + (areas.some((a) => wanted.has(a)) ? 1.5 : 0)
+    const score = (recorded.length === parts.length ? 5 : recorded.length ? 3 : 0) + (helps.length ? 2 : 0) + (areas.some((a) => wanted.has(a)) ? 1.5 : 0) + (style === 'together' ? TOGETHER : 0)
       - (day ? (daysBetween(day, h.today) < 7 ? 4 : 1) : 0) - (ready && ['Consistent', 'Mastered'].includes(stageOf(ready, h.sets)) ? 3 : 0) + mixUp(`${h.today}${ids.join()}`) * 7;
     found.push({ idea: { id: ready?.id ?? null, title, style, parts: ids, level, move: ready?.move ?? comboDraft(style, ids, h).move, why: first + second }, score });
   };

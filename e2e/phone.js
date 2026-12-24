@@ -49,6 +49,8 @@ async function phone(browser, options = {}) {
       } catch { return false; }
     },
     tab: (name) => seen(page.getByRole('tab', { name })).click(),
+    /** Train opens on Combos. */
+    workouts: async () => { await seen(page.getByRole('tab', { name: 'Train' })).click(); await seen(page.getByRole('radio', { name: 'Workouts', exact: true })).click(); },
   };
 }
 

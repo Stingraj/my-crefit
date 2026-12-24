@@ -326,7 +326,7 @@ const ENTRIES: Entry[] = [
 export const comboLevel = (style: Style, parts: readonly Pick<Exercise, 'level'>[]) => Math.min(4, Math.max(0, ...parts.map((p) => p.level)) + (style === 'together' ? 1 : 0)) as LevelIndex;
 
 /** For anything done on a rolling board with busy hands. */
-const ROLLING = 'Wear a helmet and wrist guards, and choose flat, empty ground. If something drops, let it go and step off first.';
+export const ROLLING = 'Wear a helmet and wrist guards, and choose flat, empty ground. If something drops, let it go and step off first.';
 
 const HARD_FIRST: Kind[] = ['legs', 'push', 'pull', 'cardio'];
 /** What a combo takes over from its parts, so nothing that hurts or is too hard can hide inside one. */

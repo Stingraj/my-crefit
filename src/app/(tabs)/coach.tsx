@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
 import * as Speech from 'expo-speech';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { openIdea } from '@/components/combo';
 import { FoodIcon } from '@/components/FoodIcon';
 import { Thumb } from '@/components/Hero';
 import { Waiting } from '@/components/State';
 import { focusTint } from '@/components/workout';
+import { comboMove } from '@/content/combos';
+import { EXPERT } from '@/content/expert';
 import { FOOD_BY_ID } from '@/content/foods';
 import { findWorkout } from '@/content/workouts';
 import { getRepo, useRepo, type ChatMessage } from '@/db';
@@ -90,7 +93,7 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
 
         <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => list.current?.scrollToEnd({ animated: messages.length > 0 })}>
           {messages.length ? null : (
-            <Bubble tail="none"><Text>Hi{history.profile.name ? ` ${history.profile.name}` : ''}, I’m {name}. Ask me what to train, what to eat, how you slept, or how to do an exercise. I only use what you saved, and I’m not a doctor.</Text></Bubble>
+            <Bubble tail="none"><Text>Hi{history.profile.name ? ` ${history.profile.name}` : ''}, I’m {name}. Ask me what to combine, what to train, what to eat or how to do an exercise. I only use what you saved, and I’m not a doctor.</Text></Bubble>
           )}
           {messages.map((m) => (m.role === 'user' ? (
             <View key={m.id} accessible accessibilityLabel={`You: ${m.body}`} style={[styles.mine, { backgroundColor: theme.accentDeep }]}><Text style={{ color: '#FFFFFF' }}>{m.body}</Text></View>
@@ -150,6 +153,17 @@ function ChatCard({ card, history }: { card: Card; history: History }) {
     case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;
     case 'check': return <Button kind="quiet" small title="Start the Body Check" onPress={() => router.push('/body-check')} />;
     case 'profile': return <Button kind="quiet" small icon="person" title="Open my profile" onPress={() => router.push('/profile')} />;
+    case 'ideas': return (
+      <View style={{ gap: space.s }}>
+        {card.ideas.map((i) => {
+          const parts = i.parts.flatMap((p) => history.library.find(p) ?? []);
+          return parts.length === i.parts.length ? link(<Thumb move={(i.id ? history.library.find(i.id)?.move : null) ?? comboMove(i.style, parts)} size={52} />, i.title, parts.map((p) => p.title).join(' + '), () => openIdea(i)) : null;
+        })}
+      </View>
+    );
+    case 'records': return <Button kind="quiet" small icon="trophy" title="Open my record book" onPress={() => router.push('/records')} />;
+    case 'body': return <Button kind="quiet" small title="See my whole body" onPress={() => router.push('/body')} />;
+    case 'source': { const e = EXPERT.find((x) => x.id === card.id); return e ? <Button kind="quiet" small title="Read the study" accessibilityHint="Opens a website" onPress={() => void Linking.openURL(e.url)} /> : null; }
     default: return null;
   }
 }

@@ -1,6 +1,6 @@
 import type { Exercise } from '@/content/library';
 
-import { daysBetween, type Day } from './dates';
+import { daysBetween, fromDay, toDay, type Day } from './dates';
 import { amountOf } from './evidence';
 import { sorePlaces } from './sore';
 import type { History } from './today';
@@ -162,3 +162,28 @@ export function heldText(records: readonly Pick<OfficialRecord, 'scope' | 'statu
   const parts = (['world', 'national', 'other'] as const).flatMap((scope) => (count(scope) ? [plural(count(scope), scope)] : []));
   return parts.length ? `You hold ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}.` : null;
 }
+
+/** A day typed as three numbers. Null when nothing was typed, "wrong" when no such day exists. */
+export function readDay(day: string, month: string, year: string): Day | null | 'wrong' {
+  const parts = [day, month, year].map((t) => t.trim());
+  if (parts.every((t) => !t)) return null;
+  const [d, m, y] = parts;
+  if (!/^\d{1,2}$/.test(d!) || !/^\d{1,2}$/.test(m!) || !/^(19|20)\d\d$/.test(y!)) return 'wrong';
+  const typed = `${y}-${m!.padStart(2, '0')}-${d!.padStart(2, '0')}`;
+  return Number(m) >= 1 && Number(m) <= 12 && toDay(fromDay(typed)) === typed ? typed : 'wrong';
+}
+
+/** Why a record can't be saved yet, in words for the user. */
+export function recordProblem(draft: Pick<OfficialRecord, 'status' | 'title' | 'lower_wins'> & { value: number | null; beat: number | null | 'wrong'; day: Day | null | 'wrong' }, today: Day): string | null {
+  if (!draft.title.trim()) return 'Give the record a name.';
+  if (draft.value === null) return 'Type the mark as a number, such as 82.5 or 1:30.';
+  if (draft.day === 'wrong') return 'That day doesn’t exist. Type day, month and year, or leave all three empty.';
+  if (draft.status === 'goal') return null;
+  if (draft.day && draft.day > today) return 'That day is in the future. Choose “I want to break it” if it’s still to come.';
+  if (draft.beat === 'wrong') return 'Type the mark you beat as a number, or leave it empty.';
+  if (draft.beat !== null && !isBetter(draft, draft.value, draft.beat)) return 'The mark you beat is as good as yours or better. Check both numbers.';
+  return null;
+}
+
+/** A saved mark as text for its field. Reading it again gives the same mark. */
+export const typedMark = (unit: Unit, value: number | null) => (value === null ? '' : unit === 'seconds' && value >= 60 ? formatMark(unit, value) : String(value));

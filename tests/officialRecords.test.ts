@@ -1,5 +1,5 @@
 import type { OfficialRecord } from '@/domain/officialRecords';
-import { attempt, broke, CHECKLIST, formatMark, heldText, isBetter, markOf, parseMark } from '@/domain/officialRecords';
+import { attempt, broke, CHECKLIST, formatMark, heldText, isBetter, markOf, parseMark, readDay, recordProblem, typedMark } from '@/domain/officialRecords';
 import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
 import type { History } from '@/domain/today';
 import type { TrainingSet } from '@/db/repo';
@@ -54,8 +54,8 @@ describe('your best against the mark', () => {
   });
   it('uses the heaviest weight for a record in kilos', () => {
     const h = history([set('str-press', '2026-03-01', { reps: 5, weight_kg: 20 }), set('str-press', '2026-03-02', { reps: 1, weight_kg: 26 })]);
-    expect(markOf({ ...goal, step_id: 'str-press', unit: 'kg', value: 40 }, h)).toEqual({ value: 26, day: '2026-03-02' });
-    expect(markOf({ ...goal, step_id: 'str-press', unit: 'count', value: 40 }, h)).toEqual({ value: 5, day: '2026-03-01' });
+    expect(markOf({ ...goal, step_id: 'str-press', unit: 'kg' }, h)).toEqual({ value: 26, day: '2026-03-02' });
+    expect(markOf({ ...goal, step_id: 'str-press', unit: 'count' }, h)).toEqual({ value: 5, day: '2026-03-01' });
   });
   it('sets a next step of about five percent, and never far beyond the mark', () => {
     const next = (seconds: number) => attempt(goal, history([set('combo-skate-juggle', '2026-03-05', { seconds })])).next;
@@ -118,5 +118,46 @@ describe('breaking it', () => {
     expect(heldText([held('world')])).toBe('You hold 1 world record.');
     expect(heldText([held('national'), held('national'), held('world'), held('other', 'past')])).toBe('You hold 1 world record and 2 national records.');
     expect(heldText([held('other')])).toBe('You hold 1 other record.');
+  });
+});
+
+describe('a mark back in its field', () => {
+  it('comes back exactly as it was saved', () => {
+    const cases = [['count', 1204], ['seconds', 45.12], ['seconds', 60], ['seconds', 90.5], ['seconds', 5025.125], ['metres', 1005], ['metres', 42195], ['metres', 7.4], ['kg', 82.5], ['kmh', 42.51]] as const;
+    for (const [unit, value] of cases) expect([unit, typedMark(unit, value), parseMark(unit, typedMark(unit, value))]).toEqual([unit, expect.any(String), value]);
+  });
+  it('is empty without a mark', () => expect(typedMark('count', null)).toBe(''));
+});
+
+describe('a typed day', () => {
+  it('reads day, month and year', () => {
+    expect(readDay('7', '3', '2019')).toBe('2019-03-07');
+    expect(readDay(' 29 ', '02', '2024')).toBe('2024-02-29');
+  });
+  it('is empty when nothing was typed', () => expect(readDay('', ' ', '')).toBeNull());
+  it('says when it can’t be a day, instead of guessing', () => {
+    for (const [d, m, y] of [['31', '2', '2024'], ['29', '2', '2023'], ['0', '1', '2024'], ['1', '13', '2024'], ['1', '1', '24'], ['1', '', '2024'], ['', '', '2024'], ['x', '1', '2024'], ['1', '1', '1850']] as const) expect([d, m, y, readDay(d, m, y)]).toEqual([d, m, y, 'wrong']);
+  });
+});
+
+describe('what is missing before a record can be saved', () => {
+  const draft = { status: 'held' as const, title: 'Juggling on a board', value: 120, beat: null, day: '2019-03-07', lower_wins: false };
+  const today = '2026-03-10';
+  it('needs a name, a mark and a real day', () => {
+    expect(recordProblem(draft, today)).toBeNull();
+    expect(recordProblem({ ...draft, title: '  ' }, today)).toMatch(/name/);
+    expect(recordProblem({ ...draft, value: null }, today)).toMatch(/mark/);
+    expect(recordProblem({ ...draft, day: 'wrong' }, today)).toMatch(/day/);
+  });
+  it('does not let a record be set in the future, but a goal may have a day to come', () => {
+    expect(recordProblem({ ...draft, day: '2026-03-11' }, today)).toMatch(/future/);
+    expect(recordProblem({ ...draft, status: 'goal', day: '2026-06-01' }, today)).toBeNull();
+    expect(recordProblem({ ...draft, day: null }, today)).toBeNull();
+  });
+  it('notices when the mark you beat was better than yours', () => {
+    expect(recordProblem({ ...draft, beat: 130 }, today)).toMatch(/better/);
+    expect(recordProblem({ ...draft, beat: 110 }, today)).toBeNull();
+    expect(recordProblem({ ...draft, lower_wins: true, beat: 110 }, today)).toMatch(/better/);
+    expect(recordProblem({ ...draft, beat: 'wrong' }, today)).toMatch(/mark you beat/);
   });
 });

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { IdeaToday } from '@/components/combo';
 import { LogSheet } from '@/components/LogSheet';
 import { RunCard } from '@/components/RunCard';
 import { Waiting } from '@/components/State';
@@ -120,6 +121,7 @@ export default function Today() {
         )}
 
         {runFirst ? null : runCard}
+        {open || track ? null : <IdeaToday history={history} />}
 
         <Card style={styles.rings}>
           <Rings size={138} rings={rings.map((r) => ({ key: r.key, value: r.part, color: theme.hue[r.topic].main }))} label={rings.map((r) => `${r.name}: ${r.value} of ${r.goal}`).join('. ')} />
