@@ -42,7 +42,7 @@ async function combos(browser) {
   for (let i = 0; i < 4; i++) { seen.add(await p.page.locator('body').innerText().then((t) => t.match(/(?:Your idea for today|Another idea for you)\n(.+)/)?.[1])); await p.tap('Another idea'); await p.page.waitForTimeout(250); }
   ok(seen.size === 4 && !seen.has(undefined), `“Another idea” brings new ones (${[...seen].join('; ')})`);
 
-  await p.tap(/^Skate and juggle|^Rolling juggle|^Juggle on a (moving )?(skate)?board/); ok(await p.see('How to get there'), 'a ready combo shows the way to it'); await p.shot('202-ready-combo', true);
+  await p.tap(/^Skate and juggle|^Rolling juggle|^Juggle on a (moving )?(skate)?board/); ok(await p.see('How to get there'), 'a ready combo shows the way to it'); ok(await count(p, /Step 1, not done yet$/), 'a screen reader hears which steps are done'); await p.shot('202-ready-combo', true);
   ok(await p.see(/helmet/i), 'with its safety note'); await p.tap('Go back');
 
   await p.tap('Make your own combo'); ok(await button(p, 'Save combo').isDisabled(), 'an empty combo can’t be saved');
@@ -55,7 +55,7 @@ async function combos(browser) {
   ok(await p.see('How to get there') && await p.see('Chairless juggler'), 'the new combo opens with its steps'); await p.shot('206-own-combo', true);
 
   await p.tap(/^Practise Chairless juggler/); ok(await p.see(/^Exercise 1 of 1|Chairless juggler/), 'it can be practised'); await p.shot('207-practice');
-  await p.fill('seconds', 21); await p.tap('Save set 1'); await p.tap('Finish session'); ok(await p.see('Your first record here'), 'and the first practice is a record'); await p.tap('Done');
+  await p.tap('Type it in instead'); await p.fill('seconds', 21); await p.tap(/^Save set 1/); await p.tap('Finish session'); ok(await p.see('Your first record here'), 'and the first practice is a record'); await p.tap('Done');
   await p.tab('Train'); await p.tap('Combos', 'radio'); ok(/Learning|Practicing/.test(await button(p, /^Chairless juggler/).innerText()), 'it stands under your combos, with its stage'); await button(p, /^Chairless juggler/).scrollIntoViewIfNeeded(); await p.shot('208-your-combos');
   await p.tap(/^Chairless juggler/); ok(await p.see('21 seconds, today'), 'the combo keeps its own record');
   await p.tap('Edit this combo'); ok(await p.see(/The way and the parts can’t change any more/) && !await count(p, /^Take out/), 'with records its parts stay as they are');
@@ -104,7 +104,7 @@ async function coach(browser) {
   const p = await offlinePhone(browser);
   await p.workouts(); await p.tap(/^Your whole body/); ok(await p.see('Growing for your goals') && await p.see('Not started'), 'without records nothing is claimed'); await p.shot('220-body-empty', true); await p.tap('Go back');
   await log(p, 'Push-up', 2, { reps: 15 }); await log(p, 'Wall sit', 20, { seconds: 60 });
-  await p.workouts(); await p.tap(/^Your whole body/); await p.shot('221-body', true); ok(await p.see(/1 day in the last seven/), 'one push-up session counts for push');
+  await p.workouts(); await p.tap(/^Your whole body/); await p.shot('221-body', true); ok(await p.see(/1 day in the last seven/), 'one push-up session counts for push'); ok(await count(p, /^Push, 1 day.*, Kept$/), 'a screen reader hears that it is kept');
   await p.tap(/^Train what’s missing/); ok(await p.see('What your body is missing') && !await count(p, /^Show Push-up\./), 'one tap makes a session for the rest'); await p.shot('222-missing', true); await p.tap('Start workout'); ok(await p.see(/^Exercise 1 of/), 'and starts it');
   await p.tap('Go back'); await p.page.waitForTimeout(500);
   while (!await p.page.getByRole('tab', { name: 'Coach' }).filter({ visible: true }).count()) await p.tap('Go back');

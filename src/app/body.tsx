@@ -35,7 +35,7 @@ export default function WholeBody() {
   const list = (some: typeof rows) => some.map((r, i) => {
     const { back, text } = look(theme, r.state);
     return (
-      <Row key={r.area} title={r.title} detail={r.text} last={i === some.length - 1} onPress={() => router.push(r.area === 'skill' ? '/train?view=skills' : `/ladder/${r.area}`)}
+      <Row key={r.area} title={r.title} detail={r.text} spoken={r.state} last={i === some.length - 1} onPress={() => router.push(r.area === 'skill' ? '/train?view=skills' : `/ladder/${r.area}`)}
         right={<View style={[styles.state, { backgroundColor: back }]}><Text kind="label" style={{ color: text }}>{r.state}</Text></View>} />
     );
   });

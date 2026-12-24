@@ -151,7 +151,7 @@ export function Badge({ icon, topic, size = 40 }: { icon: IconName; topic: Topic
 }
 
 /** A line of a list, tappable or not. */
-export function Row({ title, detail, value, onPress, left, right, last }: { title: string; detail?: string; value?: string; onPress?: () => void; left?: ReactNode; right?: ReactNode; last?: boolean }) {
+export function Row({ title, detail, value, onPress, left, right, spoken, last }: { title: string; detail?: string; value?: string; onPress?: () => void; left?: ReactNode; right?: ReactNode; /** What `left` or `right` shows, for screen readers. */ spoken?: string; last?: boolean }) {
   const theme = useTheme();
   const content = (
     <>
@@ -168,7 +168,7 @@ export function Row({ title, detail, value, onPress, left, right, last }: { titl
   const frame = [styles.row, !last && { borderBottomWidth: line.hair, borderBottomColor: theme.track }];
   if (!onPress) return <View style={frame}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, value].filter(Boolean).join(', ')} onPress={() => { bump(); onPress(); }}
+    <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, value, spoken].filter(Boolean).join(', ')} onPress={() => { bump(); onPress(); }}
       style={({ pressed }) => [frame, pressed && { opacity: 0.55 }]}>
       {content}
     </Pressable>

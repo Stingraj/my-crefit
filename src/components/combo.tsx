@@ -69,7 +69,7 @@ export function ComboPath({ combo, history }: { combo: Exercise; history: Histor
     <>
       <Section title="How to get there" card>
         {steps.map((s, i) => (
-          <Row key={`${s.id}${i}`} title={s.title} detail={s.detail} last={i === steps.length - 1} onPress={s.id === combo.id ? undefined : () => router.push(`/exercise/${s.id}`)}
+          <Row key={`${s.id}${i}`} title={s.title} detail={s.detail} spoken={`Step ${i + 1}, ${s.done ? 'done' : 'not done yet'}`} last={i === steps.length - 1} onPress={s.id === combo.id ? undefined : () => router.push(`/exercise/${s.id}`)}
             left={<View accessible accessibilityLabel={s.done ? 'Done' : 'Not done yet'} style={[styles.step, { backgroundColor: s.done ? theme.hue.food.tint : theme.fill }]}>{s.done ? <Icon name="check" size={20} color={theme.hue.food.text} width={3} /> : <Text kind="strong" tone="soft">{i + 1}</Text>}</View>} />
         ))}
       </Section>
