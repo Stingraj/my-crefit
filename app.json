@@ -62,7 +62,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "MOTION uses your location to record the route, distance and pace of runs and skate sessions you start.",
+          "locationWhenInUsePermission": "MOTION uses your location to record the route, distance and pace of runs, walks, rides and skate sessions you start.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true,
           "isAndroidBackgroundLocationEnabled": false,

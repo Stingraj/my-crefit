@@ -121,7 +121,7 @@ export function setText(step: Measured & Pick<Exercise, 'category'>, set: SetEnt
   if (step.measure === 'attempts') return `${set.successes ?? 0} clean of ${set.attempts ?? 0}`;
   const amount = formatAmount(step, amountOf(step, set));
   const time = step.measure === 'distance' && set.seconds ? ` in ${clock(set.seconds)}` : '';
-  const pace = step.category === 'running' && set.seconds && set.metres && set.metres >= 1000 ? `, ${formatPace(set.seconds / (set.metres / 1000))}` : '';
+  const pace = (step.category === 'running' || step.category === 'walking') && set.seconds && set.metres && set.metres >= 1000 ? `, ${formatPace(set.seconds / (set.metres / 1000))}` : '';
   const way = step.measure === 'hold' && set.metres ? `, ${km(set.metres)} km` : '';
   return (set.weight_kg ? `${formatKg(set.weight_kg)}, ${amount}` : amount) + time + way + pace;
 }

@@ -137,6 +137,8 @@ function Compared({ history, period, back }: { history: History; period: Period;
     { title: 'Training days', now: String(now.days), then: String(then.days), show: true },
     { title: 'Running', now: km(now.runMetres), then: km(then.runMetres), show: now.runMetres + then.runMetres > 0 },
     { title: 'Running pace', now: now.pace ? formatPace(now.pace) : 'No timed run', then: then.pace ? formatPace(then.pace) : 'no timed run', show: !!(now.pace || then.pace) },
+    { title: 'Walked', now: km(now.walkMetres), then: km(then.walkMetres), show: now.walkMetres + then.walkMetres > 0 },
+    { title: 'Cycled', now: km(now.rideMetres), then: km(then.rideMetres), show: now.rideMetres + then.rideMetres > 0 },
     { title: 'Skate sessions', now: String(now.skates), then: String(then.skates), show: now.skates + then.skates > 0 },
     { title: 'Skated', now: km(now.skateMetres), then: km(then.skateMetres), show: now.skateMetres + then.skateMetres > 0 },
     { title: 'Clean tries', now: rate(now), then: rate(then), show: now.tries + then.tries > 0 },

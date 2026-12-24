@@ -2,7 +2,7 @@
 
 Train your body. Master your skills.
 
-MOTION is a training app for iPhone and Android. Mo, a small 3D tiger, is your coach. The app finds your level with a short Body Check, gives you one session for today, shows each exercise, records runs and skates with GPS, and moves you up a ladder from Foundation to Elite when your own records show you are ready. Food, water, sleep and weight are part of the same day.
+MOTION is a training app for iPhone and Android. Mo, a small 3D tiger, is your coach. The app finds your level with a short Body Check, gives you one session for today, shows each exercise, records runs, walks, rides and skates with GPS, and moves you up a ladder from Foundation to Elite when your own records show you are ready. Food, water, sleep and weight are part of the same day.
 
 Everything is saved on the phone first, so it works without internet and without an account. An account adds a private copy that follows you to another phone.
 
@@ -78,6 +78,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, a car ride, refused or withdrawn permission, deleting routes | The same |
+| `node e2e/record.js` | A simulated 5 km run with a red light, a pause and a restart, what the voice says, then a ride and a walk | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |

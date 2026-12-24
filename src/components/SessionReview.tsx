@@ -8,7 +8,7 @@ import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/desi
 import { describeDay } from '@/domain/dates';
 import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
 import { sessionMinutes, sessionReview } from '@/domain/today';
-import type { Kind } from '@/domain/track';
+import { KINDS } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
@@ -17,7 +17,6 @@ import { OutdoorReview, RouteTop } from './Outdoor';
 import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
-const KINDS: readonly Kind[] = ['run', 'skate'];
 
 /** What one finished session changed, worked out from its saved sets. */
 export function SessionReview({ session, sets, library, sessions, outings }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[] }) {

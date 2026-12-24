@@ -8,9 +8,11 @@ Training app for Android and iPhone. Expo 58, React Native, TypeScript. Read `do
 npm run typecheck
 npm test
 npm run web            # then, in another terminal:
-node e2e/record.js     # recording a run
 node e2e/phase1.js     # the whole app
 node e2e/phase2.js     # library, own skills, past workouts
+node e2e/phase3.js     # GPS runs and skates, and what can go wrong
+node e2e/record.js     # 5 km with a pause and a restart, the voice, walks and rides
+node e2e/safety.js     # pain, health and serious messages
 ```
 
 `npm run test:db` checks who can read what. It needs Docker and `npx supabase start`. Run it when you touch `supabase/`.
@@ -21,7 +23,8 @@ Never say something works on a phone unless it ran on one. The browser can't tes
 
 - `src/domain`: rules, as pure functions with tests. No React, no database.
 - `src/db`: storage. Screens read with `useRepo` and write with `getRepo()`.
-- `src/record`: GPS recording. `src/app`: screens. `src/design`: the only place for colours, sizes and controls.
+- GPS recording: rules in `src/domain/track.ts`, start to finish in `src/lib/recording.ts`, the phone's positions in `src/device/trackTask.ts`. There is one recorder. Extend it, don't add another.
+- `src/app`: screens. `src/design`: the only place for colours, sizes and controls.
 
 ## Rules
 

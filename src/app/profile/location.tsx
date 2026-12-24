@@ -24,12 +24,12 @@ export default function LocationScreen() {
   };
   return (
     <Screen onBack={goBack} title="Location and routes">
-      <Text>MOTION records your location only between Start and Finish of a run or skate, also while the screen is locked. Your phone shows a sign while it does.</Text>
+      <Text>MOTION records your location only between Start and Finish of a run, walk, ride or skate, also while the screen is locked. Your phone shows a sign while it does.</Text>
       <Text style={{ marginTop: space.m }}>Routes stay on this phone. With an account, only distance, time, kilometre times and speed are copied to it.{Platform.OS === 'ios' ? ' If you back up your phone to iCloud, your own backup includes the routes.' : ''}</Text>
       <View style={{ marginTop: space.xl }}>
         <Choice multi selected={[...(keep ? ['keep'] : []), ...(map ? ['map'] : [])]} onToggle={(value) => (value === 'keep' ? setKeep(!keep) : setMap(!map))}
           options={[
-            { value: 'keep', label: 'Save the route of new runs and skates', detail: 'Without it, only the numbers are saved.' },
+            { value: 'keep', label: 'Save the route when I record', detail: 'Without it, only the numbers are saved.' },
             { value: 'map', label: 'Show a map behind routes', detail: 'The map comes from OpenFreeMap. It sees your internet address and which area is on the screen, but not your name or your route.' },
           ]} />
       </View>

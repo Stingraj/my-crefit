@@ -72,6 +72,14 @@ describe('coach', () => {
     expect(decide(history({ sets: [set('push-3', TODAY, { reps: 3 })] })).kind).toBe('done');
   });
 
+  it('still has a plan after a walk, and doesn’t plan runs from one', () => {
+    const walk = set('walk-easy', TODAY, { metres: 8000, seconds: 6000 });
+    expect(decide(history({ sets: [walk] })).kind).toBe('train');
+    expect(decide(history({ sets: [set('ride-easy', TODAY, { metres: 8000, seconds: 1500 })] })).kind).toBe('done');
+    expect(nextRun(history({ sets: [walk] }))).toEqual(nextRun(history({})));
+    expect(tooHard(STANDARD.find('walk-easy')!, { medical_flag: true })).toBe(false);
+  });
+
   it('does not repeat a hard area on the next day', () => {
     const advice = decide(history({ sets: [set('pull-1', '2026-03-05', { seconds: 24 })] }));
     expect(advice.plan.some((p) => p.step_id.startsWith('pull'))).toBe(false);

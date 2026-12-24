@@ -112,6 +112,11 @@ const MIGRATIONS: Migration[] = [
   { outings: OUTINGS },
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
+  // Whether standing still stops the clock, and how many kilometres the voice has already said.
+  `
+  ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /** Tables that sync, parents before children. */

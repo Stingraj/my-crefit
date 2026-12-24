@@ -2,7 +2,10 @@
  * GPS maths: which positions to trust and what they add up to.
  * No screen and no storage code, so all of it is tested with made-up runs.
  */
-export type Kind = 'run' | 'skate';
+export type Kind = 'run' | 'walk' | 'ride' | 'skate';
+export const KINDS: readonly Kind[] = ['run', 'walk', 'ride', 'skate'];
+/** Runs and walks are measured in pace, wheels in speed. */
+export const usesSpeed = (kind: Kind) => kind === 'ride' || kind === 'skate';
 
 export type Fix = {
   /** Milliseconds since 1970. */
@@ -17,29 +20,42 @@ export type Leg = { started_at: number; ended_at: number | null };
 export type TracePoint = { leg: number; at: number; latitude: number; longitude: number; altitude: number | null; metres: number };
 /** Time that doesn't count, because nobody runs that fast. It is still going on while `to` is null. */
 type Break = { from: number; to: number | null };
-type Signal = { first: number; last: number; lost: number; breaks: Break[] };
+type Signal = {
+  first: number; last: number; lost: number; breaks: Break[];
+  /** Standing still, for example at a red light. Only kept with auto-pause on. */
+  rests: Break[];
+};
 export type Trace = {
-  kind: Kind; points: TracePoint[]; metres: number; signal: Signal[];
+  kind: Kind; autoPause: boolean; points: TracePoint[]; metres: number; signal: Signal[];
   /** The newest position of any quality, for "GPS accurate to 6 metres". */
   latest: Fix | null;
   /** The last usable position, counted or not. */
   heard: Fix | null;
   /** Since when every position has been impossible, or slow enough again after a ride. */
   fast: number | null; slow: number | null;
+  /** The usable positions of the last ten seconds, and the place where you stand. */
+  near: Fix[]; spot: Place | null;
 };
 
 /** Worse positions than this are ignored. */
 export const MAX_ACCURACY = 35;
-/** Nobody runs or skates faster than this, in metres per second. A bigger jump is a GPS error. */
-const FASTEST: Record<Kind, number> = { run: 12, skate: 25 };
+/** Nobody is faster than this, in metres per second. A bigger jump is a GPS error. */
+const FASTEST: Record<Kind, number> = { run: 12, walk: 8, ride: 30, skate: 25 };
 /** Faster than this for a whole minute means an engine. The world record for one kilometre is run at 7.6. */
-const STEADY: Record<Kind, number> = { run: 7, skate: 14 };
+const STEADY: Record<Kind, number> = { run: 7, walk: 4, ride: 18, skate: 14 };
+/** Staying this close to one spot for ten seconds, in metres, means standing. */
+const STILL: Record<Kind, number> = { run: 7, walk: 4, ride: 10, skate: 6 };
+const STANDING = 10_000;
 const MINUTE = 60_000;
 /** Without a usable position for longer than this, the signal counts as lost. */
 const GAP = 15_000;
 /** After a ride, this long at a normal speed means that you are on your feet again. */
 const CALM = 20_000;
 const STEP = 5;
+/** Metres before a movement counts. Shorter steps add up the shaking of GPS: 1.2 % too much on a run instead of 0.5 %. */
+const MOVE = 10;
+/** A position that isn't counted is never further than this from the last one that is. */
+const NEARBY = 15;
 const EARTH = 6_371_000;
 const rad = Math.PI / 180;
 
@@ -52,7 +68,15 @@ export function distance(a: Place, b: Place): number {
   return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-export const newTrace = (kind: Kind): Trace => ({ kind, points: [], metres: 0, signal: [], latest: null, heard: null, fast: null, slow: null });
+export const newTrace = (kind: Kind, autoPause = false): Trace => ({ kind, autoPause, points: [], metres: 0, signal: [], latest: null, heard: null, fast: null, slow: null, near: [], spot: null });
+
+/** The last ten seconds, with one position from before them. */
+function lately(fixes: Fix[]): Fix[] {
+  const from = fixes.at(-1)!.at - STANDING;
+  let i = 0;
+  while (i + 1 < fixes.length && fixes[i + 1]!.at <= from) i++;
+  return fixes.slice(i);
+}
 
 /** Which stretch a position belongs to, or -1 when it was taken before the start or during a pause. */
 export const legAt = (legs: readonly Leg[], at: number) => legs.findIndex((leg) => at >= leg.started_at && at <= (leg.ended_at ?? Infinity));
@@ -62,13 +86,14 @@ export const legAt = (legs: readonly Leg[], at: number) => legs.findIndex((leg) 
  * could have been reached in the time, and is clearly away from the last one. That last
  * rule keeps the distance from growing while you wait at a crossing. A stretch that is too
  * fast for a person is left out with its time, so a forgotten Finish doesn't turn the way
- * home into a record.
+ * home into a record. With auto-pause on, standing still stops the clock as well.
  */
 export function extend(trace: Trace, fixes: readonly LegFix[]): Trace {
   const points = [...trace.points];
-  const signal = trace.signal.map((s) => s && { ...s, breaks: s.breaks.map((b) => ({ ...b })) });
+  const signal = trace.signal.map((s) => s && { ...s, breaks: s.breaks.map((b) => ({ ...b })), rests: s.rests.map((b) => ({ ...b })) });
   const limit = STEADY[trace.kind];
-  let { metres, latest, heard, fast, slow } = trace;
+  const still = STILL[trace.kind];
+  let { metres, latest, heard, fast, slow, near, spot } = trace;
   for (const fix of fixes) {
     if (!latest || fix.at > latest.at) latest = fix;
     if (fix.accuracy === null || fix.accuracy < 0 || fix.accuracy > MAX_ACCURACY) continue;
@@ -81,12 +106,19 @@ export function extend(trace: Trace, fixes: readonly LegFix[]): Trace {
     const speed = fix.speed ?? (heard ? distance(heard, fix) / ((fix.at - heard.at) / 1000) : 0);
     heard = fix;
     if (!seen || last?.leg !== fix.leg) {
-      signal[fix.leg] = { first: fix.at, last: fix.at, lost: 0, breaks: [] };
+      signal[fix.leg] = { first: fix.at, last: fix.at, lost: 0, breaks: [], rests: [] };
       points.push({ ...point, metres }); // The way walked during a pause is not counted.
-      fast = slow = null;
+      fast = slow = spot = null;
+      near = [fix];
       continue;
     }
-    const leave = (from: number, to: number | null) => { seen.breaks.push({ from, to }); seen.last = fix.at; fast = slow = null; };
+    const leave = (from: number, to: number | null) => {
+      seen.breaks.push({ from, to });
+      seen.rests = seen.rests.filter((r) => r.from < from).map((r) => ({ from: r.from, to: Math.min(r.to ?? from, from) }));
+      seen.last = fix.at;
+      fast = slow = spot = null;
+      near = [fix];
+    };
     const ride = seen.breaks.at(-1);
     if (ride?.to === null) {
       seen.last = fix.at;
@@ -94,12 +126,15 @@ export function extend(trace: Trace, fixes: readonly LegFix[]): Trace {
       if (slow === null || fix.at - slow < CALM) continue;
       ride.to = fix.at;
       slow = null;
+      near = [fix];
       points.push({ ...point, metres });
       continue;
     }
 
     const moved = distance(last, fix);
-    if ((fix.speed !== null && fix.speed > FASTEST[trace.kind]) || moved > (FASTEST[trace.kind] * (fix.at - last.at)) / 1000 + Math.max(fix.accuracy, STEP)) {
+    // Since the last counted position you were heard close to it, so a far jump after a long wait is a GPS error too.
+    const reach = Math.min(fix.at - last.at, fix.at - seen.last + NEARBY / FASTEST[trace.kind] * 1000);
+    if ((fix.speed !== null && fix.speed > FASTEST[trace.kind]) || moved > (FASTEST[trace.kind] * reach) / 1000 + Math.max(fix.accuracy, STEP)) {
       fast ??= fix.at;
       if (fix.at - fast > GAP) leave(fast, null);
       continue;
@@ -111,10 +146,37 @@ export function extend(trace: Trace, fixes: readonly LegFix[]): Trace {
       points.push({ ...point, metres });
       continue;
     }
+    const slowly = fix.speed !== null && fix.speed >= 0 && fix.speed < 0.5;
+    const rest = seen.rests.at(-1);
+    if (rest?.to === null && spot) {
+      const from = spot;
+      const away = distance(from, fix);
+      // Someone who stood still before the signal went, and comes back close by, was in a shop.
+      if (away <= still || (slowly && away < NEARBY) || (silent > GAP && away < silent / 2000)) {
+        near = silent > GAP ? [fix] : lately([...near, fix]);
+        seen.last = fix.at;
+        continue;
+      }
+      // Moving again. The way out began before it left the circle.
+      let i = near.length - 1;
+      while (i > 0 && distance(from, near[i - 1]!) < distance(from, near[i]!)) i--;
+      rest.to = near[i]!.at;
+      near = near.slice(i);
+      spot = null;
+    }
     if (silent > GAP) seen.lost += silent;
     seen.last = fix.at;
-    const standing = fix.speed !== null && fix.speed >= 0 && fix.speed < 0.5 && moved < 15;
-    if (standing || moved < Math.min(12, Math.max(STEP, fix.accuracy / 2))) continue;
+    near = silent > GAP ? [fix] : lately([...near, fix]);
+    const first = near[0]!;
+    if (trace.autoPause && fix.at - first.at >= STANDING && !(fix.speed !== null && fix.speed >= 1) && near.every((p) => distance(first, p) <= still)) {
+      seen.rests.push({ from: first.at, to: null });
+      spot = { latitude: near.reduce((n, p) => n + p.latitude, 0) / near.length, longitude: near.reduce((n, p) => n + p.longitude, 0) / near.length };
+      while (points.at(-1)!.at > first.at) points.pop(); // Shaking, not steps.
+      metres = points.at(-1)!.metres;
+      continue;
+    }
+    const standing = slowly && moved < NEARBY;
+    if (standing || moved < Math.min(12, Math.max(MOVE, fix.accuracy / 2))) continue;
     metres += moved;
     points.push({ ...point, metres });
 
@@ -129,11 +191,14 @@ export function extend(trace: Trace, fixes: readonly LegFix[]): Trace {
     metres = points[i]!.metres;
     leave(points[i]!.at, null);
   }
-  return { ...trace, points, signal, metres, latest, heard, fast, slow };
+  return { ...trace, points, signal, metres, latest, heard, fast, slow, near, spot };
 }
 
 /** Whether you are moving too fast for a run right now, for example in a car. Nothing is counted until that is over. */
 export const isAway = (trace: Trace) => trace.signal.at(-1)?.breaks.at(-1)?.to === null;
+
+/** Whether auto-pause has stopped the clock right now. */
+export const isResting = (trace: Trace, legs: readonly Leg[]) => legs.at(-1)?.ended_at === null && trace.signal[legs.length - 1]?.rests.at(-1)?.to === null;
 
 /** The parts of the way without a gap: a new one starts after a pause and after a ride. */
 export function linesOf(trace: Trace): TracePoint[][] {
@@ -148,14 +213,16 @@ export function linesOf(trace: Trace): TracePoint[][] {
 /** Recorded time without the pauses. */
 export const activeSeconds = (legs: readonly Leg[], now: number) => legs.reduce((sum, leg) => sum + Math.max(0, (leg.ended_at ?? now) - leg.started_at), 0) / 1000;
 
-/** Milliseconds of rides, all of them or those before a moment. */
-const ridden = (trace: Trace, legs: readonly Leg[], now: number, until = Infinity) => trace.signal.reduce((sum, seen, leg) =>
-  sum + (seen?.breaks ?? []).reduce((n, b) => n + Math.max(0, Math.min(b.to ?? legs[leg]?.ended_at ?? now, until) - b.from), 0), 0);
+/** Milliseconds of some parts, all of them or those before a moment. */
+const lengthOf = (parts: (seen: Signal) => Break[], trace: Trace, legs: readonly Leg[], now: number, until = Infinity) => trace.signal.reduce((sum, seen, leg) =>
+  sum + (seen ? parts(seen) : []).reduce((n, b) => n + Math.max(0, Math.min(b.to ?? legs[leg]?.ended_at ?? now, until) - b.from), 0), 0);
+const rides = (seen: Signal) => seen.breaks;
+const ridesAndRests = (seen: Signal) => [...seen.breaks, ...seen.rests];
 
 /** The time that counts: without pauses, and without rides. */
-export const countedSeconds = (trace: Trace, legs: readonly Leg[], now: number) => Math.max(0, activeSeconds(legs, now) - ridden(trace, legs, now) / 1000);
+export const countedSeconds = (trace: Trace, legs: readonly Leg[], now: number) => Math.max(0, activeSeconds(legs, now) - lengthOf(ridesAndRests, trace, legs, now) / 1000);
 
-const secondsAt = (trace: Trace, legs: readonly Leg[], leg: number, at: number) => activeSeconds(legs.slice(0, leg), at) + (at - legs[leg]!.started_at - ridden(trace, legs, at, at)) / 1000;
+const secondsAt = (trace: Trace, legs: readonly Leg[], leg: number, at: number) => activeSeconds(legs.slice(0, leg), at) + (at - legs[leg]!.started_at - lengthOf(ridesAndRests, trace, legs, at, at)) / 1000;
 
 const between = (from: number, to: number, part: number) => from + (to - from) * part;
 
@@ -168,14 +235,18 @@ export const hasSignal = (trace: Trace, legs: readonly Leg[], now: number) => {
 export function speedNow(trace: Trace, legs: readonly Leg[], now: number): number | null {
   const leg = legs.length - 1;
   if (leg < 0 || legs[leg]!.ended_at !== null || !hasSignal(trace, legs, now) || isAway(trace)) return null;
-  const back = trace.signal[leg]!.breaks.at(-1)?.to ?? trace.signal[leg]!.first;
+  if (isResting(trace, legs)) return 0;
+  const seen = trace.signal[leg]!;
+  const rest = seen.rests.at(-1);
+  const back = Math.max(seen.breaks.at(-1)?.to ?? seen.first, rest?.to ?? 0);
   const mine = trace.points.filter((p) => p.leg === leg && p.at >= back && p.at > now - 40_000);
   const last = mine.at(-1);
-  const to = last && now - last.at < 6000 ? last.at : now;
+  const to = last && now - last.at < 10_000 ? last.at : now;
   const from = Math.max(to - 20_000, back);
   if (to - from < 8000) return null;
   if (!last) return 0;
-  let start = mine[0]!.metres;
+  // Nothing is measured during a rest, so the way out of it starts at the point before.
+  let start = (back === rest?.to ? trace.points.findLast((p) => p.at < back) : undefined)?.metres ?? mine[0]!.metres;
   for (const [i, p] of mine.entries()) {
     if (p.at > from) break;
     const next = mine[i + 1];
@@ -254,15 +325,15 @@ export type Summary = {
   lost_seconds: number;
 };
 
-/** What is kept about a finished run or skate. It contains no places. */
+/** What is kept about a finished recording. It contains no places. */
 export function summarise(trace: Trace, legs: readonly Leg[], now: number): Summary {
   const lost = legs.reduce((sum, leg, i) => {
     const end = leg.ended_at ?? now;
     const seen = trace.signal[i];
     if (!seen) return sum + (end - leg.started_at);
-    const tail = seen.breaks.at(-1)?.to === null ? 0 : end - seen.last;
+    const tail = seen.breaks.at(-1)?.to === null || seen.rests.at(-1)?.to === null ? 0 : end - seen.last;
     return sum + seen.lost + [seen.first - leg.started_at, tail].filter((gap) => gap > GAP).reduce((a, b) => a + b, 0);
-  }, ridden(trace, legs, now));
+  }, lengthOf(rides, trace, legs, now));
   return {
     metres: Math.round(trace.metres), seconds: Math.round(countedSeconds(trace, legs, now)), climb: climbOf(trace), top_speed: topSpeed(trace),
     splits: splitsOf(trace, legs), lost_seconds: Math.round(lost / 1000),

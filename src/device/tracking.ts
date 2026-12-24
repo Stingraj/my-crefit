@@ -40,7 +40,7 @@ export async function begin(kind: Kind) {
     // Android hands positions over as background jobs and limits how many an app may run. With the screen
     // off, ten seconds go into one job. One job for every second could be held back, and positions lost.
     ...(Platform.OS === 'android' && { deferredUpdatesInterval: 10_000 }),
-    activityType: kind === 'run' ? Location.ActivityType.Fitness : Location.ActivityType.OtherNavigation,
+    activityType: kind === 'skate' ? Location.ActivityType.OtherNavigation : Location.ActivityType.Fitness,
     pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true,
     foregroundService: { notificationTitle: `MOTION is recording your ${kind}`, notificationBody: 'Open the app to pause or finish.', notificationColor: '#FF5A1F', killServiceOnDestroy: false },
   });

@@ -61,6 +61,8 @@ export const PICTURES: Record<MoveName, number> = {
   'handstand': require('@assets/mo/handstand.webp'),
   'wallHandstand': require('@assets/mo/wallHandstand.webp'),
   'run': require('@assets/mo/run.webp'),
+  'walk': require('@assets/mo/walk.webp'),
+  'ride': require('@assets/mo/ride.webp'),
   'highKnees': require('@assets/mo/highKnees.webp'),
   'jumpingJack': require('@assets/mo/jumpingJack.webp'),
   'hop': require('@assets/mo/hop.webp'),

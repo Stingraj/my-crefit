@@ -141,7 +141,8 @@ export function planItem(step: Exercise): PlanItem {
 export function decide(h: History): Advice {
   const { profile, today } = h;
   const check = h.checks[0];
-  const days = trainedDays(h.sets);
+  // A walk is good for you, but it doesn't replace the training of the day.
+  const days = trainedDays(h.sets.filter((s) => h.library.find(s.step_id)?.category !== 'walking'));
   const progress = allProgress(h);
   const night = h.nights.find((n) => n.day === today);
   const intensity = readiness(night);
