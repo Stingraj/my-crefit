@@ -6,6 +6,7 @@ import { AREA_NAMES, AREAS, type Area } from './bodyCheck';
 import { riskOf } from './combos';
 import { daysBetween, describeDay, type Day } from './dates';
 import { amountOf, qualifyingDays } from './evidence';
+import { attemptSoon } from './officialRecords';
 import { runToday } from './runPlan';
 import { readiness } from './sleep';
 import { sorePlaces } from './sore';
@@ -102,11 +103,13 @@ export function bodyPlan(h: History): Built {
   const practised = new Set(h.sets.map((s) => s.step_id));
   const run = runToday(h);
   const planned = !!run && run.state.status !== 'finished';
+  const attempt = attemptSoon(h);
 
   const missing = rows.filter((r) => {
     if (r.state === 'Resting') { left.push({ title: r.title, why: 'hurt in your Body Check' }); return false; }
     if (r.days >= r.target) return false;
     if (r.area === 'skill' && !r.goal && !r.last) return false; // Nobody has to learn a skill.
+    if (attempt && HARD.includes(r.area)) { left.push({ title: r.title, why: 'rests before your record attempt' }); return false; }
     if (r.area === 'engine' && planned) { left.push({ title: r.title, why: 'is in your running plan' }); return false; }
     if (r.area === 'legs' && planned && (run!.due || run!.spare)) { left.push({ title: r.title, why: 'should rest for your running plan' }); return false; }
     if (HARD.includes(r.area) && r.last && daysBetween(r.last, h.today) <= 1) { left.push({ title: r.title, why: r.last === h.today ? 'was trained today' : 'was trained yesterday' }); return false; }

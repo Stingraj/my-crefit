@@ -247,17 +247,18 @@ async function rememberNew(tx: Db, before: Columns) {
 /** `until` is for tests that need a phone with an older version of the app. */
 export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> {
   const [row] = await db.all<{ user_version: number }>('PRAGMA user_version');
-  for (let version = row?.user_version ?? 0; version < until; version++) {
+  const start = row?.user_version ?? 0; // A new phone has no older rows to fill.
+  for (let version = start; version < until; version++) {
     await db.transaction(async (tx) => {
       const step = MIGRATIONS[version]!;
-      const before = version ? await allColumns(tx) : {};
+      const before = start ? await allColumns(tx) : {};
       if (typeof step === 'string') await tx.exec(step);
       else for (const [table, sql] of Object.entries(step)) {
         const [name, column] = table.split('.');
         const known = await tx.all(column ? 'SELECT name FROM pragma_table_info(?) WHERE name = ?' : "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", column ? [name!, column] : [name!]);
         if (!known.length) await tx.exec(sql);
       }
-      if (version) await rememberNew(tx, before);
+      if (start) await rememberNew(tx, before);
       await tx.exec(`PRAGMA user_version = ${version + 1}`);
     });
   }

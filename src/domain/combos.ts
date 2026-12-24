@@ -1,5 +1,5 @@
 import { comboMove, FITS, READY, type Fit, type Style } from '@/content/combos';
-import { areasOf, comboLevel, comboOf, needsOf, onBoard, STANDARD, type Exercise, type Library, type OwnExercise } from '@/content/library';
+import { areasOf, comboLevel, comboOf, kindOf, needsOf, onBoard, STANDARD, type Exercise, type Library, type OwnExercise } from '@/content/library';
 import type { LadderId, LevelIndex, Rule } from '@/content/path';
 
 import type { TrainingSet } from '@/db/repo';
@@ -7,6 +7,8 @@ import type { TrainingSet } from '@/db/repo';
 import { currentLevels, latestResults, weakLinks } from './bodyCheck';
 import { daysBetween } from './dates';
 import { describeRule, qualifyingDays, stageOf } from './evidence';
+import { attemptSoon } from './officialRecords';
+import { runToday } from './runPlan';
 import { allProgress, GOAL_LADDERS, type History } from './today';
 import { allowed } from './workouts';
 
@@ -102,14 +104,17 @@ const CAP: Record<History['profile']['experience'], number> = { new: 1, some: 2,
 const TOGETHER = 0.5;
 
 /** Every combination that fits this person now, best first. The order changes from day to day. */
-function ranked(h: History): Idea[] {
+function ranked(h: History, asked: boolean): Idea[] {
   const { library, profile } = h;
   const progress = allProgress(h);
   const weak = weakLinks(currentLevels(latestResults(h.checks), progress)) as readonly string[];
   const wanted = new Set(profile.goals.flatMap((g) => GOAL_LADDERS[g]));
   const mine = library.all.filter((e) => e.own && e.parts);
+  // Before a record attempt nothing hard, and beside a run nothing for the legs. Someone who asks for an exercise by name still gets it.
+  const run = runToday(h), attempt = attemptSoon(h);
+  const resting = (e: Exercise) => { const kind = kindOf(e); return !asked && ((!!attempt && ['push', 'pull', 'legs', 'cardio'].includes(kind)) || (!!(run?.due || run?.spare) && ['legs', 'cardio'].includes(kind))); };
   const can = new Map<string, boolean>();
-  const able = (e: Exercise) => { let yes = can.get(e.id); if (yes === undefined) can.set(e.id, yes = !e.deleted && allowed(e, h) === null); return yes; };
+  const able = (e: Exercise) => { let yes = can.get(e.id); if (yes === undefined) can.set(e.id, yes = !e.deleted && allowed(e, h) === null && !resting(e)); return yes; };
   // Years of sets are sorted by exercise once, because every pair asks for them.
   const byStep = new Map<string, TrainingSet[]>();
   for (const s of h.sets) { const mine = byStep.get(s.step_id); if (mine) mine.push(s); else byStep.set(s.step_id, [s]); }
@@ -176,7 +181,7 @@ function ranked(h: History): Idea[] {
 export function ideas(h: History, turn = 0, count = 3, part: string | null = null): Idea[] {
   // Any trick will do for someone who asks about skating.
   const fits = (id: string) => id === part || (part === 'sk8-cruise' && h.library.find(id)?.category === 'skating');
-  const all = ranked(h).filter((i) => !part || i.parts.some(fits));
+  const all = ranked(h, !!part).filter((i) => !part || i.parts.some(fits));
   return Array.from({ length: Math.min(count, all.length) }, (_, i) => all[(turn * count + i) % all.length]!);
 }
 export const ideaOfTheDay = (h: History): Idea | null => ideas(h, 0, 1)[0] ?? null;

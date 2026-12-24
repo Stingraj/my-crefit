@@ -6,7 +6,7 @@ import { AREA_NAMES, currentLevels, ladderStarts, latestResults, weakLinks, type
 import type { ChallengeLog } from './challenge';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
-import type { OfficialRecord } from './officialRecords';
+import { attemptSoon, type OfficialRecord } from './officialRecords';
 import type { Challenge } from './rewards';
 import { runToday, type RunPlan } from './runPlan';
 import type { DistanceGoal, Shoe } from './running';
@@ -179,8 +179,9 @@ export function decide(h: History): Advice {
   const sore = sorePlaces(h);
   // Runs still to come this week take training days too, so strength doesn't use them up.
   const runsAhead = run && !run.paused && run.state.status !== 'finished' ? run.state.runs.filter((r) => !r.doneOn && r.day > today && r.day <= weekOf(today)[6]!).length : 0;
-  const runDay = !!run?.due;
-  const restDay = runDay || inARow || weekDone + runsAhead >= Math.max(profile.days_per_week, 1);
+  const soon = attemptSoon(h);
+  const runDay = !!run?.due && !soon;
+  const restDay = !!soon || runDay || inARow || weekDone + runsAhead >= Math.max(profile.days_per_week, 1);
 
   const lastDay = (id: LadderId) => {
     // A bench press also counts as pushing, so the coach doesn't ask for push-ups the next day.
@@ -211,8 +212,9 @@ export function decide(h: History): Advice {
 
   const easyOnly = usable.filter((u) => !HARD.includes(u.ladder.id));
   const pool = restDay ? easyOnly.filter((u) => u.ladder.id === 'mobility' || u.ladder.id === 'balance') : usable;
-  const why = runDay ? 'Today is for your run.' : inARow ? 'Three days in a row is good work.' : runsAhead ? 'The training days you have left this week are for running.' : 'You reached your goal for this week.';
+  const why = soon ? `Your record attempt is ${soon.when}, so save your strength.` : runDay ? 'Today is for your run.' : inARow ? 'Three days in a row is good work.' : runsAhead ? 'The training days you have left this week are for running.' : 'You reached your goal for this week.';
   const restFacts: Fact[] = [{ text: inARow ? 'You trained on each of the last 3 days' : `${weekDone} of ${profile.days_per_week} training days done this week`, from: 'Your sessions' }];
+  if (soon) restFacts.push({ text: `${soon.title}, ${soon.when}`, from: 'Your record book' });
   if (runDay || runsAhead) restFacts.push({ text: `${run!.state.runs.filter((r) => !r.doneOn).length} planned runs left this week`.replace(/^1 planned runs/, '1 planned run'), from: 'Your running plan' });
   const main = pool[0];
 

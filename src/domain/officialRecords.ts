@@ -2,6 +2,7 @@ import type { Exercise } from '@/content/library';
 
 import { daysBetween, fromDay, toDay, type Day } from './dates';
 import { amountOf } from './evidence';
+import { harmsHealth } from './serious';
 import { sorePlaces } from './sore';
 import type { History } from './today';
 
@@ -99,6 +100,8 @@ function nextMark(record: Pick<OfficialRecord, 'unit' | 'value'>, best: number):
   return Number(Math.min(Math.max(best + step, Math.ceil((best * (record.unit === 'kg' ? 1.02 : 1.05)) / step) * step), record.value + step).toFixed(3));
 }
 
+/** The last days before an attempt, when training only makes you tired. */
+const REST_DAYS = 2;
 export type Phase = 'open' | 'build' | 'sharpen' | 'rest' | 'today' | 'after';
 const ADVICE: Record<Phase, string> = {
   open: 'Choose a day for the attempt, and I’ll plan the weeks before it.',
@@ -132,9 +135,18 @@ export type Attempt = {
   stop: string | null;
 };
 
+const NOT_THIS = 'I don’t coach this one, because training for it can harm you. It stays in your book, but pick another record to train for.';
+
+/** The next attempt when it is so close that only rest helps, today included. */
+export function attemptSoon(h: Pick<History, 'official' | 'today'>): { title: string; when: string; days: number } | null {
+  const soon = h.official.flatMap((r) => { const days = r.status === 'goal' && r.day && !harmsHealth(r.title) ? daysBetween(h.today, r.day) : -1; return days >= 0 && days <= REST_DAYS ? [{ title: r.title, days }] : []; }).sort((a, b) => a.days - b.days)[0];
+  return soon ? { ...soon, when: soon.days === 0 ? 'today' : soon.days === 1 ? 'tomorrow' : `in ${soon.days} days` } : null;
+}
+
 export function attempt(record: OfficialRecord, h: Pick<History, 'sets' | 'library' | 'profile' | 'checks' | 'today'>): Attempt {
   const days = record.day ? daysBetween(h.today, record.day) : null;
-  const phase: Phase = days === null ? 'open' : days < 0 ? 'after' : days === 0 ? 'today' : days <= 2 ? 'rest' : days <= 14 ? 'sharpen' : 'build';
+  if (harmsHealth(record.title)) return { best: null, next: null, standing: null, phase: 'open', days, advice: ADVICE.open, stop: NOT_THIS };
+  const phase: Phase = days === null ? 'open' : days < 0 ? 'after' : days === 0 ? 'today' : days <= REST_DAYS ? 'rest' : days <= 14 ? 'sharpen' : 'build';
   const best = markOf(record, h);
   const next = best && nextMark(record, best.value);
   const say = (value: number) => formatMark(record.unit, value);

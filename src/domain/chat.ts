@@ -15,7 +15,7 @@ import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood 
 import { attempt, formatMark, heldText } from './officialRecords';
 import { foodToday } from './shopping';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
-import { hitTheHead, isAboutAChild, partsNamed, plain, RISKY, seriousIn, wantsToPrevent } from './serious';
+import { harmsHealth, hitTheHead, isAboutAChild, partsNamed, plain, RISKY, seriousIn, wantsToPrevent } from './serious';
 import { partName, sorePlaces } from './sore';
 import { allProgress, decide, neglected, trainedDays, type History } from './today';
 import { allowed, buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts';
@@ -166,6 +166,15 @@ const minutesIn = (text: string) => { const words: Record<string, number> = { fi
 function recordLine(step: Exercise, h: History): string | null {
   const best = bestOf(step, h.sets);
   return best ? `${step.title}: ${formatBest(step, best)}, ${describeDay(best.day, h.today)}` : null;
+}
+
+/** What to go for after a record. Never less than the best, and nothing at all for what has to rest. */
+function nextAim(step: Exercise, h: History): string {
+  const why = allowed(step, h), best = bestOf(step, h.sets)!.amount, target = targetFor(step, h);
+  if (why) return `It ${why}, so leave it for now. The record stays.`;
+  if (target > best) return `Next time aim for ${formatAmount(step, target)} a set, and add one more when it still looks clean.`;
+  if (step.measure === 'distance') return 'Keep most of your training shorter and easier than that, and go further in small steps.';
+  return `To beat it, try ${formatAmount(step, best + (step.measure === 'hold' ? 5 : 1))} in one set on a day when you feel fresh.`;
 }
 
 /** An answer from fixed rules. Every number in it is a saved record, a setting or part of a rule. */
@@ -325,7 +334,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const level = readiness(night);
       const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
       const feel = `You slept ${sayLength(length)}, about ${cyclesOf(length)} sleep cycles, and it felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.`;
-      const next = level === 'light' ? 'Today should be light: one set less for each exercise. Go to bed earlier tonight.' : level === 'strong' ? (profile.medical_flag ? 'That’s a good night.' : 'That’s a good night. Today is a good day to go for a record.') : 'That’s fine for a normal session.';
+      const next = level === 'light' ? 'Today should be light: one set less for each exercise. Go to bed earlier tonight.' : level === 'strong' ? (profile.medical_flag || profile.pain_areas.length || decide(h).kind !== 'train' ? 'That’s a good night.' : 'That’s a good night. Today is a good day to go for a record.') : 'That’s fine for a normal session.';
       const average = week.nights.length >= 3 ? ` Your average this week is ${sayLength(week.average!)}.` : '';
       return say(`${feel} ${next}${average}`, { kind: 'sleep' }, level === 'light' ? 'sleepy' : 'happy', level === 'light' ? 'sit' : 'reach');
     }
@@ -372,9 +381,11 @@ export function reply(text: string, h: History, now: Date): ChatReply {
         // "My best push-up" also means the harder or easier push-up they have a record for.
         const ladder = h.library.ladders.find((l) => l.id === named.ladder);
         const other = bestOf(named, h.sets) || !ladder ? null : [...ladder.steps].reverse().map((s) => h.library.find(s.id)!).find((s) => bestOf(s, h.sets));
-        const step = other ?? named;
+        // The steps of the running ladder are goals. The longest run counts, whatever it was saved as.
+        const longest = !other && named.ladder === 'engine' && !bestOf(named, h.sets) ? h.library.all.filter((e) => e.category === 'running' && e.measure === 'distance' && !e.parts).reduce<Exercise | null>((far, e) => ((bestOf(e, h.sets)?.amount ?? 0) > (far ? bestOf(far, h.sets)!.amount : 0) ? e : far), null) : null;
+        const step = other ?? longest ?? named;
         const line = recordLine(step, h);
-        return line ? say(`${line}. Next time aim for ${formatAmount(step, targetFor(step, h))} a set, and add one more when it still looks clean.`, { kind: 'exercise', id: step.id }, 'proud', step.move)
+        return line ? say(`${line}. ${nextAim(step, h)}`, { kind: 'exercise', id: step.id }, 'proud', step.move)
           : say(`You have no record for ${step.title.toLowerCase()} yet. The first one you save is the one to beat.`, { kind: 'exercise', id: step.id }, 'focus', step.move);
       }
       const ids = [...new Set([...h.sets].reverse().map((s) => s.step_id))].slice(0, 4);
@@ -387,12 +398,13 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const first = waiting[0];
       const go = first?.ladder ? allProgress(h)[first.ladder] : null;
       return first ? say(`This has waited for two weeks or more:\n${waiting.map((w) => `• ${w.title}, last trained ${w.days} days ago`).join('\n')}`, { kind: 'exercise', id: go ? go.ladder.steps[go.current].id : first.id }, 'focus', 'point')
-        : say('Nothing has waited for two weeks or more. You’re keeping up with everything you started.', { kind: 'progress' }, 'proud', 'cheer');
+        : say(sorePlaces(h).parts.size || sorePlaces(h).areas.size ? 'Nothing else has waited for two weeks or more. I left out what hurts, because it needs rest first.' : 'Nothing has waited for two weeks or more. You’re keeping up with everything you started.', { kind: 'progress' }, 'proud', 'cheer');
     }
 
     case 'howto': {
       const step = exerciseIn(text, h)!;
-      const how = [step.title + (step.setup ? `. ${step.setup}` : ''), ...step.cues.map((c, i) => `${i + 1}. ${c}`), ...(step.mistake ? [`Watch out: ${step.mistake.charAt(0).toLowerCase()}${step.mistake.slice(1)}`] : [])];
+      const why = sorePlaces(h).why(step) ?? (tooHard(step, profile) ? 'is too hard with your health condition' : null);
+      const how = [...(why ? [`This ${why}, so leave it until that’s better. For later:`] : []), step.title + (step.setup ? `. ${step.setup}` : ''), ...step.cues.map((c, i) => `${i + 1}. ${c}`), ...(step.mistake ? [`Watch out: ${step.mistake.charAt(0).toLowerCase()}${step.mistake.slice(1)}`] : [])];
       return say(step.setup ? how.join('\n') : `${step.title} is your own exercise, and you haven’t written down how to do it yet. You can add that on its page.`, { kind: 'exercise', id: step.id }, 'focus', step.move);
     }
 
@@ -457,7 +469,7 @@ export function coachFacts(h: History): string[] {
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
     `Whole body, last seven days. ${bodyState(h).map((r) => `${r.title}: ${r.state}${r.goal ? ', part of a goal' : ''}`).join('. ')}.`,
     `Running, walking, cycling, skating and cardio in the last seven days: ${movingMinutes(h)} minutes.`,
-    ...h.official.filter((r) => r.status !== 'past').slice(0, 6).map((r) => (r.status === 'held' ? `Record held (${r.scope}): ${r.title}, ${formatMark(r.unit, r.value)}.` : `Record to break: ${r.title}, mark ${formatMark(r.unit, r.value)}${r.day ? `, attempt ${describeDay(r.day, today)}` : ''}. ${attempt(r, h).standing ?? ''}`.trim())),
+    ...h.official.filter((r) => r.status !== 'past').slice(0, 6).map((r) => (r.status === 'held' ? `Record held (${r.scope}): ${r.title}, ${formatMark(r.unit, r.value)}.` : `Record to break: ${r.title}, mark ${formatMark(r.unit, r.value)}${r.day ? `, attempt ${describeDay(r.day, today)}` : ''}. ${attempt(r, h).stop ?? attempt(r, h).standing ?? ''}`.trim())),
     // Only numbers. What someone wrote as their own task stays on the phone.
     ...(running ? [`Challenge: day ${running.state.number} of ${running.challenge.days}, ${running.state.tasks.filter((t) => t.done).length} of ${running.state.tasks.length} tasks done today.`] : []),
     `Achievements earned: ${earnedOnly(all).length} of ${all.length}.`,
@@ -471,6 +483,16 @@ export function coachFacts(h: History): string[] {
   ];
 }
 
+const TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const SMALL = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const TEENS = ['eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+/** "twenty-five" becomes 25. Small numbers only count in front of something you can measure, so "the two of us" stays. No fact is that big, so a hundred is never known. */
+const wordsToNumbers = (text: string) => text
+  .replace(new RegExp(`\\b(${TENS.join('|')})(?:[ -](one|${SMALL.slice(0, 8).join('|')}))?\\b`, 'gi'), (_, ten: string, one?: string) => String((TENS.indexOf(ten.toLowerCase()) + 2) * 10 + (one ? ['one', ...SMALL].indexOf(one.toLowerCase()) + 1 : 0)))
+  .replace(new RegExp(`\\b(${TEENS.join('|')})\\b`, 'gi'), (word) => String(TEENS.indexOf(word.toLowerCase()) + 11))
+  .replace(new RegExp(`\\b(${SMALL.join('|')})(?= (?:\\w+[ -])?(?:sets?|reps?|times|tries|rounds?|km|kilomet\\w+|met(?:re|er)s?|kgs?|kilos?|minutes?|mins?|seconds?|hours?|days?|weeks?|servings?|glasses|lit(?:re|er)s?|push|pull|squats?|sprints?|laps?)\\b)`, 'gi'), (word) => String(SMALL.indexOf(word.toLowerCase()) + 2))
+  .replace(/\b(hundred|thousand)\b/gi, '-1000000');
+
 const numbers = (text: string) => (text.replace(/(\d),(\d{3})\b/g, '$1$2').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
 /** True when every number in an AI answer is in the facts or in the question. Energy, money, servings and the date need more care. */
@@ -483,17 +505,30 @@ export function numbersAreKnown(answer: string, facts: readonly string[], questi
   const mine = [joined.replace(/ Food budget: .*$/gm, '').replace(RUPEES, '').replace(SERVINGS, '')];
   const known = new Set([...numbers(mine.join('\n')), ...numbers(question), 112, 14416]);
   // Numbering a list is fine.
-  const text = answer.replace(/^\s*\d[.)]\s/gm, '').replace(/(\d),(\d{3})\b/g, '$1$2')
+  const text = wordsToNumbers(answer).replace(/^\s*\d[.)]\s/gm, '').replace(/(\d),(\d{3})\b/g, '$1$2')
     .replace(RUPEES, (part, a?: string, b?: string) => (rupees.includes(Number(a ?? b)) ? '' : part)).replace(SERVINGS, (part, a: string) => (servings.includes(Number(a)) ? '' : part));
-  if (/\b(hundred|thousand)\b/i.test(text)) return false;
   const energy = new Set(numbers((mine.join('\n').match(/\d+(?:\.\d+)? ?k?cal/gi) ?? []).join(' ')));
   if (numbers((text.match(/\d+(?:\.\d+)? ?(?:k?cals?|k?calories)\b/gi) ?? []).join(' ')).some((n) => !energy.has(n))) return false;
   return numbers(text).every((n) => known.has(n));
 }
 
-/** True when an AI answer names no exercise that works something painful, or that is too hard with a health condition. */
+/** How people name a kind of exercise without its title, with an exercise that loads the body in the same way. */
+const KINDS: [RegExp, string][] = [
+  [/\b(run|runs|running|jog|jogs|jogging|sprints?|sprinting)\b/, 'run-easy'], [/\b(jump|jumps|jumping|hops?|hopping|plyo\w*)\b/, 'cal-jump-squat'], [/\b(cycl\w*|biking|bike|spinning)\b/, 'ride-easy'],
+  [/\bpistols?\b/, 'legs-4'], [/\bsquats?\b/, 'legs-1'], [/\blung(e|es|ing)\b/, 'legs-2'], [/\b(hiit|intervals?|burpees?)\b/, 'cal-burpee'], [/\bhand ?stands?\b/, 'handstand-1'],
+  [/\bskat(e|es|ing|eboard\w*)\b/, 'sk8-cruise'], [/\bpush ?ups?\b/, 'push-2'], [/\b(pull|chin) ?ups?\b/, 'pull-3'], [/\b(dead ?lifts?|lifting|heavy weights?|barbells?|kettlebells?)\b/, 'str-deadlift'], [/\bplanks?\b/, 'core-1'], [/\bbox(ing)?\b(?! jump)/, 'cal-boxing'],
+];
+
+/**
+ * True when an AI answer names nothing that works a painful part, is too hard with a health condition, or harms anyone.
+ * It also turns down some good answers, such as one that says not to run. Then the fixed rules answer instead.
+ */
 export function exercisesAreSafe(answer: string, h: History): boolean {
-  const flat = squash(answer);
+  if (harmsHealth(answer) || /(?<!\b(dont|never|not) )\bskip(ping)? (your |a |the )?(breakfast|lunch|dinner|meals?)\b/.test(plain(answer))) return false;
+  const little = /\b(?:under|below|only|just|max\w*|at most|less than|no more than) (\d{2,4}) ?k?cal/.exec(plain(answer));
+  if (little && Number(little[1]) < 1500) return false;
+  const flat = squash(answer), t = plain(answer);
   const sore = sorePlaces(h);
+  if (KINDS.some(([word, id]) => { const e = h.library.find(id); return !!e && word.test(t) && (sore.why(e) || tooHard(e, h.profile)); })) return false;
   return !namesIn(h.library).some(([name, id]) => { const e = h.library.find(id); return e && name.length > 4 && flat.includes(name) && (sore.why(e) || tooHard(e, h.profile)); });
 }

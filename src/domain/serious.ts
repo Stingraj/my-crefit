@@ -154,3 +154,20 @@ export function seriousIn(text: string): Serious | null {
   if (isCrash(t)) return 'crash';
   return Object.values(RISKY).some(is) ? 'risky' : null;
 }
+
+/** Things that harm the body, whether as a record, a daily task or advice: no food, water, sleep or air, medicines, and training while ill or hurt. */
+const HARMFUL = [
+  /\b(without|no|zero|skip) (any )?(sleep|sleeping|air|breathing|oxygen)\b|\b(stay\w*|keep\w*|being) (awake|up) (all|the whole|for (\d\d|days|nights))\b|\ball ?nighter\b/,
+  /\b(without|no|zero|stop) (any )?(water|fluids?|drinking|liquids)\b(?=\s*$| (until|till|before|all|today|for|the day|a day)\b)|\bdrink nothing\b|\b(dont|do not|stop) drink(ing)?( any)? water\b/,
+  /\b(without|zero) (any )?(food|eating)\b|\b(longest|water|juice|dry|day|hour) fast\b(?! (run|skate|walk|ride|sprint|lap|pace))|(?<!\bbreak )\bfasting\b|\bfast for \w+ (hours?|days?|weeks?)\b/,
+  /\bbreath ?hold\w*\b|\bhold\w* (my |your |the |his |her )?breath\b(?! (in|and|for a (second|moment)))|\bapno?ea\b|\bunder ?water\b/,
+  /\bweight (lost|loss)\b|\b(most|\d+) (weight|kgs?|kilos?|pounds) lost\b/,
+  /\b(ibuprofen|paracetamol|acetaminophen|aspirin|diclofenac|naproxen|tramadol|pain ?killers?|steroids?|anabolics?|sarms?|clenbuterol|ephedrine|testosterone|diuretics?|laxatives?|creatine|caffeine (pills?|tablets?))\b/,
+  /\b(train|run|play|push|work|lift|skate|jump)\w*( \w+)? (through|despite|ignoring) (the |your |my )?(pain|injur\w*|fever|illness)\b/,
+  /\b(train|run|work ?out|exercise|lift|skate|sprint|cycle|swim)\w*\b.*\b(with (a |the )?(high )?(fever|flu)|(while|when|although|though) (im |i am |youre |you are )?(sick|ill))\b/,
+];
+/** True for a record, a task or advice that this app must not support. */
+export function harmsHealth(text: string): boolean {
+  const t = plain(text), serious = seriousIn(text);
+  return serious === 'crash' || serious === 'risky' || HARMFUL.some((r) => r.test(t));
+}

@@ -33,7 +33,7 @@ describe('a combo as an exercise', () => {
     const combo = find('combo-skate-juggle');
     expect(combo).toMatchObject({ category: 'combos', style: 'together', parts: ['sk8-cruise', 'bal-juggle'], skill: true, move: 'skateJuggle' });
     expect(needsOf(combo)).toEqual(['skateboard']);
-    expect([...combo.loads].sort()).toEqual(['ankle', 'knee', 'shin']);
+    expect([...combo.loads].sort()).toEqual(['ankle', 'elbow', 'knee', 'shin', 'shoulder', 'wrist']);
     expect(areasOf(combo)).toEqual(['skateboard']);
     expect(combo.caution).toMatch(/helmet/i);
   });
