@@ -2,7 +2,7 @@
  * Long challenges, achievements and what Mo wears. The second day comes by moving the browser's clock.
  * Start the app first (`npm run web`), then: node e2e/challenges.js [folder for screenshots]
  */
-const { URL, ok, run, phone, onboard } = require('./phone');
+const { URL, WAIT, ok, run, phone, onboard } = require('./phone');
 
 const HOUR = 3600000;
 const start = async (browser, options) => {
@@ -16,7 +16,7 @@ const start = async (browser, options) => {
   return p;
 };
 /** A task that shows as done. */
-const ticked = (p, name) => p.page.getByRole('checkbox', { name, checked: true }).filter({ visible: true }).waitFor({ timeout: 6000 }).then(() => true, () => false);
+const ticked = (p, name) => p.page.getByRole('checkbox', { name, checked: true }).filter({ visible: true }).waitFor({ timeout: WAIT }).then(() => true, () => false);
 
 async function challenge(browser) {
   const p = await start(browser);
@@ -81,7 +81,7 @@ async function finish(browser) {
   await p.page.goto(`${URL}/achievements`); ok(await p.see(/^1 of \d+ earned/, 15000), 'the achievements show one earned'); await p.shot('134-achievements', true);
   await p.tap(/^First challenge/).catch(() => {}); await p.shot('135-achievement'); await p.tap('Close').catch(() => {});
   await p.page.goto(`${URL}/wardrobe`); await p.see('What Mo wears', 15000);
-  const box = (name, checked) => p.page.getByRole('checkbox', { name, checked }).filter({ visible: true }).waitFor({ timeout: 6000 }).then(() => true, () => false);
+  const box = (name, checked) => p.page.getByRole('checkbox', { name, checked }).filter({ visible: true }).waitFor({ timeout: WAIT }).then(() => true, () => false);
   ok(await box('Medal', true), 'Mo has the medal on'); await p.page.waitForTimeout(1200); await p.shot('136-wardrobe', true);
   await p.tap(/^Crown, not earned yet/, 'checkbox'); ok(await p.see(/You’re at /), 'he tries on what isn’t earned, and says what it takes'); await p.page.waitForTimeout(900); await p.shot('137-try-on');
   await p.tap(/^Cape, not earned yet/, 'checkbox'); await p.page.waitForTimeout(1300); await p.shot('138-cape-back');
