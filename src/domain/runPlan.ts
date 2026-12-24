@@ -1,6 +1,7 @@
+import type { BodyPart } from '@/content/path';
 import { MAX_RUN_DAYS, RACES, type PlanWeek, type RaceId, type Workout } from '@/content/runPlans';
 
-import { placements } from './bodyCheck';
+import { latestResults, placements, worksWhatHurt } from './bodyCheck';
 import { addDays, weekdayIndex, weekOf, type Day } from './dates';
 import { runsOf, type Run } from './running';
 import type { History } from './today';
@@ -166,12 +167,17 @@ export const currentPlan = (plans: readonly RunPlan[]): RunPlan | null => plans.
 
 export type Pause = { text: string; fix: 'profile' | 'check' };
 
+/** The joints every run loads. */
+const RUNNING_LOADS: readonly BodyPart[] = ['knee', 'ankle', 'hip'];
+
 /** Running stops while something hurts that running loads. */
 export function pausedBy({ profile, checks }: Pick<History, 'profile' | 'checks'>): Pause | null {
-  const sore = profile.pain_areas.filter((part) => part === 'knee' || part === 'ankle' || part === 'hip');
+  const sore = profile.pain_areas.filter((part) => (RUNNING_LOADS as readonly string[]).includes(part));
   if (profile.medical_flag) return { text: 'You marked a health condition that limits your training.', fix: 'profile' };
   if (sore.length) return { text: `You marked your ${sore.join(' and ')} as painful.`, fix: 'profile' };
-  if (placements(checks[0]?.results ?? []).some((p) => p.area === 'engine' && p.pain)) return { text: 'Running hurt in your last Body Check.', fix: 'check' };
+  const results = latestResults(checks);
+  if (placements(results).some((p) => p.area === 'engine' && p.pain)) return { text: 'Running hurt in your Body Check.', fix: 'check' };
+  if (worksWhatHurt(RUNNING_LOADS, results)) return { text: 'A test in your Body Check hurt that loads the same joints as running.', fix: 'check' };
   return null;
 }
 

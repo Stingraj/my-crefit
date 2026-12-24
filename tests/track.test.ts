@@ -1,4 +1,4 @@
-import { activeSeconds, distance, extend, fastest, hasSignal, legAt, newTrace, routeOf, shapeOf, speedNow, splitsOf, summarise, topSpeed, type Fix, type Leg, type LegFix } from '@/domain/track';
+import { activeSeconds, countedSeconds, distance, extend, fastest, hasSignal, isAway, legAt, newTrace, routeOf, shapeOf, speedNow, splitsOf, summarise, topSpeed, type Fix, type Leg, type LegFix } from '@/domain/track';
 
 const START = Date.parse('2026-03-04T06:00:00Z');
 const HOME = { latitude: 17.385, longitude: 78.4867 }; // Hyderabad
@@ -63,8 +63,85 @@ describe('distance', () => {
   });
 
   it('allows skating speeds that would be impossible on foot', () => {
-    expect(extend(newTrace('skate'), steady(60, 16)).metres).toBeGreaterThan(900);
+    expect(extend(newTrace('skate'), steady(60, 13)).metres).toBeGreaterThan(750);
     expect(extend(newTrace('run'), steady(60, 16)).metres).toBeLessThan(200);
+  });
+});
+
+describe('a ride in between', () => {
+  /** Puts stretches of [seconds, metres per second] behind each other. A null speed means that GPS is gone. */
+  const journey = (parts: [seconds: number, speed: number, gone?: boolean][], more: Partial<Fix> = {}) => {
+    const fixes: LegFix[] = [];
+    let y = 0, t = 0;
+    for (const [seconds, speed, gone] of parts) for (let i = 0; i < seconds; i++) {
+      y += speed; t++;
+      if (!gone) fixes.push({ ...steady(0, speed)[0]!, at: START + t * 1000, latitude: HOME.latitude + y * METRE, ...more });
+    }
+    return { fixes, seconds: t };
+  };
+  const save = (parts: [number, number, boolean?][], more: Partial<Fix> = {}, kind: 'run' | 'skate' = 'run') => {
+    const { fixes, seconds } = journey(parts, more);
+    const trace = extend(newTrace(kind), fixes);
+    return { trace, summary: summarise(trace, closed(seconds), 0), legs: closed(seconds) };
+  };
+
+  it.each([
+    ['a car on a main road', [[1000, 3], [600, 16.7], [600, 0]]],
+    ['a metro, then a long time at home', [[1000, 3], [900, 22], [2400, 0]]],
+    ['city traffic', [[1000, 3], [1200, 8.3], [600, 0]]],
+    ['a drive without any signal', [[1000, 3], [480, 8.4, true], [300, 0]]],
+  ] as [string, [number, number, boolean?][]][])('does not count %s', (_, parts) => {
+    for (const speed of [undefined, null]) { // Some phones don’t tell the speed.
+      const { trace, summary } = save(parts, speed === null ? { speed: null } : {});
+      expect(trace.metres).toBeGreaterThan(2900);
+      expect(trace.metres).toBeLessThan(3090);
+      expect(summary.efforts['1000']).toBeGreaterThan(325);
+      expect(summary.seconds).toBeLessThan(1000 + (parts[2]![0] as number) + 60);
+      expect(summary.lost_seconds).toBeGreaterThan(400);
+    }
+  });
+
+  it('goes on after the ride, in a new line, and leaves the ride out of the kilometre times', () => {
+    const { trace, summary, legs } = save([[500, 3], [300, 15], [30, 0], [500, 3]]);
+    expect(trace.metres).toBeGreaterThan(2900);
+    expect(trace.metres).toBeLessThan(3030);
+    expect(summary.splits[1]).toBeLessThan(400);
+    const route = routeOf(trace, legs);
+    expect(route).toHaveLength(2);
+    expect(route[1]![0]![2]).toBeLessThan(560); // Seconds of running, not of riding.
+  });
+
+  it('says that you are too fast while it happens, and that GPS still works', () => {
+    const { trace } = save([[300, 3], [60, 15]]);
+    expect(isAway(trace)).toBe(true);
+    expect(hasSignal(trace, open, START + 361_000)).toBe(true);
+    expect(speedNow(trace, open, START + 361_000)).toBeNull();
+    expect(countedSeconds(trace, open, START + 400_000)).toBeLessThan(305);
+    expect(isAway(save([[300, 3], [60, 15], [60, 1]]).trace)).toBe(false);
+  });
+
+  it('keeps fast running, a short signal loss and a slow stretch without signal', () => {
+    expect(save([[300, 3], [130, 6.4], [300, 3]]).trace.metres).toBeGreaterThan(2550);
+    expect(save([[300, 3], [50, 3, true], [300, 3]]).trace.metres).toBeGreaterThan(1890);
+    expect(save([[300, 3], [240, 3, true], [300, 3]]).trace.metres).toBeGreaterThan(2460);
+    expect(save([[60, 6], [40, 13], [60, 6]], {}, 'skate').trace.metres).toBeGreaterThan(1150);
+  });
+
+  it('gives the same result in pieces as all at once', () => {
+    const { fixes } = journey([[300, 3], [200, 9], [60, 0], [200, 3], [90, 20], [200, 2]]);
+    let trace = newTrace('run');
+    for (const fix of fixes) trace = extend(trace, [fix]);
+    expect(trace).toEqual(extend(newTrace('run'), fixes));
+  });
+
+  it('closes a ride that was still going on at a pause', () => {
+    const legs: Leg[] = [{ started_at: START, ended_at: START + 400_000 }, { started_at: START + 900_000, ended_at: START + 1_200_000 }];
+    const fixes = [...journey([[300, 3], [100, 15]]).fixes, ...steady(300, 3, { leg: 1 } as Partial<LegFix>, 9000, START + 900_000)];
+    const trace = extend(newTrace('run'), fixes);
+    expect(isAway(trace)).toBe(false);
+    expect(summarise(trace, legs, 0).seconds).toBeGreaterThan(595);
+    expect(summarise(trace, legs, 0).seconds).toBeLessThan(605);
+    expect(trace.metres).toBeLessThan(1810);
   });
 });
 
@@ -155,6 +232,18 @@ describe('summary', () => {
     expect(climb).toBeLessThan(32);
     expect(summarise(extend(newTrace('run'), steady(600, 3)), closed(600), 0).climb).toBeNull();
     expect(summarise(extend(newTrace('run'), steady(600, 3, { altitude: 500, altitude_accuracy: 40 })), closed(600), 0).climb).toBeNull();
+    // Android says 0 metres, accurate to 0 metres, when it doesn’t know. That is not the sea.
+    const holes = steady(600, 3).map((f, i) => (i % 200 < 12 ? { ...f, altitude: 0, altitude_accuracy: 0 } : { ...f, altitude: 542, altitude_accuracy: 4 }));
+    expect(summarise(extend(newTrace('run'), holes), closed(600), 0).climb).toBe(0);
+  });
+
+  it('does not count height gained during a pause or from an invalid position', () => {
+    const legs: Leg[] = [{ started_at: START, ended_at: START + 300_000 }, { started_at: START + 600_000, ended_at: START + 900_000 }];
+    const flat = (altitude: number, leg: number, from: number) => steady(300, 3, { altitude, altitude_accuracy: 4, leg } as Partial<LegFix>, 0, START + from);
+    expect(summarise(extend(newTrace('run'), [...flat(500, 0, 0), ...flat(560, 1, 600_000)]), legs, 0).climb).toBe(0);
+    const bad = steady(300, 3);
+    bad[100] = { ...bad[100]!, latitude: bad[100]!.latitude + 20 * METRE, accuracy: -1 }; // How an iPhone marks a position it doesn’t trust.
+    expect(extend(newTrace('run'), bad).metres).toBeLessThanOrEqual(901);
   });
 
   it('draws a small shape without giving away the place', () => {

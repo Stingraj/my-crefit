@@ -30,8 +30,10 @@ export async function ask(): Promise<Access> {
 const has = (task: string) => Location.hasStartedLocationUpdatesAsync(task).catch(() => false);
 export const isMeasuring = () => has(TRACK);
 
-/** Starts measuring, or puts Android's tracking notification back when it already runs. */
+/** Starts measuring, or puts Android's tracking notification back when it already runs. Fails when the phone wouldn't give any position. */
 export async function begin(kind: Kind) {
+  const now = await access();
+  if (now !== 'ok') throw new Error(`No location: ${now}`);
   if (await has(GPS_CHECK)) await Location.stopLocationUpdatesAsync(GPS_CHECK).catch(() => undefined);
   await Location.startLocationUpdatesAsync(TRACK, {
     accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0,

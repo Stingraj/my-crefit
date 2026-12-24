@@ -359,6 +359,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const mine = fixes.flatMap((fix): LegFix[] => { const leg = legAt(track.legs, fix.at); return leg < 0 ? [] : [{ ...fix, leg }]; });
       if (mine.length) {
         await db.transaction(async (tx) => {
+          if (!(await tx.all('SELECT id FROM tracks WHERE id = ?', [track.id])).length) return; // Discarded in this very moment.
           for (const f of mine) {
             await tx.run('INSERT INTO track_points (track_id, leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
               [track.id, f.leg, Math.round(f.at), f.latitude, f.longitude, f.accuracy, f.altitude, f.altitude_accuracy, f.speed]);
@@ -423,7 +424,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       if (!track) throw new Error('Nothing is being recorded.');
       const end = now().getTime();
       const legs = track.legs.map((leg) => ({ ...leg, ended_at: leg.ended_at ?? end }));
-      const trace = extend(newTrace(track.kind), await repo.fixes(track.id));
+      const trace = extend(newTrace(track.kind), await db.all<LegFix>('SELECT leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? ORDER BY leg, at, id', [track.id])); // Batches can arrive out of order.
       const summary = summarise(trace, legs, end);
       const route = keepRoute ? routeOf(trace, legs) : [];
       const guided = track.session_id ? await repo.session(track.session_id) : null;

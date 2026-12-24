@@ -44,6 +44,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const [restUntil, setRestUntil] = useState<number | null>(null);
   const [rested, setRested] = useState<number | null>(null);
   const [hurting, setHurting] = useState(false);
+  /** The plan without what hurts, until it has arrived. The old one must not show up again, not even for a moment. */
+  const [coming, setComing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -90,13 +92,25 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     if (!recorded) await (await getRepo()).deleteSession(session.id); // Saved sets stay, and Today offers to continue.
     goBack();
   });
-  const goTo = (next: number) => { setRestUntil(null); setRested(null); setHurting(false); setIndex(next); };
+  const goTo = (next: number) => { setRestUntil(null); setRested(null); setHurting(false); setComing(null); setIndex(next); };
   const move = leave(() => { if (!last) goTo(index + 1); });
   const add = async (exercise: Exercise) => {
     await (await getRepo()).changePlan(session.id, [...session.plan, planItem(exercise)]);
     setAdding(false);
     goTo(session.plan.length);
   };
+  /** Ends this exercise and drops every other one that is still to do and loads what hurts. */
+  const stopFor = (parts: readonly string[]) => leave(async (recorded) => {
+    const saved = await (await getRepo()).sets(session.id);
+    const drop = (p: PlanItem) => p === item || library.find(p.step_id)!.loads.some((l) => parts.includes(l));
+    const open = (p: PlanItem) => setsFor(saved, p).length < needed(p);
+    const plan = session.plan.flatMap((p) => { const n = setsFor(saved, p).length / (needed(p) / p.sets); return !open(p) || !drop(p) ? [p] : n ? [{ ...p, sets: Math.ceil(n) }] : []; });
+    const next = plan.findIndex((p) => open(p) && !drop(session.plan.find((x) => x.step_id === p.step_id)!));
+    if (next >= 0) { await (await getRepo()).changePlan(session.id, plan); goTo(next); setComing(JSON.stringify(plan)); return; }
+    if (recorded) { await (await getRepo()).finishSession(session.id, null); return; }
+    await (await getRepo()).deleteSession(session.id);
+    goBack();
+  })();
   const finish = leave(async (recorded) => {
     if (recorded) { await (await getRepo()).finishSession(session.id, null); tap('success'); return; }
     if (!await confirm('Nothing recorded yet', 'Close this session without saving it?', 'Close')) return;
@@ -107,7 +121,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   useBackButton(() => void close());
 
   if (adding) return <ExercisePicker library={library} title="Add an exercise" hide={session.plan.map((p) => p.step_id)} onClose={() => setAdding(false)} onPick={(e) => void add(e)} />;
-  if (hurting) return <Hurting step={step} onBack={() => setHurting(false)} onDone={() => void (last ? finish() : move())} />;
+  if (hurting || (coming && coming !== JSON.stringify(session.plan))) return <Hurting step={step} failed={failed} onBack={() => { setHurting(false); setComing(null); }} onDone={stopFor} />;
 
   const enough = done.length >= needed(item);
   const outdoor = outdoorKind(step);
@@ -257,16 +271,26 @@ function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number;
   );
 }
 
-function Hurting({ step, onBack, onDone }: { step: Exercise; onBack: () => void; onDone: () => void }) {
+function Hurting({ step, failed, onBack, onDone }: { step: Exercise; failed: boolean; onBack: () => void; onDone: (parts: readonly string[]) => Promise<void> }) {
   const { data: profile } = useRepo((repo) => repo.profile());
   useBackButton(onBack);
   const [chosen, setChosen] = useState<(typeof PARTS)[number]['value'][]>([]);
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const save = async () => {
-    if (chosen.length && profile) await (await getRepo()).saveProfile({ pain_areas: [...new Set([...profile.pain_areas, ...chosen])] });
-    onDone();
+    setState('busy');
+    try {
+      if (chosen.length && profile) await (await getRepo()).saveProfile({ pain_areas: [...new Set([...profile.pain_areas, ...chosen])] });
+      await onDone(chosen);
+    } catch { setState('failed'); }
   };
+  const wrong = failed || state === 'failed';
   return (
-    <Screen onBack={onBack} title={`Stop ${step.title.toLowerCase()}`} footer={<Button title={chosen.length ? 'Save and skip this exercise' : 'Skip this exercise'} onPress={() => void save()} />}>
+    <Screen onBack={onBack} title={`Stop ${step.title.toLowerCase()}`} footer={
+      <>
+        {wrong ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">That wasn’t saved. Try again.</Text> : null}
+        <Button title={chosen.length ? 'Save and skip this exercise' : 'Skip this exercise'} busy={state === 'busy' && !wrong} disabled={!profile} onPress={() => void save()} />
+      </>
+    }>
       <Text>Don’t train through pain. Tell me where it hurts and I’ll leave out exercises that load it, until you change that in your profile.</Text>
       <View style={{ marginVertical: space.xl }}><Choice multi columns={2} options={PARTS} selected={chosen} onToggle={(v) => setChosen((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]))} /></View>
       <Text tone="soft">See a doctor if the pain is sharp, if there is swelling, or if it hasn’t improved after a few days. Get help right away for chest pain, fainting or trouble breathing.</Text>

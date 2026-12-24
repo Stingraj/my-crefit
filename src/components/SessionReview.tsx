@@ -6,7 +6,7 @@ import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
-import { distanceText, newRecords, tripsOf, WORDS } from '@/domain/outings';
+import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
 import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
 import type { Kind } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
@@ -29,10 +29,11 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const review = sessionReview(session, sets, library);
   const outdoor = KINDS.flatMap((kind) => {
     const trips = tripsOf(kind, { sessions, sets, library, outings });
-    const trip = trips.find((t) => t.session.id === session.id && (t.metres > 0 || t.recording));
+    const trip = trips.find((t) => t.session.id === session.id && (t.metres > 0 || t.recordings.length > 0));
     return trip ? [{ kind, trip, trips }] : [];
   });
-  const routes = outdoor.flatMap(({ trip }) => (trip.recording ? [trip.recording] : []));
+  const routesOf = (trip: Trip) => trip.recordings.filter((id) => shapes?.[id]);
+  const routes = outdoor.flatMap(({ trip }) => routesOf(trip));
   const records = review.filter((r) => r.record).length;
   const faster = outdoor.flatMap(({ kind, trip, trips }) => newRecords(kind, trip, trips));
   const only = outdoor.length === 1 ? WORDS[outdoor[0]!.kind] : null;
@@ -47,17 +48,17 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   };
 
   const removeRoute = async () => {
-    if (!await confirm('Delete this route?', 'The line on the map is deleted for good. Distance, time and records stay.', 'Delete')) return;
+    if (!await confirm(routes.length > 1 ? 'Delete these routes?' : 'Delete this route?', 'What is on the map is deleted for good. Distance, time and records stay.', 'Delete')) return;
     const repo = await getRepo();
     for (const id of routes) await repo.deleteRoutes(id);
   };
   // The way someone went is the picture of the day. Without it, Mo is.
-  const mapped = outdoor.find(({ trip }) => trip.recording && shapes?.[trip.recording]);
+  const mapped = outdoor.find(({ trip }) => routesOf(trip).length);
   const best = records + faster.length > 0;
 
   return (
     <Screen onBack={goBack} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
-      top={mapped ? <RouteTop id={mapped.trip.recording!} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
+      top={mapped ? <RouteTop ids={routesOf(mapped.trip)} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
         : <Hero move={fresh ? (best ? 'flex' : 'cheer') : 'idle'} mood={fresh ? (best ? 'proud' : 'joy') : 'happy'} height={230} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>
       <Text tone="soft" style={{ marginBottom: space.l }}>{fresh || best ? `${session.title}, ` : ''}{describeDay(session.day, today)}</Text>
@@ -74,7 +75,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
       <Button kind="quiet" style={{ marginTop: space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
-      {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title="Delete only the route" onPress={() => void removeRoute()} /> : null}
+      {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title={routes.length > 1 ? 'Delete only the routes' : 'Delete only the route'} onPress={() => void removeRoute()} /> : null}
       <Button kind="danger" style={{ marginTop: mapped ? 0 : space.s }} title="Delete this session" onPress={() => void remove()} />
     </Screen>
   );

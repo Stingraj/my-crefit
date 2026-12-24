@@ -13,7 +13,7 @@ export function Trips({ kind, trips, shapes, today }: { kind: Kind; trips: reado
   return (
     <View>
       {trips.map((trip, i) => (
-        <Row key={trip.session.id} left={<RouteShape kind={kind} shape={trip.recording ? shapes[trip.recording] : undefined} />} title={dayLabel(trip.session.day, today)} detail={tripText(kind, trip) || trip.session.title}
+        <Row key={trip.session.id} left={<RouteShape kind={kind} shape={trip.recordings.map((id) => shapes[id]).find(Boolean)} />} title={dayLabel(trip.session.day, today)} detail={tripText(kind, trip) || trip.session.title}
           last={i === trips.length - 1} onPress={() => router.push(`/session/${trip.session.id}`)} />
       ))}
     </View>

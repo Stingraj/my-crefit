@@ -96,7 +96,7 @@ function SignedIn() {
         <Text>The training on this phone belongs to a different account. To keep both separate, nothing was uploaded.</Text>
         <View style={{ gap: space.s, marginTop: space.xl }}>
           <Button title="Use my account on this phone" busy={busy} onPress={() => void run(async () => {
-            if (await confirm('Replace the training on this phone?', 'What is on this phone is deleted, including practice videos and routes, and your own training is loaded. Anything the other account hasn’t uploaded is lost.', 'Replace')) await account.replaceLocalData();
+            if (await confirm('Replace the training on this phone?', 'What is on this phone is deleted, including practice videos, routes and a run or skate you are recording, and your own training is loaded. Anything the other account hasn’t uploaded is lost.', 'Replace')) await account.replaceLocalData();
           })} />
           <Button kind="quiet" title="Sign out" onPress={() => void run(() => account.signOut({ removeData: false }))} />
         </View>

@@ -12,8 +12,8 @@ import { radius, space } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { latestWeight } from '@/domain/food';
 import { readiness } from '@/domain/sleep';
-import { decide } from '@/domain/today';
-import { buildWorkout, planKcal, planMinutes } from '@/domain/workouts';
+import { decide, sorePlaces } from '@/domain/today';
+import { buildWorkout, planKcal, planMinutes, tooHard } from '@/domain/workouts';
 import { useHistory } from '@/lib/history';
 
 /** Three kinds share this screen: today's plan, a ready workout that is fitted to you, and one you built yourself. */
@@ -40,8 +40,12 @@ export default function WorkoutScreen() {
   const shown = chosen ?? plan[0]?.step_id ?? null;
   const step = shown ? library.find(shown) : null;
   const item = plan.find((p) => p.step_id === shown);
-  // Your own workout stays exactly as you built it, so what hurts is only pointed out.
-  const sore = own ? plan.flatMap((p) => { const e = library.find(p.step_id)!; const part = e.loads.find((l) => profile.pain_areas.includes(l)); return part ? [`${e.title} loads your ${part}.`] : []; }) : [];
+  // Your own workout stays exactly as you built it, so what hurts or is too hard is only pointed out.
+  const steps = own ? plan.map((p) => library.find(p.step_id)!) : [];
+  const places = sorePlaces(history);
+  const sore = steps.flatMap((e) => { const why = places.why(e); return why ? [`${e.title} ${why}.`] : []; });
+  const hard = steps.some((e) => tooHard(e, profile));
+  const rest = advice?.kind === 'rest';
 
   return (
     <Screen onBack={goBack}
@@ -56,9 +60,10 @@ export default function WorkoutScreen() {
       {plan.length ? (
         <>
           <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Exercises', value: String(plan.length) }, kcal ? { label: 'Energy', value: `~${kcal}`, unit: 'kcal' } : { label: 'Effort', value: def?.effort ?? (advice?.kind === 'rest' ? 'Easy' : 'Yours') }]} />
-          {sore.length ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{sore.join(' ')} You marked that as painful, so leave it out for now.</Text></Card> : null}
-          {intensity === 'light' && def?.effort !== 'Easy' ? <Card tint={theme.hue.sleep.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.sleep.text }}>{own ? 'Take it easier today' : 'Lighter today'}</Text><Text style={{ color: theme.hue.sleep.text }}>{own ? 'You slept badly. Leave out the last set of each exercise.' : 'You slept badly, so each exercise has one set less.'}</Text></Card> : null}
-          {intensity === 'strong' ? <Card tint={theme.hue.food.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.food.text }}>Good night, good day</Text><Text style={{ color: theme.hue.food.text }}>You slept well. If it feels right, go for a record.</Text></Card> : null}
+          {sore.length ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{sore.join(' ')} Leave that out for now.</Text></Card> : null}
+          {hard ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>You told me a health condition limits your training. This is more than light work, so ask your doctor first.</Text></Card> : null}
+          {intensity === 'light' && def?.effort !== 'Easy' && !rest ? <Card tint={theme.hue.sleep.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.sleep.text }}>{own ? 'Take it easier today' : 'Lighter today'}</Text><Text style={{ color: theme.hue.sleep.text }}>{own ? 'You slept badly. Leave out the last set of each exercise.' : 'You slept badly, so I made this a little shorter.'}</Text></Card> : null}
+          {intensity === 'strong' && !rest && !profile.medical_flag ? <Card tint={theme.hue.food.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.food.text }}>Good night, good day</Text><Text style={{ color: theme.hue.food.text }}>You slept well. If it feels right, go for a record.</Text></Card> : null}
           <Section title="Exercises"><PlanList plan={plan} history={history} chosen={shown} onChoose={setChosen} /></Section>
           <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Tap an exercise and Mo shows it.{own ? '' : ' Targets grow with your records.'}</Text>
         </>

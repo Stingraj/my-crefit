@@ -48,7 +48,7 @@ async function runs(browser) {
   await p.ahead(860); const far = await p.distance(); const real = await p.real() - skipped; ok(near(far / real, 1, 0.03), `the whole run is right within 3% (${far} of ${real.toFixed(2)} km)`); await p.shot('85-far');
   await p.tap('Go back. Recording goes on'); ok(await p.see('Back to your run'), 'Today leads back to the open run'); await p.shot('86-today-open');
   await p.tap(/^Back to your run/); await p.tap('Pause'); await p.tap('Finish run');
-  ok(await p.see('Run saved'), 'the run is saved'); ok(await p.see('Each kilometre') && await p.see(/GPS had no signal for 2:/), 'it has kilometre times and mentions the lost signal'); await p.shot('87-review', true);
+  ok(await p.see('Run saved'), 'the run is saved'); ok(await p.see('Each kilometre') && await p.see(/^For 2:.*GPS had no signal or you moved faster/), 'it has kilometre times and mentions the lost signal'); await p.shot('87-review', true);
   ok(await p.watching() === 0, 'the phone stops measuring after the run');
   await p.tap('Done');
 
@@ -77,7 +77,11 @@ async function trouble(browser) {
   ok(await p.page.getByRole('img', { name: 'Map of your run so far' }).locator('path[d*="L"]').waitFor({ timeout: 15000 }).then(() => true, () => false), 'the route so far is drawn after an interruption'); await p.shot('92-stopped');
   ok(near(await p.distance(), before, 0.03), 'the distance up to then is kept');
   await p.go('Resume'); await p.gps({ speed: 3 }); await p.ahead(200); const after = await p.distance(); const more = await p.real(); ok(near(after, before + more, 0.05), `the run goes on after a restart (${after} of ${(before + more).toFixed(2)} km)`);
-  await p.tap('Pause'); await p.tap('Finish run'); ok(await p.see('How did it feel?'), 'and is saved as one run'); await p.tap('Done');
+  await p.gps({ speed: 15 }); await p.ahead(120); ok(await p.see(/^Too fast for a run/), 'a car ride is noticed'); await p.shot('92-too-fast');
+  await p.ahead(300); await p.gps({ speed: 0 }); await p.ahead(60); const parked = await p.distance(); ok(near(parked, after, 0.12), `six kilometres in a car are not counted (${parked} km)`);
+  await p.gps({ allowed: false }); await p.page.clock.runFor(5000); ok(await p.see(/may no longer use your location/), 'a permission taken away in the middle of a run is said openly'); await p.shot('92-blocked');
+  await p.tap('Pause'); await p.tap('Resume'); ok(await p.see(/GPS didn’t start again/), 'and going on without it is refused'); await p.gps({ allowed: true });
+  await p.tap('Finish run'); ok(await p.see('How did it feel?'), 'and is saved as one run'); await p.tap('Done');
   await p.tap('Start a run'); await p.see(/GPS is ready/); await p.tap('Easy run', 'radio'); await p.gps({ speed: 0 }); await p.go('Start run'); await p.ahead(120); await p.tap('Pause'); await p.tap('Finish run');
   ok(await p.see('Start a run'), 'a run without distance is not saved as if it had one');
 

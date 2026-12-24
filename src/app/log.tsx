@@ -11,8 +11,9 @@ import { getRepo, useRepo, type Session, type TrainingSet } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Card, Field, goBack, IconButton, Screen, Section, Stepper, Text } from '@/design/ui';
 import { addDays, dayLabel } from '@/domain/dates';
-import { EMPTY_SET } from '@/domain/evidence';
+import { EMPTY_SET, oddRun } from '@/domain/evidence';
 import { sessionMinutes } from '@/domain/today';
+import { confirm } from '@/lib/confirm';
 import { readLibrary, useToday } from '@/lib/history';
 import { useLeaveForm } from '@/lib/leave';
 
@@ -59,6 +60,8 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
     for (const g of groups) {
       const empty = g.sets.findIndex((s) => isEmpty(g.exercise, s));
       if (empty >= 0) { setMessage(`${name(g, empty)} of ${g.exercise.title.toLowerCase()} is empty. Fill it in or remove it.`); return; }
+      const odd = g.sets.map((s) => oddRun(g.exercise, s)).find(Boolean);
+      if (odd && !await confirm('Is this right?', `${odd} It would count for your records and your plan.`, 'Save it')) return;
     }
     setSaving(true);
     try {
