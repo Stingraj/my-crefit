@@ -106,7 +106,7 @@ async function workouts(browser) {
   await p.tap('Add an exercise'); await p.fill('Search', 'burpee'); await p.tap(/^Burpee/); ok(await p.see('Target: 3 sets of 10 reps'), 'an exercise can be added while training');
   await p.tap(/^Save set 1/); await p.tap('Finish session'); ok(await p.see('How did it feel?'), 'the session ends with a review');
   await p.tap(/^Bench press/); ok(await p.see(/42.5 kg for/), 'the heaviest set is the record'); ok(await p.see(/Rest about [2-9] seconds/), 'rest between sets is recorded'); await p.shot('74-lift-record');
-  await p.tap('Go back'); await p.tap('Done');
+  await p.tap('Go back'); await p.tap('Done'); await p.see('You trained today.'); // Restart from Today, not from the screen that is closing.
 
   await p.context.setOffline(false);
   await p.page.reload(); await p.see('You trained today.', 60000);

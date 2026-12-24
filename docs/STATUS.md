@@ -19,9 +19,13 @@ Phase 3 of 7, 24 December 2026. Version 0.3.0.
 | The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it |
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
-| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
+| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Each run is compared with an earlier one of similar length |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
+| History | Every session by week, month or year, for everything or only runs, skates or workouts. Totals next to the same stretch before |
+| Running records | Longest run and best 1, 5 and 10 km. Best times come from the fastest stretch of a recorded run, from a typed run of that distance (up to 5% longer), and for 1 km from the Body Check |
+| Runs and your level | Any single run that reaches the distance counts for the running ladder and the coach. Walk-and-run, sprints and intervals count only for their own step |
+| Corrections | After you correct or delete a run, all totals, records, levels and coach messages are worked out again. A recorded run with corrected numbers counts like a typed one |
 | Location privacy | The app explains itself before it asks. Routes are never uploaded. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
 | Progress | Training time by week, month and year next to the same stretch before, running distance and pace, distance skated, clean tries, what got better, levels, best results |
 | Food | Water only |

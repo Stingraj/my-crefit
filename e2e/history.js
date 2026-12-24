@@ -1,9 +1,12 @@
 /**
  * The activity history: filters, totals by week, month and year, running records, and how correcting
- * or deleting a run changes all of them, the running level and the coach.
+ * or deleting a run changes all of them, the running level and the coach. One phone types its runs in,
+ * the other records one with a made-up GPS signal.
  * Start the app first (`npm run web`), then: node e2e/history.js [folder for screenshots]
+ * Both parts run at the same time. PART=typed runs only one.
  */
 const { URL, ok, run, phone, onboard } = require('./phone');
+const { runner } = require('./gps');
 
 const TODAY = '2026-03-18T10:00:00'; // A Wednesday in the middle of a month, so no period ends in between.
 
@@ -17,7 +20,9 @@ async function bodyCheck(p) {
   await p.tap('Not today'); await p.tap('Save and see my levels'); await p.see('Your levels'); await p.tap('Back to Today').catch(() => p.page.goto(URL));
 }
 
-run(async (browser) => {
+const rowOf = (p) => async (name, text) => { try { await p.page.getByRole('button', { name }).filter({ visible: true, hasText: text }).last().waitFor(); return true; } catch { return false; } };
+
+async function typed(browser) {
   const p = await phone(browser);
   p.page.on('dialog', (d) => d.accept());
   await p.page.clock.setSystemTime(new Date(TODAY));
@@ -26,7 +31,7 @@ run(async (browser) => {
   await onboard(p); await p.see('I don’t know your level yet'); await bodyCheck(p);
 
   const field = (label) => p.page.getByLabel(label, { exact: true }).filter({ visible: true }).last();
-  const row = async (name, text) => { try { await p.page.getByRole('button', { name }).filter({ visible: true, hasText: text }).last().waitFor(); return true; } catch { return false; } };
+  const row = rowOf(p);
   const level = async (text) => { try { await p.page.getByLabel(text).filter({ visible: true }).last().waitFor(); return true; } catch { return false; } };
   const logRun = async (weeks, km, minutes) => {
     await p.tab('Progress'); await p.tap('Log a past workout');
@@ -75,4 +80,24 @@ run(async (browser) => {
   await p.page.goto(`${URL}/coach`); ok(await p.see('Longest run: 3.2 km', 20000) && await p.see('3.2 km in 1 run this week'), 'the coach shows the runs it looked at'); await p.shot('h11-coach');
   await p.page.emulateMedia({ colorScheme: 'dark' }); await p.page.goto(`${URL}/history?filter=run`); ok(await p.see('1 run, 20 min', 20000) && await p.dark(), 'History has a night look'); await p.shot('h12-dark');
   await p.page.setViewportSize({ width: 320, height: 640 }); await p.shot('h13-small');
-});
+}
+
+async function recorded(browser) {
+  const p = await runner(browser);
+  const row = rowOf(p);
+  await p.page.evaluate(() => { localStorage.asked = '1'; });
+  await p.tap('Start a run'); await p.see(/GPS is ready/); await p.tap('Easy run', 'radio'); await p.go('Start run'); await p.gps({ speed: 3.2 }); await p.ahead(1700);
+  await p.tap('Pause'); const km = await p.distance(); await p.tap('Finish run'); await p.see('Run saved'); await p.tap('Done');
+  await p.tab('Progress'); await p.tap(/^Runs and records/);
+  ok(km > 5 && await p.see(`${km.toFixed(1).replace('.0', '')} km`) && await p.see(/^1 run, /), `a recorded run is in the history (${km} km)`); await p.shot('g1-recorded');
+  ok(await row(/^Best 1 km/, /\d:\d\d/) && await row(/^Best 5 km/, /\d\d:\d\d/), 'its fastest kilometre and 5 km are records');
+  await p.tap(/^Best 1 km/); await p.tap('Edit this session'); await p.fill('Easy run set 1, kilometres', 3); await p.tap('Save changes');
+  ok(await p.see(/You corrected these numbers by hand/), 'the run says that it was corrected'); await p.tap('Go back');
+  ok(await p.see('3 km') && await row(/^Longest run/, '3 km') && !(await p.page.getByRole('button', { name: /^Best \d/ }).filter({ visible: true }).count()), 'a correction takes back the recorded best times'); await p.shot('g2-corrected');
+  await p.tap(/^Longest run/); await p.tap('Delete this session');
+  ok(await p.see('No runs'), 'deleting the recorded run empties the history');
+  await p.page.goto(URL); await p.tab('Train'); await p.tap(/^Running/); await p.see('Start a run'); ok(!(await p.page.getByText('Longest run').filter({ visible: true }).count()), 'and the records on the Running page');
+}
+
+const parts = { typed, recorded };
+run((browser) => Promise.all((process.env.PART ? [parts[process.env.PART]] : Object.values(parts)).map((part) => part(browser))));

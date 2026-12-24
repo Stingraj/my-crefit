@@ -4,7 +4,7 @@ import { activities, compareText, sumUp } from '@/domain/activities';
 import { currentLevels, TESTS, type TestId } from '@/domain/bodyCheck';
 import { weekStreak } from '@/domain/dates';
 import { qualifyingDays } from '@/domain/evidence';
-import { proof, runRecords } from '@/domain/runs';
+import { formatKm, proof, runRecords } from '@/domain/runs';
 import { minutesPerBucket, rangeOf, stretchBefore, totals } from '@/domain/stats';
 import { allProgress, decide, followTime, neglected, sessionMinutes, trainedDays, type History } from '@/domain/today';
 
@@ -22,13 +22,13 @@ const draft = ({ day, metres, seconds, push }: Typed): SessionDraft => {
 
 /** A phone with a runner's profile and Body Check, and these sessions typed in. */
 async function phone(runs: Typed[]) {
-  const { repo } = await openTestDb();
+  const { repo, clock } = await openTestDb();
   await repo.saveProfile({ ...PROFILE, goals: ['running'], minutes_per_day: 90, days_per_week: 2 });
   await repo.saveBodyCheck(TESTS.map((t) => ({ test: t.id, value: FIT[t.id] ?? null, pain: false })));
   const ids: string[] = [];
   for (const run of runs) ids.push(await repo.saveSession(null, draft(run)));
   const history = async (): Promise<History> => ({ profile: (await repo.profile())!, checks: await repo.bodyChecks(), sessions: await repo.sessions(), sets: await repo.sets(), outings: await repo.outings(), library: STANDARD, today: TODAY });
-  return { repo, ids, history };
+  return { repo, clock, ids, history };
 }
 
 /** Every number the app shows about running and training, without the ids that differ between phones. */
@@ -59,15 +59,33 @@ function shown(h: History) {
 const others: Typed[] = [{ day: '2026-02-20', metres: 5000, seconds: 1800 }, { day: '2026-03-01', metres: 3000, seconds: 1100, push: 12 }];
 const wrong: Typed = { day: '2026-03-02', metres: 10100, seconds: 3600 };
 
-describe('correcting the running history', () => {
-  /** Corrects a session the way the edit screen does: same sets, new values, and a length that follows. */
-  async function correct(p: Awaited<ReturnType<typeof phone>>, id: string, next: Typed) {
-    const session = (await p.repo.session(id))!;
-    const sets = await p.repo.sets(id);
-    const changed = sets.map(({ id: setId, session_id: _s, position: _p, day: _d, ...s }) => ({ ...s, id: setId, ...(s.step_id === 'run-easy' && { metres: next.metres, seconds: next.seconds }) }));
-    await p.repo.saveSession(id, { title: session.title, day: next.day, sets: changed, minutes: followTime({ minutes: sessionMinutes(session, sets), sets }, changed) });
-  }
+/** Records a run with GPS: north at a steady speed, with one faster stretch of 1.2 km. */
+async function record({ repo, clock }: Awaited<ReturnType<typeof phone>>, day: string, seconds: number) {
+  const back = clock.now;
+  const start = Date.parse(`${day}T06:00:00`);
+  clock.now = new Date(start);
+  await repo.startTrack('run', 'run-easy');
+  let metres = 0;
+  const fixes = Array.from({ length: seconds + 1 }, (_, i) => {
+    if (i) metres += i > 600 && i <= 900 ? 4 : 3;
+    return { at: start + i * 1000, latitude: 17 + metres / 111_194.93, longitude: 78, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 };
+  });
+  clock.now = new Date(start + seconds * 1000);
+  await repo.addFixes(fixes);
+  const id = await repo.finishTrack('Easy run', true);
+  clock.now = back;
+  return id;
+}
 
+/** Corrects a session the way the edit screen does: same sets, new values, and a length that follows. */
+async function correct(p: Awaited<ReturnType<typeof phone>>, id: string, next: Typed) {
+  const session = (await p.repo.session(id))!;
+  const sets = await p.repo.sets(id);
+  const changed = sets.map(({ id: setId, session_id: _s, position: _p, day: _d, ...s }) => ({ ...s, id: setId, ...(s.step_id === 'run-easy' && { metres: next.metres, seconds: next.seconds }) }));
+  await p.repo.saveSession(id, { title: session.title, day: next.day, sets: changed, minutes: followTime({ minutes: sessionMinutes(session, sets), sets }, changed) });
+}
+
+describe('correcting the running history', () => {
   it('starts with a run that sets records, raises the level and reaches the coach', async () => {
     const h = await (await phone([...others, wrong])).history();
     expect(shown(h)).toMatchObject({ records: [[10100, '2026-03-02', '2026-03-02'], [400, TODAY, 'Body Check'], [1800, '2026-02-20', '2026-02-20'], [3600, '2026-03-02', '2026-03-02']], days5km: ['2026-02-20', '2026-03-02'] });
@@ -117,5 +135,53 @@ describe('correcting the running history', () => {
     expect(runRecords(h).longest!.value).toBe(5000);
     expect(activities(h, 'run', '2026-03-02', '2026-03-08')).toEqual([]);
     expect(activities(h, 'workout', '2026-03-02', '2026-03-08')).toMatchObject([{ sets: 1, metres: 0 }]);
+  });
+});
+
+describe('a run recorded with GPS', () => {
+  const SECONDS = 3300;
+  const start = async () => { const p = await phone(others); return { p, id: await record(p, '2026-03-02', SECONDS) }; };
+
+  it('counts in every total, record, the level and the coach', async () => {
+    const { p } = await start();
+    const h = await p.history();
+    const metres = h.sets.find((s) => s.day === '2026-03-02')!.metres!;
+    expect(metres).toBeGreaterThan(10_000);
+    const { longest, best } = runRecords(h);
+    expect(longest).toMatchObject({ value: metres, day: '2026-03-02' });
+    expect(best['1000']!.value).toBeGreaterThan(245); // 1 km at 4 metres a second takes 250 seconds.
+    expect(best['1000']!.value).toBeLessThan(260);
+    expect(best['5000']!.value).toBeLessThan(1600);
+    expect(best['10000']!.value).toBeLessThan(SECONDS);
+    expect(allProgress(h).engine.current).toBe(2);
+    expect(totals(h, '2026-03-02', '2026-03-08')).toMatchObject({ runMetres: metres, minutes: 55 });
+    expect(sumUp(activities(h, 'run', '2026-03-02', '2026-03-08'))).toEqual({ count: 1, metres, seconds: SECONDS });
+    expect(decide(h).facts.map((f) => f.text)).toContain(`Longest run: ${formatKm(metres)}`);
+  });
+
+  it('counts like a typed run after a correction by hand', async () => {
+    for (const next of [{ day: '2026-03-02', metres: 4000, seconds: 1500 }, { day: '2026-03-02', metres: 5000, seconds: 1700 }]) {
+      const { p, id } = await start();
+      await correct(p, id, next);
+      expect(shown(await p.history())).toEqual(shown(await (await phone([...others, next])).history()));
+    }
+  });
+
+  it('takes its best times along to another day', async () => {
+    const { p, id } = await start();
+    const before = runRecords(await p.history());
+    const [set] = await p.repo.sets(id);
+    await correct(p, id, { day: '2026-02-11', metres: set!.metres!, seconds: SECONDS });
+    const after = runRecords(await p.history());
+    for (const d of ['1000', '5000', '10000'] as const) expect(after.best[d]).toEqual({ ...before.best[d], day: '2026-02-11' });
+  });
+
+  it('leaves nothing behind when it is deleted, and stays when only its route is', async () => {
+    const { p, id } = await start();
+    const before = shown(await p.history());
+    await p.repo.deleteRoutes();
+    expect(shown(await p.history())).toEqual(before);
+    await p.repo.deleteSession(id);
+    expect(shown(await p.history())).toEqual(shown(await (await phone(others)).history()));
   });
 });

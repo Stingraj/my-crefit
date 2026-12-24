@@ -61,11 +61,12 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm run typecheck` | Types | |
-| `npm test` | Levels, coach rules, GPS maths, recording, dates, storage and sync | |
+| `npm test` | Levels, coach rules, history and records, GPS maths, recording, dates, storage and sync | |
 | `npm run test:db` | That one person can't read or change another's data | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, refused permission, deleting routes | The same |
+| `node e2e/history.js` | History filters and totals, running records, and correcting and deleting a typed and a recorded run | The same |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
 
 For the last one, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
