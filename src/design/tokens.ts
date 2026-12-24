@@ -19,6 +19,8 @@ export type Theme = {
   fill: string;
   /** The edge under a quiet control. */
   edge: string;
+  /** The line around a text field. */
+  field: string;
   accent: string;
   /** Large, bold text on the accent. */
   onAccent: string;
@@ -40,7 +42,7 @@ export type Theme = {
 };
 
 export const light: Theme = {
-  dark: false, background: '#FAF6F0', card: '#FFFFFF', ink: '#14110F', soft: '#6A6058', track: '#EBE1D6', fill: '#F3EBE1', edge: '#DDCFC0',
+  dark: false, background: '#FAF6F0', card: '#FFFFFF', ink: '#14110F', soft: '#6A6058', track: '#EBE1D6', fill: '#F3EBE1', edge: '#DDCFC0', field: '#94877B',
   accent: '#FF5A1F', onAccent: '#FFFFFF', accentEdge: '#C23A00', accentDeep: '#C23A00', stage: '#14110F', onStage: '#FFF8F1', onStageSoft: '#C9BDB1', sun: '#FFDDBF',
   error: '#B3261E', errorTint: '#FCE5E2', amber: '#C98A00',
   hue: {
@@ -50,7 +52,7 @@ export const light: Theme = {
 };
 
 export const dark: Theme = {
-  dark: true, background: '#12100E', card: '#1E1B18', ink: '#FBF5EE', soft: '#B8ACA0', track: '#3A342E', fill: '#2B2722', edge: '#0A0908',
+  dark: true, background: '#12100E', card: '#1E1B18', ink: '#FBF5EE', soft: '#B8ACA0', track: '#3A342E', fill: '#2B2722', edge: '#0A0908', field: '#7A7068',
   accent: '#F9602A', onAccent: '#FFFFFF', accentEdge: '#A63200', accentDeep: '#C23A00', stage: '#2E2017', onStage: '#FFF8F1', onStageSoft: '#D3C3B4', sun: '#4A2C18',
   error: '#FFB4AB', errorTint: '#45211D', amber: '#C99413',
   hue: {

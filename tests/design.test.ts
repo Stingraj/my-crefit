@@ -17,7 +17,7 @@ describe.each([['light', light], ['dark', dark]] as [string, Theme][])('colours 
 
   it('keeps buttons and charts visible', () => {
     // Button titles are 19 px bold, which counts as large text.
-    const shapes: [string, string, string][] = [['button title', t.onAccent, t.accent], ...(['train', 'food', 'sleep', 'water'] as const).map((h): [string, string, string] => [`${h} chart`, t.hue[h].main, t.card])];
+    const shapes: [string, string, string][] = [['button title', t.onAccent, t.accent], ['line around a field', t.field, t.background], ...(['train', 'food', 'sleep', 'water'] as const).map((h): [string, string, string] => [`${h} chart`, t.hue[h].main, t.card])];
     expect(shapes.filter(([, a, b]) => contrast(a, b) < 3).map(([name, a, b]) => `${name}: ${contrast(a, b).toFixed(2)}`)).toEqual([]);
     // A button stands out by its colour or by the edge below it.
     expect(Math.max(contrast(t.accent, t.background), contrast(t.accentEdge, t.background))).toBeGreaterThan(3);

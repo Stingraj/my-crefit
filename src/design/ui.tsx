@@ -268,7 +268,7 @@ export function Field({ label, hint, error, hideLabel, ...props }: TextInputProp
     <View style={{ gap: space.xs }}>
       {hideLabel ? null : <Text kind="label">{label}</Text>}
       <TextInput accessibilityLabel={label} placeholderTextColor={theme.soft} {...props} onFocus={(e) => { setFocused(true); props.onFocus?.(e); }} onBlur={(e) => { setFocused(false); props.onBlur?.(e); }}
-        style={[styles.field, noOutline, { backgroundColor: theme.card, color: theme.ink, borderColor: error ? theme.error : focused ? theme.accent : theme.edge }]} />
+        style={[styles.field, noOutline, { backgroundColor: theme.card, color: theme.ink, borderColor: error ? theme.error : focused ? theme.accent : theme.field }]} />
       {error ? <Text kind="small" tone="error" accessibilityLiveRegion="polite">{error}</Text> : hint ? <Text kind="small" tone="soft">{hint}</Text> : null}
     </View>
   );

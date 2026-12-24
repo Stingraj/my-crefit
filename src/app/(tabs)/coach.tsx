@@ -115,7 +115,7 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
 
         <View style={{ paddingHorizontal: gutter, paddingBottom: space.m, gap: space.s }}>
           <Chips>{(unknown || messages.length < 6 ? STARTERS : STARTERS.slice(0, 5)).map((s) => <Chip key={s} label={s} onPress={() => void send(s)} />)}</Chips>
-          <View style={[styles.composer, { backgroundColor: theme.card, borderColor: theme.edge }]}>
+          <View style={[styles.composer, { backgroundColor: theme.card, borderColor: theme.field }]}>
             <TextInput accessibilityLabel="Message" placeholder={`Ask ${name}`} placeholderTextColor={theme.soft} value={text} onChangeText={setText} onSubmitEditing={() => void send(text)} returnKeyType="send" submitBehavior="submit" maxLength={500} style={[styles.input, { color: theme.ink }]} />
             <Press label="Send" disabled={!text.trim() || thinking} onPress={() => void send(text)} round={radius.pill} face={theme.accent} inner={styles.send}><Icon name="send" size={22} color={theme.onAccent} width={2.4} /></Press>
           </View>
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   his: { flexDirection: 'row', gap: space.s, alignItems: 'flex-start', paddingRight: space.l },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginBottom: -space.s, marginRight: -space.s, marginTop: -space.xs },
   composer: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderRadius: radius.pill, paddingLeft: space.l, padding: 4 },
-  input: { flex: 1, minHeight: 44, fontFamily: font.regular, fontSize: 16 },
+  input: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: font.regular, fontSize: 16 },
   send: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   link: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, paddingRight: space.m },
   thumb: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

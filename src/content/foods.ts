@@ -1,6 +1,6 @@
 import type { Diet, MealSlot } from '@/db/repo';
 
-export type FoodLook = 'bowl' | 'plate' | 'bread' | 'drink' | 'fruit' | 'egg' | 'meat' | 'snack';
+export type FoodLook = 'bowl' | 'plate' | 'bread' | 'thali' | 'toast' | 'drink' | 'fruit' | 'egg' | 'meat' | 'snack';
 /** What someone has to eat for this to fit. */
 export type FoodClass = 'vegan' | 'vegetarian' | 'eggs' | 'non_vegetarian';
 
@@ -35,7 +35,7 @@ export const FOODS: Food[] = [
   f('oats-soy', 'Oats with soy milk and peanuts', '1 bowl', 360, 16, 46, 13, 45, 'vegan', 'b', 'bowl', 'after'),
   f('dalia', 'Vegetable dalia', '1 bowl', 230, 8, 42, 3.5, 20, 'vegan', 'bd', 'bowl'),
   f('sprout-salad', 'Moong sprout salad', '1 bowl', 150, 10, 25, 1.5, 20, 'vegan', 'bs', 'bowl'),
-  f('peanut-toast', 'Peanut butter toast', '2 slices', 320, 12, 32, 16, 30, 'vegan', 'bs', 'bread', 'before'),
+  f('peanut-toast', 'Peanut butter toast', '2 slices', 320, 12, 32, 16, 30, 'vegan', 'bs', 'toast', 'before'),
   f('paneer-toast', 'Paneer bhurji with toast', '1 plate', 390, 22, 32, 19, 70, 'vegetarian', 'b', 'plate', 'after'),
   f('tofu-toast', 'Tofu bhurji with toast', '1 plate', 340, 21, 33, 14, 70, 'vegan', 'bd', 'plate', 'after'),
   f('boiled-eggs', 'Boiled eggs', '2 eggs', 155, 13, 1, 11, 16, 'eggs', 'bs', 'egg', 'after'),
@@ -45,34 +45,34 @@ export const FOODS: Food[] = [
 
   // Lunch and dinner, vegan
   f('dal-rice', 'Dal and rice', '1 plate', 420, 15, 73, 7, 35, 'vegan', 'ld', 'plate', 'after'),
-  f('dal-roti', 'Dal with rotis', '2 rotis', 380, 16, 60, 8, 35, 'vegan', 'ld', 'bread'),
+  f('dal-roti', 'Dal with rotis', '2 rotis', 380, 16, 60, 8, 35, 'vegan', 'ld', 'thali'),
   f('rajma-rice', 'Rajma and rice', '1 plate', 470, 17, 82, 8, 45, 'vegan', 'ld', 'plate', 'after'),
   f('chole-rice', 'Chole and rice', '1 plate', 490, 16, 82, 11, 50, 'vegan', 'ld', 'plate'),
-  f('chole-roti', 'Chole with rotis', '2 rotis', 430, 17, 65, 11, 45, 'vegan', 'ld', 'bread'),
+  f('chole-roti', 'Chole with rotis', '2 rotis', 430, 17, 65, 11, 45, 'vegan', 'ld', 'thali'),
   f('khichdi', 'Moong dal khichdi', '1 bowl', 340, 13, 56, 7, 30, 'vegan', 'ld', 'bowl'),
-  f('soya-curry', 'Soya chunk curry with rotis', '2 rotis', 450, 32, 56, 11, 45, 'vegan', 'ld', 'bread', 'after'),
+  f('soya-curry', 'Soya chunk curry with rotis', '2 rotis', 450, 32, 56, 11, 45, 'vegan', 'ld', 'thali', 'after'),
   f('soya-pulao', 'Soya pulao', '1 plate', 460, 24, 70, 9, 45, 'vegan', 'ld', 'plate', 'after'),
   f('sambar-rice', 'Sambar rice', '1 plate', 370, 11, 68, 6, 35, 'vegan', 'ld', 'plate'),
-  f('lobia-roti', 'Lobia curry with rotis', '2 rotis', 400, 17, 62, 9, 40, 'vegan', 'ld', 'bread'),
+  f('lobia-roti', 'Lobia curry with rotis', '2 rotis', 400, 17, 62, 9, 40, 'vegan', 'ld', 'thali'),
   f('kala-chana', 'Black chana curry with rice', '1 plate', 450, 17, 77, 8, 40, 'vegan', 'ld', 'plate'),
   f('tofu-stir-fry', 'Tofu and vegetable stir-fry with rice', '1 plate', 450, 21, 60, 14, 90, 'vegan', 'ld', 'plate', 'after'),
   f('veg-pulao', 'Vegetable pulao', '1 plate', 350, 8, 60, 9, 40, 'vegan', 'ld', 'plate'),
-  f('ragi-dal', 'Ragi roti with dal', '2 rotis', 370, 14, 62, 7, 35, 'vegan', 'ld', 'bread'),
-  f('aloo-gobi', 'Aloo gobi with rotis', '2 rotis', 350, 10, 55, 10, 35, 'vegan', 'ld', 'bread'),
-  f('bhindi-roti', 'Bhindi with rotis', '2 rotis', 330, 9, 48, 12, 40, 'vegan', 'ld', 'bread'),
+  f('ragi-dal', 'Ragi roti with dal', '2 rotis', 370, 14, 62, 7, 35, 'vegan', 'ld', 'thali'),
+  f('aloo-gobi', 'Aloo gobi with rotis', '2 rotis', 350, 10, 55, 10, 35, 'vegan', 'ld', 'thali'),
+  f('bhindi-roti', 'Bhindi with rotis', '2 rotis', 330, 9, 48, 12, 40, 'vegan', 'ld', 'thali'),
   f('masoor-soup', 'Masoor dal soup with toast', '1 bowl, 2 slices', 290, 15, 48, 4, 30, 'vegan', 'd', 'bowl'),
 
   // Lunch and dinner, vegetarian
   f('curd-rice', 'Curd rice', '1 bowl', 320, 9, 54, 8, 30, 'vegetarian', 'ld', 'bowl'),
   f('kadhi-rice', 'Kadhi and rice', '1 plate', 400, 11, 64, 11, 40, 'vegetarian', 'ld', 'plate'),
-  f('paneer-bhurji', 'Paneer bhurji with rotis', '2 rotis', 490, 26, 38, 26, 90, 'vegetarian', 'ld', 'bread', 'after'),
-  f('palak-paneer', 'Palak paneer with rotis', '2 rotis', 460, 22, 40, 24, 90, 'vegetarian', 'ld', 'bread', 'after'),
+  f('paneer-bhurji', 'Paneer bhurji with rotis', '2 rotis', 490, 26, 38, 26, 90, 'vegetarian', 'ld', 'thali', 'after'),
+  f('palak-paneer', 'Palak paneer with rotis', '2 rotis', 460, 22, 40, 24, 90, 'vegetarian', 'ld', 'thali', 'after'),
   f('matar-paneer', 'Matar paneer and rice', '1 plate', 530, 21, 66, 20, 90, 'vegetarian', 'ld', 'plate'),
   f('paneer-tikka', 'Paneer tikka with salad', '150 g', 370, 26, 11, 25, 120, 'vegetarian', 'd', 'plate', 'after'),
-  f('dal-makhani', 'Dal makhani with rotis', '2 rotis', 480, 17, 58, 20, 70, 'vegetarian', 'ld', 'bread'),
+  f('dal-makhani', 'Dal makhani with rotis', '2 rotis', 480, 17, 58, 20, 70, 'vegetarian', 'ld', 'thali'),
   f('veg-thali', 'Vegetarian thali', '1 thali', 680, 22, 102, 20, 100, 'vegetarian', 'l', 'plate'),
-  f('curd-dal-roti', 'Dal, rotis and a bowl of curd', '2 rotis', 460, 21, 65, 12, 50, 'vegetarian', 'ld', 'bread', 'after'),
-  f('besan-kadhi-roti', 'Kadhi with rotis', '2 rotis', 350, 12, 50, 11, 35, 'vegetarian', 'ld', 'bread'),
+  f('curd-dal-roti', 'Dal, rotis and a bowl of curd', '2 rotis', 460, 21, 65, 12, 50, 'vegetarian', 'ld', 'thali', 'after'),
+  f('besan-kadhi-roti', 'Kadhi with rotis', '2 rotis', 350, 12, 50, 11, 35, 'vegetarian', 'ld', 'thali'),
 
   // Lunch and dinner with eggs, fish and meat
   f('egg-curry', 'Egg curry and rice', '2 eggs', 500, 20, 60, 20, 60, 'eggs', 'ld', 'egg', 'after'),
@@ -85,7 +85,7 @@ export const FOODS: Food[] = [
   f('fish-curry', 'Fish curry and rice', '1 plate', 480, 31, 58, 13, 130, 'non_vegetarian', 'ld', 'meat', 'after'),
   f('grilled-fish', 'Grilled fish with vegetables', '150 g', 260, 33, 11, 9, 150, 'non_vegetarian', 'd', 'meat', 'after'),
   f('keema-roti', 'Chicken keema with rotis', '2 rotis', 500, 36, 38, 22, 120, 'non_vegetarian', 'ld', 'meat', 'after'),
-  f('tuna-sandwich', 'Tuna sandwich', '1 sandwich', 310, 25, 32, 9, 110, 'non_vegetarian', 'ls', 'bread', 'after'),
+  f('tuna-sandwich', 'Tuna sandwich', '1 sandwich', 310, 25, 32, 9, 110, 'non_vegetarian', 'ls', 'toast', 'after'),
 
   // Snacks and drinks
   f('banana', 'Banana', '1 medium', 105, 1.3, 25, 0.4, 7, 'vegan', 's', 'fruit', 'before'),

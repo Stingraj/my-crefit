@@ -117,7 +117,7 @@ export function mealIdeas(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, ta
     const price = found.foods.reduce((n, x) => n + x.price, 0);
     const short = target ? Math.round(target.protein - total.protein) : 0;
     const note = count < 4 ? `₹${budget} doesn’t cover four meals from my list, so I left some out.`
-      : target && total.kcal < target.kcal * 0.85 ? `These add up to ${total.kcal} kcal, less than your target. Take bigger portions, or add a snack.`
+      : target && total.kcal < target.kcal * 0.85 ? 'That’s less than your energy target, so take bigger portions or add a snack.'
       : short > 10 ? `These are about ${short} g short on protein. Dal, eggs, soya or curd on the side would help.` : null;
     return { ideas, price, total, note };
   }
