@@ -9,7 +9,7 @@ const trick = STANDARD.all.find((x) => x.category === 'skating' && x.measure ===
 let n = 0;
 const entry = (day: string, step_id: string, values: Partial<TrainingSet>, minutes = 30) => {
   const id = `s${++n}`;
-  const session: Session = { id, day, title: 'x', plan: [], started_at: `${day}T10:00:00.000Z`, finished_at: new Date(Date.parse(`${day}T10:00:00.000Z`) + minutes * 60_000).toISOString(), feeling: null };
+  const session: Session = { id, day, title: 'x', plan: [], started_at: `${day}T10:00:00.000Z`, finished_at: new Date(Date.parse(`${day}T10:00:00.000Z`) + minutes * 60_000).toISOString(), feeling: null, shoe_id: null };
   const set: TrainingSet = { ...EMPTY_SET, id: `x${n}`, session_id: id, position: 0, step_id, day, ...values };
   return { session, set };
 };

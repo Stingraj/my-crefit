@@ -27,7 +27,7 @@ const follow = (p: RunPlan, weeks: number, from = 0): TrainingSet[] => {
 };
 const profile: Profile = { id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, ...PROFILE };
 const today = (day: Day, sets: TrainingSet[] = [], p: RunPlan = plan(), change: Partial<Profile> = {}, checks: Parameters<typeof runToday>[0]['checks'] = []) =>
-  runToday({ profile: { ...profile, ...change }, checks, sets, library: STANDARD, today: day, running: { plans: [p] } })!;
+  runToday({ profile: { ...profile, ...change }, checks, sets, library: STANDARD, today: day, running: { plans: [p], goals: [], challenges: [], shoes: [] } })!;
 
 describe('the three plans', () => {
   it('last 8, 9 and 12 weeks and end with the race', () => {

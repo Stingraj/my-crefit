@@ -1,7 +1,8 @@
 import type { Library } from '@/content/library';
-import type { TrainingSet } from '@/db/repo';
+import type { Workout } from '@/content/runPlans';
+import type { Session, TrainingSet } from '@/db/repo';
 
-import type { Day } from './dates';
+import { addDays, weekOf, type Day } from './dates';
 
 /** Stands in for the missing half when a run was saved with only a distance or only a time. */
 const SECONDS_PER_KM = 480;
@@ -31,4 +32,59 @@ export function runsOf(sets: readonly TrainingSet[], library: Library): Run[] {
     runs.set(set.session_id, run);
   }
   return [...runs.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
+}
+
+export const formatKm = (metres: number) => `${Number((metres / 1000).toFixed(1))} km`;
+
+export const distanceIn = (runs: readonly Run[], from: Day, to: Day) => runs.reduce((n, r) => (r.day >= from && r.day <= to ? n + r.metres : n), 0);
+
+/** A weekly goal counts from its Monday until a newer one replaces it. 0 metres means no goal. */
+export type DistanceGoal = { id: string; from_day: Day; metres: number };
+
+/** The goal of the week around `day`. Expects the goals oldest first, as the database returns them. */
+export function goalOn(goals: readonly DistanceGoal[], day: Day): number | null {
+  const monday = weekOf(day)[0]!;
+  const latest = goals.reduce<DistanceGoal | null>((best, g) => (g.from_day <= monday && (!best || g.from_day >= best.from_day) ? g : best), null);
+  return latest?.metres || null;
+}
+
+/** For every week that reached its goal, the day it was reached. */
+export function goalWeeks(goals: readonly DistanceGoal[], runs: readonly Run[], today: Day): Day[] {
+  const mondays = [...new Set(runs.map((r) => weekOf(r.day)[0]!))].filter((m) => m <= today);
+  return mondays.flatMap((monday) => {
+    const goal = goalOn(goals, monday);
+    return goal ? reachedOn(runs, monday, addDays(monday, 6), goal, (r) => r.metres) ?? [] : [];
+  });
+}
+
+/** The day on which the runs from one day to another first add up to `target`. */
+export function reachedOn(runs: readonly Run[], from: Day, to: Day, target: number, value: (run: Run) => number): Day | null {
+  let sum = 0;
+  for (const run of runs) {
+    if (run.day < from || run.day > to) continue;
+    sum += value(run);
+    if (sum >= target) return run.day;
+  }
+  return null;
+}
+
+/** Whole kilometres: what the plan asks for this week, or the average of the last weeks you ran in. */
+export function suggestGoal(planned: readonly { workout: Workout }[] | null, runs: readonly Run[], today: Day): number {
+  if (planned?.length) return Math.ceil(planned.reduce((n, { workout: w }) => n + (w.unit === 'metres' ? w.amount / 1000 : w.amount / SECONDS_PER_KM), 0)) * 1000;
+  const weeks = [7, 14, 21, 28].map((back) => weekOf(addDays(today, -back))).map((w) => distanceIn(runs, w[0]!, w[6]!)).filter((metres) => metres > 0);
+  return weeks.length ? Math.max(1, Math.round(weeks.reduce((a, b) => a + b, 0) / weeks.length / 1000)) * 1000 : 5000;
+}
+
+export type Shoe = { id: string; name: string; start_metres: number; limit_metres: number; worn_at: string; retired_on: Day | null };
+
+/** Many running shoes are worn out somewhere between 500 and 800 km. */
+export const SHOE_LIMIT = 700_000;
+
+/** The pair picked last that is still in use. New runs go to it. */
+export const currentShoe = (shoes: readonly Shoe[]): Shoe | null =>
+  shoes.filter((s) => !s.retired_on).reduce<Shoe | null>((best, s) => (!best || s.worn_at > best.worn_at ? s : best), null);
+
+export function shoeMetres(shoe: Pick<Shoe, 'id' | 'start_metres'>, sessions: readonly Pick<Session, 'id' | 'shoe_id'>[], sets: readonly TrainingSet[], library: Library): number {
+  const worn = new Set(sessions.filter((s) => s.shoe_id === shoe.id).map((s) => s.id));
+  return shoe.start_metres + runsOf(sets, library).reduce((n, r) => (worn.has(r.session_id) ? n + r.metres : n), 0);
 }

@@ -13,7 +13,7 @@ const check = (values: Partial<Record<TestId, number>>, pain: TestId[] = [], day
   ({ id: 'c', day, finished_at: `${day}T09:00:00.000Z`, results: TESTS.map((t) => ({ test: t.id, value: values[t.id] ?? null, pain: pain.includes(t.id) })) });
 const FIT = { overhead_squat: 1, overhead_reach: 1, forward_fold: 1, balance_left: 40, balance_right: 40, plank: 45, push_ups: 22, dead_hang: 20, pull_ups: 0, run_1km: 400, skills: 0 };
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
-const history = (h: Partial<History>): History => ({ profile, checks: [check(FIT)], sessions: [], sets: [], library: STANDARD, today: TODAY, running: { plans: [] }, ...h });
+const history = (h: Partial<History>): History => ({ profile, checks: [check(FIT)], sessions: [], sets: [], library: STANDARD, today: TODAY, running: { plans: [], goals: [], challenges: [], shoes: [] }, ...h });
 
 describe('coach', () => {
   it('asks for a Body Check instead of guessing a level', () => {
@@ -79,7 +79,7 @@ describe('coach', () => {
   });
 
   it('reviews a session against earlier ones', () => {
-    const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null });
+    const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null, shoe_id: null });
     const first = [set('pull-2', '2026-03-01', { reps: 4 })];
     const next = [...first, set('pull-2', '2026-03-04', { reps: 6 }), set('pull-2', '2026-03-04', { reps: 7 })];
     expect(sessionReview(session('2026-03-01'), first, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false }]);
