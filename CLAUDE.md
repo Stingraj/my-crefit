@@ -1,0 +1,35 @@
+# MOTION
+
+Training app for Android and iPhone. Expo 58, React Native, TypeScript. Read `docs/STATUS.md` for what works today.
+
+## Check your work
+
+```bash
+npm run typecheck
+npm test
+npm run web            # then, in another terminal:
+node e2e/record.js     # recording a run
+node e2e/phase1.js     # the whole app
+```
+
+`npm run test:db` checks who can read what. It needs Docker and `npx supabase start`. Run it when you touch `supabase/`.
+
+Never say something works on a phone unless it ran on one. The browser can't test a locked screen, background GPS or the camera.
+
+## Where things go
+
+- `src/domain`: rules, as pure functions with tests. No React, no database.
+- `src/db`: storage. Screens read with `useRepo` and write with `getRepo()`.
+- `src/record`: GPS recording. `src/app`: screens. `src/design`: the only place for colours, sizes and controls.
+
+## Rules
+
+- The phone's database is the main copy. Everything works offline and without an account.
+- Never edit a migration that is already on the main branch. Add a new one, in `src/db/schema.ts` and in `supabase/migrations`.
+- A new synced table needs: a line in `SYNCED`, a Supabase migration with owner-only access, and a row in `trainedPhone()` in `tests/supabase/access.test.ts`.
+- A new phone-only table must be added to `exportAll()` and `wipe()`.
+- Totals, records and levels are calculated from saved rows. A number on the screen is never invented.
+- GPS positions never leave the phone unless the user shares them.
+- Every control has a label and a role. Touch targets are at least 44 px, text contrast at least 4.5:1, and animations stop with "reduce motion".
+- Copy is plain English with curly apostrophes, short, and says what to do next.
+- Several sessions at once: one branch each, and don't change another session's tables.
