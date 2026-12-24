@@ -3,16 +3,19 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LogSheet } from '@/components/LogSheet';
+import { RunCard } from '@/components/RunCard';
 import { Waiting } from '@/components/State';
 import { PlayButton, startPlan } from '@/components/workout';
+import type { Workout } from '@/content/runPlans';
 import { getRepo, useRepo } from '@/db';
 import { Rings } from '@/design/Rings';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space, type Topic } from '@/design/tokens';
-import { Badge, Button, Card, Icon, IconButton, Press, Screen, Speech, Text, type IconName } from '@/design/ui';
+import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text, type IconName } from '@/design/ui';
 import { weekOf, weekStreak } from '@/domain/dates';
 import { addUp, latestWeight, mealsOn, targetOf } from '@/domain/food';
 import { WORDS } from '@/domain/outings';
+import { todayCard } from '@/domain/runText';
 import { bedtimeFor, QUALITIES, sayLength, sayTime, sleepMinutes } from '@/domain/sleep';
 import { decide, sessionMinutes, trainedDays } from '@/domain/today';
 import { planKcal } from '@/domain/workouts';
@@ -65,6 +68,12 @@ export default function Today() {
   ];
   const sun = Math.min(width - gutter * 2, 330);
 
+  // On a day with a run, the run is the main thing on this screen.
+  const card = todayCard(history);
+  const runFirst = !!card?.action?.main && !open && !track;
+  const startRun = (w: Workout) => void startPlan(w.title, [{ step_id: w.step_id, sets: w.sets, amount: w.amount, rest: w.rest, note: w.how }]);
+  const runCard = <RunCard history={history} card={card} main={runFirst} busy={!!open || !!track} onStart={startRun} />;
+
   const recording = track?.legs.at(-1)?.ended_at === null;
   const plan = track ? { title: `Back to your ${WORDS[track.kind].one}`, detail: recording ? 'Open it to pause or finish' : 'Resume or finish it', go: () => router.push('/track') }
     : open ? { title: 'Continue your session', detail: open.title, go: () => router.push(`/session/${open.id}`) }
@@ -91,7 +100,8 @@ export default function Today() {
           <Mo move={move} mood={mood} width={260} height={214} label={`${profile.coach_name}, your coach. Tap to play`} />
         </View>
 
-        {plan ? (
+        {runFirst ? runCard : null}
+        {plan && runFirst ? <Card style={styles.beside}><Row title={plan.title} detail={plan.detail} last onPress={plan.go} /></Card> : plan ? (
           <Press label={`${plan.title}. ${plan.detail}`} onPress={plan.go} face={theme.stage} edge={theme.accentEdge} round={radius.l} inner={styles.plan}>
             <View style={{ flex: 1, gap: 3 }}>
               <Text kind="label" tone="onStageSoft">{track ? (recording ? 'Recording with GPS' : 'Paused') : open ? 'Not finished yet' : advice.intensity === 'light' && advice.kind === 'train' ? 'Today, lighter after last night' : 'Today’s plan'}</Text>
@@ -108,6 +118,8 @@ export default function Today() {
             {profile.equipment.includes('skateboard') ? <Button kind="quiet" small icon="skate" style={{ flex: 1 }} title="Start a skate" onPress={() => router.push('/track?kind=skate')} /> : null}
           </View>
         )}
+
+        {runFirst ? null : runCard}
 
         <Card style={styles.rings}>
           <Rings size={138} rings={rings.map((r) => ({ key: r.key, value: r.part, color: theme.hue[r.topic].main }))} label={rings.map((r) => `${r.name}: ${r.value} of ${r.goal}`).join('. ')} />
@@ -150,7 +162,7 @@ export default function Today() {
             </View>
           </Card>
         </Press>
-        {plan && !open && !track && advice.kind === 'train' ? <Press label="Start today’s session now" onPress={() => void startPlan(advice.title, advice.plan)} style={{ marginTop: space.l, alignSelf: 'center' }} inner={{ padding: space.m }}><Text kind="strong" style={{ color: theme.hue.train.text }}>Skip the details and start now</Text></Press> : null}
+        {plan && !open && !track && !runFirst && advice.kind === 'train' ? <Press label="Start today’s session now" onPress={() => void startPlan(advice.title, advice.plan)} style={{ marginTop: space.l, alignSelf: 'center' }} inner={{ padding: space.m }}><Text kind="strong" style={{ color: theme.hue.train.text }}>Skip the details and start now</Text></Press> : null}
       </Screen>
       <LogSheet open={logging} onClose={() => setLogging(false)} history={history} />
     </>
@@ -191,6 +203,7 @@ const styles = StyleSheet.create({
   hero: { height: 222, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', marginHorizontal: -gutter, marginTop: space.xs },
   plan: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, paddingLeft: 20 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  beside: { marginTop: space.m, paddingVertical: space.xs },
   quick: { flexDirection: 'row', gap: space.s, marginTop: space.m },
   rings: { flexDirection: 'row', alignItems: 'center', gap: space.xl, marginTop: space.m },
   key: { flexDirection: 'row', alignItems: 'center', gap: 6 },

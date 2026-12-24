@@ -54,6 +54,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const index = Math.min(wanted, session.plan.length - 1);
   const item = session.plan[index]!;
   const step = library.find(item.step_id)!;
+  // A planned run goes by its name in the plan, such as an easy run of 20 minutes.
+  const name = item.note ? session.title : step.title;
   const done = setsFor(sets, item);
   const lastTime = setsFor(before, item).at(-1);
   const last = index === session.plan.length - 1;
@@ -129,7 +131,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     <Screen
       onBack={() => void close()}
       top={<Hero move={shown} mood={mood} height={210} label={step.own ? undefined : `Mo showing: ${step.title}`} />}
-      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
+      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${name}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
@@ -141,8 +143,9 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
         {session.plan.map((p) => <View key={p.step_id} style={{ flex: needed(p) }}><Stroke height={8} value={setsFor(sets, p).length / needed(p)} /></View>)}
       </View>
       <Text kind="label" tone="soft" style={{ marginTop: space.m }}>Exercise {index + 1} of {session.plan.length}</Text>
-      <Text kind="title">{step.title}</Text>
+      <Text kind="title">{name}</Text>
       <Text>{targetText(step, item)}</Text>
+      {item.note ? <Text style={{ marginTop: space.s }}>{item.note}</Text> : null}
       <Text tone="soft">{record}</Text>
       {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}
 
@@ -165,7 +168,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
 
       {step.setup || step.cues.length ? (
         <Section title="How to do it"><Card>
-          {step.setup ? <Text>{step.setup}</Text> : null}
+          {step.setup && !item.note ? <Text>{step.setup}</Text> : null}
           {step.cues.length ? <View style={{ gap: space.s, marginTop: space.m }}>{step.cues.map((cue) => <Text key={cue} kind="strong">{cue}</Text>)}</View> : null}
           {step.mistake ? <Text style={{ marginTop: space.m }}>Most common mistake: {small(step.mistake)}</Text> : null}
           {step.caution ? <Text style={{ marginTop: space.m }} tone="error">{step.caution}</Text> : null}
