@@ -20,6 +20,18 @@ export function clash(parts: readonly string[]): string | null {
   return null;
 }
 
+const PART_WORDS: [RegExp, string][] = [
+  [/\bjuggl\w*/, 'bal-juggle'], [/\b(shadow ?)?box(ing)?\b(?! (jumps?|steps?|breath\w*))|\bpunch\w*/, 'cal-boxing'], [/\bstaffs?\b/, 'spin-staff'], [/\b(swords?|katana)\b/, 'katana-1'],
+  [/\b(overhead |shoulder )?press(es|ing)?\b(?![ -]?ups?)/, 'str-press'], [/\bcurls?\b/, 'str-curl'], [/\bskat(e|es|ing|eboard\w*)\b/, 'sk8-cruise'], [/\bmanuals?\b/, 'skateboard-2'], [/\b(run|running|jog|jogging)\b/, 'run-easy'], [/\bhigh knees\b/, 'cal-high-knees'],
+  [/\b(one|single)[ -]leg(ged)?\b|\bbalanc(e|ing)\b/, 'balance-1'], [/\btree( pose)?\b/, 'yoga-tree'], [/\bwarrior\b/, 'yoga-warrior-two'], [/\bchair pose\b/, 'yoga-chair'], [/\bdeep squats?\b/, 'mobility-2'], [/\bwall ?-?sits?\b/, 'cal-wall-sit'],
+  [/\bcalf raises?\b/, 'cal-calf-raise'], [/(?<!\bdeep )\bsquat(s|ting)?\b/, 'legs-1'], [/\blung(e|es|ing)\b/, 'cal-lunge'], [/\bstep[ -]?ups?\b/, 'cal-step-up'],
+];
+/** The exercises a message names that can be one half of a pair, in the order the app lists pairs: legs first. */
+export function partsIn(text: string): string[] {
+  const t = text.toLowerCase();
+  return PART_WORDS.filter(([r]) => r.test(t)).map(([, id]) => id).sort((a, b) => Number(FITS[a]!.busy === 'hands') - Number(FITS[b]!.busy === 'hands'));
+}
+
 export type Idea = {
   /** Set when it is a ready combo with its own page. */
   id: string | null;
@@ -35,9 +47,11 @@ const ROWS: LadderId[][] = [
 ];
 const AREA_WORDS: Record<LadderId, string> = { push: 'push', pull: 'pull', legs: 'legs', core: 'core', balance: 'balance', mobility: 'mobility', engine: 'running', handstand: 'handstand', skateboard: 'skate', katana: 'sword' };
 
+/** Inside a sentence. */
+const noun = (id: LadderId) => (id === 'skateboard' ? 'skating' : AREA_WORDS[id]);
 const lower = (e: Pick<Exercise, 'title'>) => (/^[A-Z][a-z]/.test(e.title) ? e.title.charAt(0).toLowerCase() + e.title.slice(1) : e.title);
 const list = (items: readonly string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+export const sameParts = (a: readonly string[], b: readonly string[]) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /** Shuffles without chance: the same words always give the same number from 0 to 1. */
 function mixUp(text: string): number {
@@ -81,7 +95,7 @@ function ranked(h: History): Idea[] {
   const offer = (title: string, style: Style, parts: Exercise[], ready: Exercise | null) => {
     if (!parts.every(able) || (ready && !able(ready))) return;
     const ids = parts.map((p) => p.id);
-    if (mine.some((e) => e.style === style && same(e.parts!, ids)) || found.some((f) => f.idea.style === style && same(f.idea.parts, ids))) return;
+    if (mine.some((e) => e.style === style && sameParts(e.parts!, ids)) || found.some((f) => f.idea.style === style && sameParts(f.idea.parts, ids))) return;
     const level = comboLevel(style, parts);
     const good = parts.filter(does);
     if (level > CAP[profile.experience] && good.length < parts.length) return;
@@ -98,8 +112,8 @@ function ranked(h: History): Idea[] {
     const first = recorded.length === parts.length ? `You already do ${parts.length === 2 ? 'both' : 'all of it'}: ${list(parts.map(lower))}.`
       : recorded.length && fresh.length ? `You know ${list(recorded.map(lower))}. ${cap(list(fresh.map(lower)))} ${fresh.length === 1 ? 'is new for you, so start with that on its own' : 'are new for you, so start with those on their own'}.`
         : style === 'together' && hands && feet ? `${cap(lower(hands))} for your hands, ${lower(feet)} for your legs.`
-          : areas.length === 1 ? `Every part trains your ${AREA_WORDS[areas[0]!]}.` : areas.length ? `It trains ${list(areas.map((a) => AREA_WORDS[a]))} in one go.` : `${cap(list(parts.map(lower)))} in one go.`;
-    const second = helps.length ? ` It works your ${list(helps.map((a) => AREA_WORDS[a]))}, your weakest ${helps.length > 1 ? 'areas' : 'area'}.` : '';
+          : areas.length === 1 ? `Every part trains your ${noun(areas[0]!)}.` : areas.length ? `It trains ${list(areas.map(noun))} in one go.` : `${cap(list(parts.map(lower)))} in one go.`;
+    const second = helps.length ? ` It works your ${list(helps.map(noun))}, your weakest ${helps.length > 1 ? 'areas' : 'area'}.` : '';
     const day = ready && last.get(ready.id);
     const score = (recorded.length === parts.length ? 5 : recorded.length ? 3 : 0) + (helps.length ? 2 : 0) + (areas.some((a) => wanted.has(a)) ? 1.5 : 0)
       - (day ? (daysBetween(day, h.today) < 7 ? 4 : 1) : 0) - (ready && ['Consistent', 'Mastered'].includes(stageOf(ready, h.sets)) ? 3 : 0) + mixUp(`${h.today}${ids.join()}`) * 7;
@@ -129,9 +143,11 @@ function ranked(h: History): Idea[] {
   return out;
 }
 
-/** A few ideas. Every `turn` shows the next ones, and after the last it starts again. */
-export function ideas(h: History, turn = 0, count = 3): Idea[] {
-  const all = ranked(h);
+/** A few ideas. Every `turn` shows the next ones, and after the last it starts again. `part` keeps only those with this exercise. */
+export function ideas(h: History, turn = 0, count = 3, part: string | null = null): Idea[] {
+  // Any trick will do for someone who asks about skating.
+  const fits = (id: string) => id === part || (part === 'sk8-cruise' && h.library.find(id)?.category === 'skating');
+  const all = ranked(h).filter((i) => !part || i.parts.some(fits));
   return Array.from({ length: Math.min(count, all.length) }, (_, i) => all[(turn * count + i) % all.length]!);
 }
 export const ideaOfTheDay = (h: History): Idea | null => ideas(h, 0, 1)[0] ?? null;

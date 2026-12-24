@@ -1,30 +1,37 @@
+import { FITS, type Style } from '@/content/combos';
+import { EXPERT, MAINTAIN } from '@/content/expert';
 import { FOOD_BY_ID } from '@/content/foods';
 import { STANDARD, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type BodyPart } from '@/content/path';
 import { findWorkout } from '@/content/workouts';
 import type { MoveName } from '@/mo/moves';
 
+import { bodyPlan, bodyState, movingMinutes, type BodyState } from './body';
+import { clash, comboDraft, ideas, partsIn, sameParts, type Idea } from './combos';
 import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
+import { attempt, formatMark, heldText } from './officialRecords';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
 import { partName, sorePlaces } from './sore';
 import { allProgress, decide, neglected, trainedDays, type History } from './today';
-import { buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts';
+import { allowed, buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts';
 
 /** Something to tap below an answer. */
 export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
-  | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' };
+  | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' }
+  | { kind: 'ideas'; ideas: { id: string | null; title: string; style: Style; parts: string[] }[] } | { kind: 'records' } | { kind: 'body' } | { kind: 'source'; id: string };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'combine' | 'official' | 'body' | 'tips' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
-export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'How much water?'];
+export const STARTERS = ['What should I train today?', 'Give me a combo idea', 'Is my whole body covered?', 'I only have 10 minutes', 'What should I eat?', 'My next record attempt', 'How many sets should I do?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'How much water?'];
 
 /** "Push-ups" and "push up" are the same thing. */
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const OTHER_NAMES: [string, string][] = [
+  ['juggl', 'bal-juggle'],
   ['plank', 'core-1'], ['bicepcurl', 'str-curl'], ['dumbbellrow', 'str-row'], ['shoulderpress', 'str-press'], ['jumprope', 'bal-rope'], ['skipping', 'bal-rope'], ['farmerswalk', 'str-carry'],
   ['catcow', 'mob-cat-cow'], ['childpose', 'mob-child-pose'], ['warrior1', 'yoga-warrior-one'], ['warrior2', 'yoga-warrior-two'], ['warriorpose2', 'yoga-warrior-two'], ['virabhadrasana2', 'yoga-warrior-two'],
   ['savasana', 'yoga-rest'], ['corpsepose', 'yoga-rest'], ['sunsalutation', 'yoga-sun'], ['warriorpose', 'yoga-warrior-one'], ['virabhadrasana', 'yoga-warrior-one'], ['downwardfacingdog', 'mob-down-dog'], ['downdog', 'mob-down-dog'],
@@ -56,6 +63,18 @@ export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets' | 'l
   if (ladder) { const p = allProgress(h)[ladder as keyof ReturnType<typeof allProgress>]; return h.library.find(p.ladder.steps[p.current].id); }
   const word = WORDS.find(([r]) => r.test(lower))?.[1];
   return word ? h.library.find(word) : null;
+}
+
+/** All exercises a message names, in its own order. The longest name wins where two overlap. */
+function exercisesIn(text: string, library: Library): string[] {
+  const words = text.toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/), flat = words.join('');
+  const starts = words.map((_, i) => words.slice(0, i).join('').length);
+  const found: { at: number; end: number; id: string }[] = [];
+  for (const [name, id] of [...namesIn(library)].sort((a, b) => b[0].length - a[0].length)) {
+    if (name.length <= 4 || library.find(id)?.parts) continue;
+    for (const at of starts) if (flat.startsWith(name, at) && !found.some((f) => at < f.end && f.at < at + name.length)) found.push({ at, end: at + name.length, id });
+  }
+  return [...new Set(found.sort((a, b) => a.at - b.at).map((f) => f.id))];
 }
 
 const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder|kandh|bhujam/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar|nadumu/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne|mokaa?lu/, 'knee'], [/shin|calf|calves|pindli/, 'shin'], [/ankle|foot|feet|heel|sole|achilles/, 'ankle']];
@@ -105,15 +124,28 @@ const YOGA = /\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exerci
 /** Yoga is only mentioned: the question is about food, water or records, or the answer should be anything but yoga. */
 const NOT_YOGA = /\b(eat|eating|foods?|meals?|snacks?|breakfast|lunch|dinner|protein|water|drink\w*|hydrat\w*|calories?|kcal|streak|records?)\b|\b(dont|do not) (want|like|feel like)( to)?( do)?( any)? yoga\b|\b(no|not|hate|instead of) yoga\b(?! mat)/;
 
+/** Wanting to avoid an injury is not having one. With a body part or any other word for pain, it stays a question about pain. */
+const PREVENT = /\b(prevent|avoid)(ing)? (getting )?(an? |any |sports? |training )?injur(y|ies|ed)\b/;
+const OFFICIAL = /\b(national|world|guinness|official|limca|india book|asia book) (book of )?records?\b|\brecord (attempts?|book)\b|\bguinness\b|\bbreak(ing)? (a|an|the|my|another) (\w+ ){0,3}record\b/;
+const BODY = /\b(whole|full|entire|complete) body\b|\ball over (the|my) body\b|\b(am i|is my \w+|are my \w+) balanced\b|\bmaintain\w*\b|\bkeep (my |the )?(body|strength|muscles?|fitness|shape|gains)\b|\bstay (in shape|fit|strong)\b|\bweakest\b|\bweak (areas?|spots?|points?|links?)\b/;
+const COMBINE = /\b(combin\w*|combos?|at the same time|creative|ideas?|something (new|else|different|fun|crazy)|surprise me|challenge me|new tricks?)\b/;
+const JOINED = /\b(while|and|with|plus)\b|\+/;
+/** Two things named together, such as "skating while juggling", unless the question is how much of each was done. */
+const isPair = (t: string) => JOINED.test(t) && partsIn(t).length > 1 && !/\bhow (much|many|far|long|often)\b|\b(records?|best|today|plan)\b/.test(t);
+const expertIn = (t: string) => EXPERT.find((e) => e.match.test(t)) ?? null;
+
 /** What a message is about. Safety is checked first, whatever else the message says. */
 export function topicOf(text: string, library: Library = STANDARD): Topic {
   const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
   const is = (r: RegExp) => r.test(t);
   if (SUPPORT.some(is)) return 'support';
   if (EMERGENCY.some(is)) return 'emergency';
-  if (PAIN.some(is)) return 'pain';
+  const prevents = is(PREVENT) && !PARTS.some(([r]) => is(r)), rest = prevents ? t.replace(PREVENT, ' ') : t;
+  if (PAIN.some((r) => r.test(rest))) return 'pain';
   if (ILL.some(is)) return 'ill';
   if (isCrash(t)) return 'crash';
+  if (prevents) return 'tips';
+  if (is(OFFICIAL)) return 'official';
   if (is(YOGA) && !is(NOT_YOGA)) {
     const named = exerciseIn(text, { checks: [], sets: [], library });
     return named && (named.asana || (is(HOWTO) && !is(/\byoga (for|before|after|and|or)\b/))) ? 'howto' : 'yoga';
@@ -125,6 +157,9 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (is(/\b(water|drink|hydrat\w*|thirsty|pani|paani)\b/)) return 'water';
   if (is(/\b(eat|eating|food|foods|meal|meals|breakfast|lunch|dinner|snack|snacks|hungry|calorie\w*|kcal|diet|recipe|cook|khana|khau|khaun)\b/)) return 'food';
   if (is(/\b(weight|weigh|bmi|lose (fat|\d+)|kilos?)\b/)) return 'weight';
+  if (expertIn(t)) return 'tips';
+  if (is(BODY)) return 'body';
+  if (is(COMBINE) || isPair(t)) return 'combine';
   if (is(/\b(record|records|best|pr|prs|personal best|progress|level|levels|improv\w*)\b/)) return 'record';
   if (is(/\b(neglect\w*|forgot(ten)?|skipped|left out|long time|(have ?nt|have not|didnt) (train|do|practi[sc]e)\w*)\b/)) return 'waiting';
   if (is(/\b(week|weekly|schedule|routine)\b/)) return 'week';
@@ -142,6 +177,10 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
 /** Messages with a fixed safe answer. They never go to the AI. */
 const PRIVATE: readonly Topic[] = ['emergency', 'support', 'pain', 'ill', 'crash'];
 export const staysPrivate = (text: string, library: Library = STANDARD) => PRIVATE.includes(topicOf(text, library));
+
+/** Topics where a wrong detail could hurt someone or be made up. The rules answer these, also when AI answers are on. */
+const FIXED: readonly Topic[] = ['combine', 'official', 'tips'];
+export const keepsToRules = (text: string, library: Library = STANDARD) => [...PRIVATE, ...FIXED].includes(topicOf(text, library));
 
 /** The last messages the AI may read: without private ones, without greetings (the answer has your name in it), and without the answers to them. */
 export function shareable<M extends { role: 'user' | 'coach'; body: string }>(messages: readonly M[], library: Library = STANDARD): M[] {
@@ -184,6 +223,59 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       return say('I’m not a doctor, so please ask one before you train with an illness, a pregnancy, an operation or medicine. With a fever or an infection, rest until you’ve felt well again for a day or two. If a doctor limits your exercise, say so in your profile under Pain and health. Then I only plan light work.', { kind: 'profile' }, 'worried', 'sit');
     case 'crash':
       return say('I won’t plan that. Eating very little or losing weight that fast costs you muscle and energy, and it can make you ill. Eat regular meals and go slowly. A doctor or dietitian can help you find a safe pace. If food worries you a lot, you can call Tele-MANAS on 14416, free, day and night.', null, 'worried', 'sit');
+
+    case 'combine': {
+      const pairs = partsIn(text), all = exercisesIn(text, h.library);
+      // Two halves that can go together, or else whatever is named.
+      const parts = pairs.length > 1 || all.length < 2 ? pairs : all;
+      const again = /\b(another|other|else|more|different|new)\b/i.test(text);
+      const card = (all: readonly (Pick<Idea, 'id' | 'title' | 'style' | 'parts'>)[]): Card => ({ kind: 'ideas', ideas: all.map(({ id, title, style, parts: p }) => ({ id, title, style, parts: p })) });
+      const some = (part: string | null) => ideas(h, again ? 1 + (Math.floor(now.getTime() / 60_000) % 997) : 0, 3, part);
+      const offer = (found: Idea[], first: string) => (found.length ? say(`${first}\n${found.map((i) => `• ${i.title}. ${i.why}`).join('\n')}`, card(found), 'joy', found[0]!.move)
+        : say('With what hurts right now, I have no combination that is good for you. Let it settle first.', null, 'worried', 'sit'));
+      if (parts.length > 1) {
+        const pair = parts.slice(0, 3), no = clash(pair), row = !!no || !pair.every((id) => FITS[id]);
+        const ready = h.library.all.find((e) => e.parts && !e.deleted && e.style === (row ? 'row' : 'together') && sameParts(e.parts, pair));
+        const steps = pair.map((id) => h.library.find(id)!);
+        const blocked = [...(ready ? [ready] : []), ...steps].map((e) => ({ e, why: allowed(e, h) })).find((x) => x.why);
+        if (blocked) return offer(ideas(h), `Not now: ${blocked.e.title.toLowerCase()} ${blocked.why}. Try one of these instead:`);
+        if (ready) return say([`${ready.title}. ${ready.setup ?? ''}`.trim(), ready.easier ? `Start the easy way: ${ready.easier.charAt(0).toLowerCase()}${ready.easier.slice(1)}` : '', ready.caution ?? ''].filter(Boolean).join('\n'), { kind: 'exercise', id: ready.id }, 'joy', ready.move);
+        const draft = comboDraft(row ? 'row' : 'together', pair, h);
+        const care = !row && steps.some((e) => e.needs === 'skateboard') ? ' Wear a helmet and wrist guards, and choose flat, empty ground.' : '';
+        return say(no ? `Not at the same time. ${no} Do it in a row instead. ${draft.how}` : row ? `Do them in a row, without a break. ${draft.how}` : `${draft.title}: that has no page yet, so make it yours. ${draft.how} Get safe in each part on its own first.${care}`, card([{ id: null, ...draft }]), 'joy', draft.move);
+      }
+      const named = parts[0] ?? exerciseIn(text, h)?.id ?? null;
+      const mine = some(named);
+      if (named && !mine.length) return offer(some(null), `I have no ready idea with ${h.library.find(named)!.title.toLowerCase()} for you now. You can put it in a combo of your own, or try one of these:`);
+      return offer(mine, named ? `Some ideas with ${h.library.find(named)!.title.toLowerCase()}:` : 'Some ideas for you:');
+    }
+
+    case 'official': {
+      const goals = h.official.filter((r) => r.status === 'goal').map((r) => ({ r, a: attempt(r, h) }));
+      // A day that has passed comes first, because I want to know how it went. Then the next one.
+      const next = goals.sort((x, y) => Number(y.a.phase === 'after') - Number(x.a.phase === 'after') || (x.a.days ?? Infinity) - (y.a.days ?? Infinity))[0];
+      const held = heldText(h.official);
+      // Someone else's record, not their own next one.
+      const asksForMark = /\b(what|whats|who|whos|which|current|latest|how (many|much|long|fast|far))\b/i.test(text) && !/\bmy\b/i.test(text);
+      if (!next || asksForMark) return say(`${held ? `${held} That’s something. ` : ''}I can’t look up current records, so ask the organisation that keeps them. Save the mark you want to beat in your record book, and I’ll coach you there.`, { kind: 'records' }, held ? 'proud' : 'focus', 'flex');
+      const { r, a } = next;
+      const when = a.days !== null && a.days > 0 ? `Your attempt is in ${a.days} ${a.days === 1 ? 'day' : 'days'}. ` : '';
+      return say(`${held ? `${held} ` : ''}${r.title}: the mark you saved is ${formatMark(r.unit, r.value)}. ${a.standing ? `${a.standing} ` : ''}${when}${a.stop ?? a.advice}`, { kind: 'records' }, a.stop ? 'worried' : 'focus', a.stop ? 'think' : 'flex');
+    }
+
+    case 'body': {
+      const rows = bodyState(h);
+      const keep = /\b(maintain|keep|stay)\w*/i.test(text) ? `${MAINTAIN.text} That’s from ${MAINTAIN.source}.` : '';
+      if (rows.every((r) => !r.last)) return say([keep, 'Nothing is recorded yet, so I can’t say what your body gets enough of. Do one session, and the picture starts to fill in.'].filter(Boolean).join('\n'), { kind: 'body' }, 'focus', 'point');
+      const lines = (['Growing', 'Kept', 'Due', 'Fading', 'Not started', 'Resting'] as BodyState[]).flatMap((state) => { const names = rows.filter((r) => r.state === state).map((r) => r.title.toLowerCase()); return names.length ? [`• ${state}: ${list(names)}`] : []; });
+      const { plan, minutes } = bodyPlan(h);
+      return say([keep, 'Your last seven days:', ...lines, plan.length ? `I can make you a session for what’s missing. It takes about ${minutes} minutes.` : 'Nothing is missing that I’d train today.'].filter(Boolean).join('\n'), { kind: 'body' }, 'focus', 'reach');
+    }
+
+    case 'tips': {
+      const found = expertIn(` ${text.toLowerCase().replace(/[’']/g, '')} `) ?? EXPERT.find((e) => e.id === 'injuries')!;
+      return say(`${found.answer}${profile.medical_flag ? ' With your health condition, stay with light work and ask your doctor before you do more.' : ''}\nSource: ${found.source}.`, { kind: 'source', id: found.id }, 'focus', 'point');
+    }
 
     case 'time': {
       const minutes = minutesIn(text);
@@ -322,7 +414,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
     }
     case 'thanks': return say('Any time. I’m proud of you for showing up.', null, 'joy', 'cheer');
     case 'who': return say(`I’m ${profile.coach_name}, your coach in MOTION. I’m a program and not a person. I answer from fixed training rules and from what you save here, and I’m not a doctor.`, null, 'happy', 'wave');
-    default: return say('I didn’t get that one. I know training, yoga, food, sleep, water, your records and how to do an exercise. Try one of these:', null, 'worried', 'think');
+    default: return say('I didn’t get that one. I know training, combos, records, your whole body, yoga, food, sleep and water. Try one of these:', null, 'worried', 'think');
   }
 }
 
@@ -350,6 +442,9 @@ export function coachFacts(h: History): string[] {
     `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length} of ${profile.days_per_week}.`,
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
+    `Whole body, last seven days. ${bodyState(h).map((r) => `${r.title}: ${r.state}${r.goal ? ', part of a goal' : ''}`).join('. ')}.`,
+    `Running, skating and cardio in the last seven days: ${movingMinutes(h)} minutes.`,
+    ...h.official.filter((r) => r.status !== 'past').slice(0, 6).map((r) => (r.status === 'held' ? `Record held (${r.scope}): ${r.title}, ${formatMark(r.unit, r.value)}.` : `Record to break: ${r.title}, mark ${formatMark(r.unit, r.value)}${r.day ? `, attempt ${describeDay(r.day, today)}` : ''}. ${attempt(r, h).standing ?? ''}`.trim())),
     ...neglected(h).slice(0, 3).map((w) => `Not trained for a while: ${w.title}, last ${w.days} days ago.`),
     night ? `Last night: ${sayLength(sleepMinutes(night.bed_time, night.wake_time))}, felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.` : 'Last night’s sleep is not logged.',
     ...(week.average ? [`Average sleep this week: ${sayLength(week.average)}.`] : []),

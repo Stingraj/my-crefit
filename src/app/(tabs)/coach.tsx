@@ -16,7 +16,7 @@ import { useTheme } from '@/design/theme';
 import { font, gutter, radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Chip, Chips, Icon, IconButton, Press, Speech as Bubble, Text } from '@/design/ui';
-import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, staysPrivate, type Card } from '@/domain/chat';
+import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, keepsToRules, type Card } from '@/domain/chat';
 import { decide, type History } from '@/domain/today';
 import { buildWorkout } from '@/domain/workouts';
 import { askAi } from '@/lib/ai';
@@ -62,8 +62,8 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
       await repo.addChat({ role: 'user', body: question, card: null, source: 'rules' });
       const answer = reply(question, history, new Date());
       let body = answer.body, source: ChatMessage['source'] = 'rules';
-      // Safety answers always come from the fixed rules.
-      if (getSetting('ai_coach', false) && !staysPrivate(question, history.library)) {
+      // Safety, combos, official records and sourced answers always come from the fixed rules.
+      if (getSetting('ai_coach', false) && !keepsToRules(question, history.library)) {
         const facts = coachFacts(history);
         const smart = await askAi(question, facts, shareable(messages, history.library));
         if (smart && numbersAreKnown(smart, facts, question) && exercisesAreSafe(smart, history)) { body = smart; source = 'ai'; }

@@ -100,6 +100,13 @@ describe('a session for what is missing', () => {
     expect(bodyPlan(h).plan.map((p) => p.step_id)).toContain('combo-squat-press');
     expect(areas(h).filter((a) => a === 'legs')).toHaveLength(1);
   });
+  it('puts skills and balance first, while you are fresh, and mobility after strength', () => {
+    const h = history([set('bal-juggle', '2026-03-01', { attempts: 10, successes: 8 })], { goals: ['strength', 'skills', 'mobility'], minutes_per_day: 120, equipment: ['bar'] });
+    const order = bodyPlan(h).plan.map((p) => bodyAreas(h.library.find(p.step_id)!)[0]!);
+    expect(order.indexOf('balance')).toBeLessThan(order.indexOf('legs'));
+    expect(order.indexOf('skill')).toBeLessThan(order.indexOf('push'));
+    expect(order.indexOf('mobility')).toBeGreaterThan(order.indexOf('core'));
+  });
   it('is empty when everything is covered', () => {
     const days = ['2026-03-20', '2026-03-18', '2026-03-16'];
     const sets = days.flatMap((d) => ['push-2', 'pull-1', 'legs-2', 'core-2', 'balance-1', 'mobility-1', 'handstand-1'].map((id) => set(id, d, { reps: 9, seconds: 40 })).concat(set('run-easy', d, { metres: 3000 })));

@@ -86,6 +86,8 @@ export function movingMinutes(h: Pick<History, 'sets' | 'library' | 'today'>): n
 }
 
 const HARD: Area[] = ['push', 'pull', 'legs', 'engine'];
+/** Skill and balance need a fresh head. Mobility and a run come after strength. */
+const ORDER: Area[] = ['skill', 'balance', 'legs', 'push', 'pull', 'core', 'mobility', 'engine'];
 const URGENT: Record<BodyState, number> = { Fading: 3, 'Not started': 2, Due: 1, Kept: 0, Growing: 0, Resting: 0 };
 
 /** One session from what is still missing this week. What you only keep gets fewer sets, not easier ones. */
@@ -136,13 +138,16 @@ export function bodyPlan(h: History): Built {
     return { step: options.find((e) => !allowed(e, h)) ?? null, why: options[0] ? allowed(options[0], h) ?? 'has no exercise for you yet' : 'has no exercise for you yet' };
   };
   for (const { area, title } of missing) {
-    if (!open.has(area) || plan.length >= 6) continue;
+    if (!open.has(area)) continue;
     const { step, why } = pick(area);
     if (!step) { left.push({ title, why }); continue; }
     const spare = profile.minutes_per_day - planMinutes(plan, library);
     const item = step.ladder === 'engine' ? runItem(h, spare) : fewer(planItem(step), [area]);
     if (!add(step, item)) left.push({ title, why: 'needs more time than you have today' });
   }
+
+  const place = (item: PlanItem) => Math.min(...bodyAreas(library.find(item.step_id)!).map((a) => ORDER.indexOf(a)));
+  plan.sort((a, b) => place(a) - place(b));
 
   const intensity = readiness(h.nights.find((n) => n.day === h.today));
   const final = intensity === 'light' ? lighten(plan, library) : plan;
