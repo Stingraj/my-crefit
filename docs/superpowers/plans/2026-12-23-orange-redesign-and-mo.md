@@ -36,7 +36,7 @@ Produces: profile fields `height_cm, weight_kg, birth_year, sex, food_goal, coac
 - [ ] Implement, run, commit
 
 ### Task 2: Rules for sleep, food, workouts
-Files: `src/domain/sleep.ts`, `src/domain/food.ts`, `src/domain/workouts.ts`, `src/domain/charts.ts`, `src/content/exercises.ts`, `src/content/workouts.ts`, `src/content/foods.ts`, `src/domain/today.ts`, tests for each
+Files: `src/domain/sleep.ts`, `src/domain/food.ts`, `src/domain/workouts.ts`, `src/domain/charts.ts`, `src/content/library.ts`, `src/content/workouts.ts`, `src/content/foods.ts`, `src/domain/today.ts`, tests for each
 Produces: `sleepMinutes(bed, wake)`, `cyclesOf(min)`, `readiness(night)`, `bedtimeFor(wake, goal)`, `energyTarget(profile, trainingKcal)`, `suggestMeals(...)`, `buildWorkout(def, history)`, `workoutKcal()`, `recordToBeat()`, `buckets(range, today)`.
 - [ ] Tests from Review Focus and the spec's rules, then implement, run, commit
 

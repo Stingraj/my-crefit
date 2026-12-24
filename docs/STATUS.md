@@ -1,6 +1,14 @@
 # Status
 
+claude/hopeful-einstein-2x9vdq
 Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the combined app with running plans, yoga and the page of a finished run, all made safer, plus walks, rides, auto-pause and a voice for GPS recordings.
+
+ claude/confident-lovelace-ep6xih
+Phase 3 of 7, with parts of phases 5 to 7, plus Friends. 24 December 2026. Version 0.4.1.
+
+Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the combined app with running plans, yoga and the page of a finished run, all made safer.
+claude/relaxed-gauss-vybf06
+ claude/relaxed-gauss-vybf06
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -40,6 +48,8 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the 
 | Sleep and weight | One entry a night and a day. A short night makes today's session lighter |
 | Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance walked, cycled and skated, clean tries, what got better, levels, best results |
 | Profile | Change every answer, light or dark look, export or delete your data |
+| Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block and report |
+| Sharing | Every session is private until you share it. You see exactly what followers get first: title, day, minutes and results. Stop at any time |
 | Account | Sign up, sign in, password reset, sync, second phone, delete account. Tested with a database on the development machine |
 
 ## Built, but only you can confirm it
@@ -73,7 +83,8 @@ The camera check does not count reps.
 
 | What | Waiting for |
 |---|---|
-| Accounts in the phone app | A Supabase project in the cloud. Until then the phone app works as a guest |
+| Accounts and Friends in the phone app | A Supabase project in the cloud. Until then the phone app works as a guest |
+| Friends in a public release | Someone who reads reports and acts on them. Apple and Google ask for this in apps where people write to each other |
 | iPhone app | A Mac or a cloud build, and a paid Apple Developer account. The code is shared, but it has never been compiled for iPhone |
 | Store release | Your own signing key. The test build uses a development key |
 | "75 Hard" as a name in a public release | Permission from the owner of the trademark |
@@ -97,9 +108,16 @@ The camera check does not count reps.
 - A very slow car ride in heavy traffic can still look like running. You can correct or delete the run afterwards.
 - Changing how many days a week you train also changes how earlier weeks count for the streak.
 - Warnings about pain and health are simple rules. They are not medical advice.
+ claude/confident-lovelace-ep6xih
+- Friends needs the internet. Sharing without internet waits, and the session says so.
+- Friends has no notifications. Today shows how many people wait for your answer.
+- Someone you blocked can make a new account. It still can't see anything until you approve it.
+- A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.
+
 - A run saved with only its time counts for the running plan, but adds no kilometres to goals, badges or shoes.
 - No yoga teacher or doctor has checked the poses. There is no place for neck pain in the profile yet, so Mo can't leave out poses for it.
 - Running plans don’t aim at a fixed race date.
 - The rules for running plans are careful general rules, not medical advice, and no coach or doctor has checked them. They only know the runs that are saved in the app.
 - A long run has to be one run. Two halves on the same day don’t count as one.
 - If two phones run different versions of the app, the older one can remove which shoes a run was done in. Fix this before accounts go live.
+claude/relaxed-gauss-vybf06

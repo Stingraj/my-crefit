@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
+ claude/confident-lovelace-ep6xih
+import { ACTIVITY_SHARES, DAILY_COACH, OUTINGS } from '@/db/schema';
+
 import { DAILY_COACH, migrate, OUTINGS } from '@/db/schema';
+ claude/relaxed-gauss-vybf06
 import { bestOf, qualifyingDays } from '@/domain/evidence';
 import { challengeState } from '@/domain/rewards';
 import { currentPlan, planState } from '@/domain/runPlan';
@@ -105,6 +109,20 @@ describe('storage on the phone', () => {
     expect(await repo.weights()).toHaveLength(third === OUTINGS ? 0 : 1);
     expect(await repo.track()).toBeNull();
     fresh.close();
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('gives a test phone with Friends the daily coach as well', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 2);
+    await old.db.exec(`${OUTINGS} ${ACTIVITY_SHARES} PRAGMA user_version = 4;`);
+    old.close();
+    const { repo, close } = await openTestDb(file);
+    await repo.saveWeight(70);
+    expect(await repo.weights()).toHaveLength(1);
+    expect(await repo.shareState('s')).toBe('private');
     close();
     rmSync(dir, { recursive: true });
   });
