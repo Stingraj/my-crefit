@@ -21,6 +21,7 @@ import { confirm } from '@/lib/confirm';
 import { useSession } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
 import type { Mood, MoveName } from '@/mo/Mo';
+import { moodOf } from '@/mo/moves';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -126,7 +127,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const enough = done.length >= needed(item);
   const outdoor = outdoorKind(step);
   const shown: MoveName = cheer ? 'cheer' : restUntil ? 'idle' : step.move;
-  const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : 'focus';
+  const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : moodOf(step.move);
   return (
     <Screen
       onBack={() => void close()}

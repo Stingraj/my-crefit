@@ -62,11 +62,11 @@ export default function WorkoutScreen() {
         <>
           <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Exercises', value: String(plan.length) }, kcal ? { label: 'Energy', value: `~${kcal}`, unit: 'kcal' } : { label: 'Effort', value: def?.effort ?? (advice?.kind === 'rest' ? 'Easy' : 'Yours') }]} />
           {sore.length ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{sore.join(' ')} Leave that out for now.</Text></Card> : null}
-          {hard ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>You told me a health condition limits your training. This is more than light work, so ask your doctor first.</Text></Card> : null}
+          {hard ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>You told me a health condition limits your training. Not everything here is right for that, so ask your doctor first.</Text></Card> : null}
           {intensity === 'light' && def?.effort !== 'Easy' && !rest ? <Card tint={theme.hue.sleep.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.sleep.text }}>{own ? 'Take it easier today' : 'Lighter today'}</Text><Text style={{ color: theme.hue.sleep.text }}>{own ? 'You slept badly. Leave out the last set of each exercise.' : 'You slept badly, so I made this a little shorter.'}</Text></Card> : null}
           {intensity === 'strong' && !rest && !profile.medical_flag ? <Card tint={theme.hue.food.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.food.text }}>Good night, good day</Text><Text style={{ color: theme.hue.food.text }}>You slept well. If it feels right, go for a record.</Text></Card> : null}
           <Section title="Exercises"><PlanList plan={plan} history={history} chosen={shown} onChoose={setChosen} /></Section>
-          <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Tap an exercise and Mo shows it.{own ? '' : ' Targets grow with your records.'}</Text>
+          <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Tap an exercise and Mo shows it.{own || def?.focus === 'Yoga' ? '' : ' Targets grow with your records.'}</Text>
         </>
       ) : <Card><Text>{advice ? 'There is nothing to train right now.' : own ? 'The exercises of this workout aren’t on this phone. Edit it to choose others.' : 'Everything in this workout needs equipment you don’t have, or loads something that hurts.'}</Text></Card>}
       {left.length ? <Section title="Left out for you" card>{left.map((l, i) => <Row key={l.title} title={l.title} detail={`It ${l.why}`} last={i === left.length - 1} />)}</Section> : null}

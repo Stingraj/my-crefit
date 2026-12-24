@@ -12,7 +12,7 @@ export function HealthNote({ exercise, history }: { exercise: Exercise; history:
   const why = sorePlaces(history).why(exercise);
   const text = [
     why ? `This ${why}. Leave it out for now.` : '',
-    tooHard(exercise, history.profile) ? 'You told me a health condition limits your training. This is more than light work, so ask your doctor first.' : '',
+    tooHard(exercise, history.profile) ? `You told me a health condition limits your training. ${exercise.doctorFirst ? 'This one can be risky then' : 'This is more than light work'}, so ask your doctor first.` : '',
   ].filter(Boolean).join(' ');
   return text ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{text}</Text></Card> : null;
 }

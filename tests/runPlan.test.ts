@@ -208,6 +208,12 @@ describe('missed days', () => {
     expect(today('2026-03-03', [], plan(), { medical_flag: true })).toMatchObject({ due: null, paused: { fix: 'profile' } });
     const check = { id: 'c', day: '2026-03-01', finished_at: '2026-03-01T09:00:00.000Z', results: TESTS.map((t) => ({ test: t.id, value: 1, pain: t.id === 'run_1km' })) };
     expect(today('2026-03-03', [], plan(), {}, [check])).toMatchObject({ due: null, paused: { fix: 'check' } });
+    // Another test that uses the same joints counts too, until that test is done again without pain.
+    const result = (id: string, day: Day, pain: boolean, value: number | null) => ({ id, day, finished_at: `${day}T09:00:00.000Z`, results: [{ test: 'balance_left' as const, value, pain }] });
+    const sore = result('a', '2026-03-01', true, null);
+    expect(today('2026-03-03', [], plan(), {}, [sore])).toMatchObject({ due: null, paused: { fix: 'check' } });
+    expect(today('2026-03-03', [], plan(), {}, [result('b', '2026-03-02', false, null), sore]).paused).not.toBeNull();
+    expect(today('2026-03-03', [], plan(), {}, [result('b', '2026-03-02', false, 30), sore]).paused).toBeNull();
   });
 });
 

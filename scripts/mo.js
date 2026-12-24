@@ -14,10 +14,10 @@ const entry = `
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { Stage } from './src/mo/stage';
-import { MOVES } from './src/mo/moves';
+import { MOVES, moodOf } from './src/mo/moves';
 const canvas = document.createElement('canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-window.moves = Object.keys(MOVES);
+window.moves = Object.keys(MOVES); window.moodOf = moodOf;
 window.shot = ({ move, mood = 'happy', width = 512, height = 512, at = null, look = [0, 0], spin = 0, zoom = null, background = null }) => {
   renderer.setPixelRatio(1); renderer.setSize(width, height);
   renderer.setClearColor(background ?? '#000000', background ? 1 : 0);
@@ -88,7 +88,7 @@ async function assets() {
     return c.toDataURL('image/webp', 0.86);
   }, options);
   const calm = ['wave', 'cheer', 'flex', 'think', 'point', 'sleep', 'sit', 'eat', 'idle', 'spin', 'run', 'skate', 'jumpingJack', 'reach'];
-  for (const move of moves) save(path.join(dir, `${move}.webp`), await small({ move, mood: move === 'cheer' || move === 'flex' ? 'joy' : calm.includes(move) ? 'happy' : 'focus' }));
+  for (const move of moves) save(path.join(dir, `${move}.webp`), await small({ move, mood: move === 'cheer' || move === 'flex' ? 'joy' : calm.includes(move) ? 'happy' : await page.evaluate((m) => window.moodOf(m), move) }));
   const face = { from: [0, 1.46, 3.05], to: [0, 1.4, 0] };
   const moods = ['happy', 'joy', 'sleepy', 'asleep', 'focus', 'worried', 'proud'];
   for (const mood of moods) save(path.join(dir, `face-${mood}.webp`), await small({ move: 'idle', mood, spin: -0.12, zoom: face }));
