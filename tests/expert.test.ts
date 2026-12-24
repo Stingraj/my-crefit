@@ -216,6 +216,22 @@ describe('walks and bike rides', () => {
     expect(ask('can I juggle while cycling').body).toMatch(/both hands/);
     expect(ask('boxing while riding a bike').body).toMatch(/both hands/);
   });
+  it('warns about "on a bike" too', () => {
+    expect(ask('juggle on a bike').body).toMatch(/^Not at the same time\. .*both hands/);
+    expect(topicOf('squats on one leg')).toBe('howto');
+  });
+  it('makes a real round of running and cycling', () => {
+    const { topic, body } = ask('cycling and running');
+    expect(topic).toBe('combine');
+    expect(body).toMatch(/^Do them in a row/);
+    expect(body).toMatch(/1 km of easy run, then 3 km of bike ride/);
+    expect(ask('running while cycling').body).toMatch(/^Not at the same time/);
+  });
+  it('knows a broken bike from a broken bone', () => {
+    expect(topicOf('i broke my bike')).not.toBe('pain');
+    expect(topicOf('i broke my wrist on my bike')).toBe('pain');
+    expect(topicOf('i fell off my bike and hit my head')).toBe('pain');
+  });
   it('knows that walking is not always a walk', () => {
     expect(topicOf('how to do a farmer’s walk')).toBe('howto');
     expect(topicOf('how do walking lunges work')).toBe('howto');

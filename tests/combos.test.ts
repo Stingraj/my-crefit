@@ -159,6 +159,15 @@ describe('walks and bike rides', () => {
     const all = Array.from({ length: 60 }, (_, turn) => ideas(person(), turn)).flat();
     expect(all.some((i) => i.style === 'together' && sameIds(i.parts, ['walk-easy', 'bal-juggle']))).toBe(true);
   });
+  it('gives long things a sensible length in a row', () => {
+    const how = (...ids: string[]) => comboDraft('row', ids, person()).how;
+    expect(how('run-easy', 'ride-easy')).toMatch(/1 km of easy run, then 3 km of bike ride/);
+    expect(comboDraft('row', ['run-easy', 'ride-easy'], person()).rule).toEqual({ sets: 1, tries: 1, amount: 1, days: 3 }); // Five rounds would be 20 km.
+    expect(comboDraft('row', ['run-easy', 'push-2'], person()).rule.tries).toBe(5);
+    expect(how('walk-easy', 'run-easy')).toMatch(/1 km of walk, then 1 km of easy run/);
+    expect(how('ride-easy', 'push-2')).toMatch(/1 km of bike ride, then/);
+    expect(how('run-easy', 'push-2')).toMatch(/100 metres of easy run, then/);
+  });
   it('counts juggling on a walk as a walk', () => {
     const draft = comboDraft('together', ['walk-easy', 'bal-juggle'], person());
     expect(draft.title).toMatch(/while walking/);

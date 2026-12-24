@@ -115,7 +115,7 @@ const TROUBLE = [new RegExp(`\\bmy (?:\\w+ )?${SPOT}${LINK} ${WRONG}\\b`), new R
 /** A blow to the head can look harmless at first. */
 const HEAD = /\bconcuss\w*|\bhead injur\w*|\b(hit|bump\w*|bang\w*|smack\w*|knock\w*|crack\w*|landed on|fell on|fell onto) (\w+ )?(my|the) head\b|\b(hit|blow) (to|on) (my |the )?head\b|\b(got|was|been) knocked out\b|\bunconscious\b/;
 /** A broken record is good news and a broken board is bad luck. A broken leg on the way there is an injury. */
-const BROKE = /\b(?:broke|broken) (?:\w+ ){0,4}?(?:records?|prs?|pbs?|best|streak|routine|(?:skate)?board)\b/g;
+const BROKE = /\b(?:broke|broken) (?:\w+ ){0,4}?(?:records?|prs?|pbs?|best|streak|routine|(?:skate)?board|bi(?:ke|cycle))\b/g;
 const BONES = /\b(legs?|arms?|hands?|fingers?|thumbs?|toes?|foot|feet|ankles?|wrists?|knees?|hips?|ribs?|nose|neck|back|bones?|collar ?bones?|shoulders?|elbows?|jaw|tooth|teeth|skull|face|shins?|heels?|tail ?bone|pelvis)\b/;
 const ILL = [/\bpace ?maker\b|\bdefibrillator\b|\bstents?\b|\bheart (failure|surgery|murmur)\b|\barr?h?ythmia\b/, /\b(pre ?natal|ante ?natal|trimester|expecting (a|our|my) (baby|child)|garbha?vat\w*|garbhini\w*|hypertension|heart (patients|conditions|diseases|problems)|glaucoma|retinas?|retinal|osteop\w+|arthritis|hernia|vertigo)\b/,
   /\b(fever|bukhar|jwaram|flu|covid|sick|unwell|vomit\w*|diarrh\w*|loose motions?|infection|dengue|malaria|typhoid|khansi|cough\w*)\b(?! of\b)/, /\b(im|am|feel|feeling|was|been|fell) ill\b|\bhave a cold\b/,
@@ -148,7 +148,7 @@ const BODY = /\b(whole|full|entire|complete) body\b|\ball over (the|my) body\b|\
 const COMBINE = /\b(combin\w*|combos?|at the same time|creative|(?<!\bno )ideas?(?! (how|what|when|why|where|if)\b)|something (new|else|different|fun|crazy)|surprise me|challenge me|new tricks?)\b/;
 const JOINED = /\b(while|and|with|plus)\b|\+/;
 /** Two things named together, such as "skating while juggling", unless the question is how much of each was done. */
-const isPair = (t: string) => partsIn(t).length > 1 && (JOINED.test(t) || (/\b(on|in)\b/.test(t) && !clash(partsIn(t)))) && !/\bhow (much|many|far|long|often)\b|\b(records?|best|today|plan|yesterday)\b|\bi (did|ran|trained|finished|completed)\b/.test(t);
+const isPair = (t: string) => partsIn(t).length > 1 && (JOINED.test(t) || (/\b(on|in)\b/.test(t) && (!clash(partsIn(t)) || partsIn(t).includes('ride-easy')))) && !/\bhow (much|many|far|long|often)\b|\b(records?|best|today|plan|yesterday)\b|\bi (did|ran|trained|finished|completed)\b/.test(t);
 /** How much you did yourself is in your records, not in a study. */
 const OWN_PAST = /\bhow (much|many|often|long)\b.*\b(did i|have i|i did|ive done)\b/;
 const expertIn = (t: string) => (OWN_PAST.test(t) ? null : EXPERT.find((e) => e.match.test(t)) ?? null);
@@ -267,7 +267,9 @@ export function reply(text: string, h: History, now: Date): ChatReply {
         const first = board.length ? `First learn ${list(board.map((e) => e.title.toLowerCase()))} on its own, with nothing in your hands. ` : '';
         if (ready) return say([`${first}${ready.title}. ${ready.setup ?? ''}`.trim(), ready.easier ? `Start the easy way: ${ready.easier.charAt(0).toLowerCase()}${ready.easier.slice(1)}` : '', ready.caution ?? ''].filter(Boolean).join('\n'), { kind: 'exercise', id: ready.id }, 'joy', ready.move);
         const care = !row && steps.some((e) => e.needs === 'skateboard') ? ' Wear a helmet and wrist guards, and choose flat, empty ground.' : '';
-        return say(no ? `Not at the same time. ${no} Do it in a row instead. ${draft.how}` : row ? `Do them in a row, without a break. ${draft.how}` : `${first}${draft.title}: that has no page yet, so make it yours. ${draft.how}${first ? '' : ' Get safe in each part on its own first.'}${care}`, card([{ id: null, ...draft }]), 'joy', draft.move);
+        // "Running and cycling" doesn't ask for both at once.
+        const asked = !!no && (!/\b(and|plus)\b|\+/i.test(text) || /\b(while|with|same time|can i)\b/i.test(text));
+        return say(asked ? `Not at the same time. ${no} Do it in a row instead. ${draft.how}` : row ? `Do them in a row, without a break. ${draft.how}` : `${first}${draft.title}: that has no page yet, so make it yours. ${draft.how}${first ? '' : ' Get safe in each part on its own first.'}${care}`, card([{ id: null, ...draft }]), 'joy', draft.move);
       }
       const named = parts[0] ?? exerciseIn(text, h)?.id ?? null;
       const mine = some(named);

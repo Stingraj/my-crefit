@@ -167,13 +167,14 @@ export function ideas(h: History, turn = 0, count = 3, part: string | null = nul
 }
 export const ideaOfTheDay = (h: History): Idea | null => ideas(h, 0, 1)[0] ?? null;
 
-/** What one part looks like inside a row: enough to feel it, short enough to go on. */
-function portion(e: Exercise): string {
+/** What one part looks like inside a row: enough to feel it, short enough to go on. Only long things together, such as a run and a ride, are longer. */
+function portion(e: Exercise, _: number, all: readonly Exercise[]): string {
+  const long = all.every(isLong);
   const side = e.perSide ? ' each side' : '';
   if (e.measure === 'reps') return `${Math.max(3, Math.round(e.rule.amount / 3))} reps of ${lower(e)}${side}`;
   if (e.measure === 'attempts') return `one try of ${lower(e)}`;
-  if (e.measure === 'distance') return `100 metres of ${lower(e)}`;
-  return `${isLong(e) ? 60 : Math.min(20, e.rule.amount)} seconds of ${lower(e)}${side}`;
+  if (e.measure === 'distance') return `${e.category === 'cycling' ? (long ? '3 km' : '1 km') : long ? '1 km' : '100 metres'} of ${lower(e)}`;
+  return `${long ? '5 minutes' : `${isLong(e) ? 60 : Math.min(20, e.rule.amount)} seconds`} of ${lower(e)}${side}`;
 }
 
 export type ComboDraft = Omit<OwnExercise, 'id' | 'deleted_at'> & { parts: string[]; style: Style; move: Exercise['move'] };
@@ -186,7 +187,8 @@ export function comboDraft(style: Style, ids: readonly string[], h: Pick<History
   const named = title || (style === 'together' && ids.length === 2 && hands && feet ? `${FITS[hands]!.words} ${FITS[feet]!.words}` : style === 'together' ? list(names) : names.join(', '));
   const reps = parts.length > 1 && parts.every((p) => p.measure === 'reps');
   const measure = style === 'row' ? 'attempts' : reps ? 'reps' : parts.some((p) => p.measure === 'distance') ? 'distance' : 'hold';
-  const rule: Rule = style === 'row' ? { sets: 1, tries: 5, amount: 3, days: 3 } : reps ? { sets: 3, amount: 8, days: 3 } : measure === 'distance' ? { sets: 1, amount: 400, days: 3 } : { sets: 3, amount: 20, days: 3 };
+  const once = parts.length > 1 && parts.every(isLong); // Five rounds of a run and a ride would be 20 km.
+  const rule: Rule = style === 'row' ? (once ? { sets: 1, tries: 1, amount: 1, days: 3 } : { sets: 1, tries: 5, amount: 3, days: 3 }) : reps ? { sets: 3, amount: 8, days: 3 } : measure === 'distance' ? { sets: 1, amount: 400, days: 3 } : { sets: 3, amount: 20, days: 3 };
   return {
     title: named.slice(0, 60), category: 'combos', measure, level: comboLevel(style, parts), rule, is_skill: true,
     per_side: style === 'together' && measure !== 'distance' && parts.some((p) => p.perSide), weighted: reps && parts.some((p) => p.weighted), loads: [...new Set(parts.flatMap((p) => p.loads))],
