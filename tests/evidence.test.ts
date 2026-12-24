@@ -1,6 +1,6 @@
 import { findStep, LADDER_BY_ID, LADDERS } from '@/content/path';
 import { MOVES } from '@/mo/moves';
-import { EMPTY_SET, bestOf, describeRule, ladderProgress, qualifyingDays, stageOf, type SetEntry } from '@/domain/evidence';
+import { EMPTY_SET, bestOf, describeRule, ladderProgress, qualifyingDays, stageOf, type SetEntry, oddRun } from '@/domain/evidence';
 
 const step = (id: string) => findStep(id)!.step;
 const set = (step_id: string, day: string, values: Partial<SetEntry>): SetEntry => ({ ...EMPTY_SET, step_id, day, ...values });
@@ -59,5 +59,12 @@ describe('evidence', () => {
         expect(describeRule(s)).not.toMatch(/undefined|NaN/);
       }
     }
+  });
+
+  it('asks back when a typed run can’t be true', () => {
+    const run = (metres: number, seconds: number | null) => oddRun({ category: 'running' }, { metres, seconds });
+    expect(run(52_000, 1800)).toContain('world record');
+    expect(run(52_000, null)).toContain('marathon');
+    expect([run(5200, 1800), run(1000, 200), run(42_195, 4 * 3600), run(400, 45)]).toEqual([null, null, null, null]);
   });
 });

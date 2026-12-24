@@ -13,5 +13,5 @@ export function useRepo<T>(read: (repo: Repo) => Promise<T>, key?: string) {
 }
 
 export type {
-  Activity, BodyCheck, ChatMessage, Diet, Experience, FoodGoal, Goal, Meal, MealSlot, Note, PlanItem, Profile, Repo, Session, SessionDraft, Sex, TrainingSet, Video, WaterDay, Weight, Workout,
+  BodyCheck, ChatMessage, Diet, Experience, FoodGoal, Goal, Meal, MealSlot, Note, Outing, PlanItem, Profile, Repo, Session, SessionDraft, Sex, Track, TrainingSet, Video, WaterDay, Weight, Workout,
 } from './repo';

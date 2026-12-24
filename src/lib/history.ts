@@ -46,7 +46,7 @@ export function useHistory() {
 /** One session with everything that was recorded, for training and for its review. */
 export function useSession(id: string) {
   return useRepo(async (repo) => {
-    const [session, records] = await Promise.all([repo.session(id), readRecords(repo)]);
-    return { session, sets: records?.sets ?? [], library: records?.library ?? STANDARD };
+    const [session, records, outings] = await Promise.all([repo.session(id), readRecords(repo), repo.outings()]);
+    return { session, outings, sessions: records?.sessions ?? [], sets: records?.sets ?? [], library: records?.library ?? STANDARD };
   }, id);
 }

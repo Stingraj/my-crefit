@@ -44,12 +44,12 @@ function gps(seed = 7) {
     count++;
     dx = dx * 0.96 + bell() * 0.7;
     dy = dy * 0.96 + bell() * 0.7;
-    if (count % 211 === 0) return { at, ...toPosition({ x: x + 120, y: y - 60 }), accuracy: 90, altitude: 915 };
-    if (count % 397 === 0) return { at, ...toPosition({ x: x + 500, y }), accuracy: 8, altitude: 915 };
-    return { at, ...toPosition({ x: x + dx, y: y + dy }), accuracy: 5 + Math.round(roll() * 6), altitude: 915 + Math.round(Math.sin(count / 90) * 6) };
+    if (count % 211 === 0) return { at, ...toPosition({ x: x + 120, y: y - 60 }), accuracy: 90, altitude: 915, altitude_accuracy: null, speed: null };
+    if (count % 397 === 0) return { at, ...toPosition({ x: x + 500, y }), accuracy: 8, altitude: 915, altitude_accuracy: null, speed: null };
+    return { at, ...toPosition({ x: x + dx, y: y + dy }), accuracy: 5 + Math.round(roll() * 6), altitude: 915 + Math.round(Math.sin(count / 90) * 6), altitude_accuracy: null, speed: null };
   };
 }
-const perfect = (at, point) => ({ at, ...toPosition(point), accuracy: 4, altitude: 915 });
+const perfect = (at, point) => ({ at, ...toPosition(point), accuracy: 4, altitude: 915, altitude_accuracy: null, speed: null });
 
 /** Positions while running from one point of the route to another. */
 function leg({ start, from = 0, to = METRES, speed = SPEED, every = 1000, measure = perfect }) {

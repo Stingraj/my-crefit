@@ -9,7 +9,8 @@ import { radius, space, type Topic } from '@/design/tokens';
 import { Badge, Button, Press, Stepper, Text, type IconName } from '@/design/ui';
 import { bump } from '@/design/touch';
 import { slotAt } from '@/domain/food';
-import { allProgress, planItem, type History } from '@/domain/today';
+import { runItem, sorePlaces, type History } from '@/domain/today';
+import { tooHard } from '@/domain/workouts';
 
 import { startPlan } from './workout';
 
@@ -23,30 +24,33 @@ export function LogSheet({ open, onClose, history }: { open: boolean; onClose: (
   const last = history.weights.at(-1)?.kg ?? 65;
   const close = () => { onClose(); setView('menu'); setKg(null); };
   const leave = (go: () => void) => () => { close(); go(); };
-  const run = () => { const p = allProgress(history).engine; const step = history.library.find(p.ladder.steps[p.current].id)!; void startPlan(step.title, [planItem(step)]); };
+  const run = () => {
+    const item = runItem(history);
+    const step = history.library.find(item.step_id)!;
+    // The page of the exercise says why it is not a good idea now.
+    if (sorePlaces(history).why(step) || tooHard(step, history.profile)) router.push(`/exercise/${step.id}`);
+    else void startPlan(step.title, [item]);
+  };
 
   const items: Item[] = [
     { icon: 'food', topic: 'food', title: 'Food', go: leave(() => router.push({ pathname: '/food/add', params: { slot: slotAt(new Date().getHours()) } })) },
     { icon: 'drop', topic: 'water', title: 'Water', go: () => setView('water') },
     { icon: 'moon', topic: 'sleep', title: 'Sleep', go: leave(() => router.push('/sleep')) },
     { icon: 'scale', topic: 'train', title: 'Weight', go: () => setView('weight') },
-    { icon: 'run', topic: 'train', title: 'Past run', go: leave(run) },
+    { icon: 'run', topic: 'train', title: 'A run', go: leave(run) },
     { icon: 'train', topic: 'train', title: 'Workout', go: leave(() => router.push('/log')) },
   ];
 
   return (
     <Sheet open={open} onClose={close} title={view === 'water' ? 'How much did you drink?' : view === 'weight' ? 'What do you weigh today?' : 'What do you want to log?'}>
       {view === 'menu' ? (
-        <View style={{ gap: space.l }}>
-          <Button icon="run" title="Record with GPS" onPress={leave(() => router.push('/record'))} />
-          <View style={styles.grid}>
-            {items.map((item) => (
-              <Press key={item.title} label={`Log ${item.title.toLowerCase()}`} onPress={item.go} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} style={styles.cell} inner={styles.item}>
-                <Badge icon={item.icon} topic={item.topic} size={48} />
-                <Text kind="strong">{item.title}</Text>
-              </Press>
-            ))}
-          </View>
+        <View style={styles.grid}>
+          {items.map((item) => (
+            <Press key={item.title} label={`Log ${item.title.toLowerCase()}`} onPress={item.go} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} style={styles.cell} inner={styles.item}>
+              <Badge icon={item.icon} topic={item.topic} size={48} />
+              <Text kind="strong">{item.title}</Text>
+            </Press>
+          ))}
         </View>
       ) : view === 'water' ? (
         <View style={{ gap: space.s }}>

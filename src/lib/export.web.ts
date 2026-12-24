@@ -7,3 +7,6 @@ export async function shareExport(data: unknown) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/** A download belongs to the browser. There is no copy inside the app. */
+export function removeExport() {}

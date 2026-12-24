@@ -9,7 +9,6 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 
 import { Waiting } from '@/components/State';
 import { getRepo, useRepo } from '@/db';
@@ -17,7 +16,7 @@ import { openDb } from '@/db/client';
 import { loadSettings } from '@/db/settings';
 import { MotionTheme, useTheme } from '@/design/theme';
 import { useToday } from '@/lib/history';
-import { recorder } from '@/record';
+import { useRecordingCheck } from '@/lib/recording';
 import { AccountProvider } from '@/sync/account';
 
 void SplashScreen.preventAutoHideAsync();
@@ -49,14 +48,8 @@ function Screens() {
   const theme = useTheme();
   const today = useToday();
   const { data: profile, error, retry } = useRepo((repo) => repo.profile());
-  useEffect(() => { void getRepo().then((repo) => repo.closeOldSessions()).catch(() => undefined); }, [today]);
-  // Goes on with a run that was still recording when the app was closed.
-  useEffect(() => {
-    const wake = () => { void recorder.wake().catch(() => undefined); };
-    wake();
-    const app = AppState.addEventListener('change', (state) => { if (state === 'active') wake(); });
-    return () => app.remove();
-  }, []);
+  useEffect(() => { void getRepo().then(async (repo) => { await repo.closeOldSessions(); await repo.dropLooseRoutes(); }).catch(() => undefined); }, [today]);
+  useRecordingCheck();
   useEffect(() => { void SystemUI.setBackgroundColorAsync(theme.background); }, [theme.background]);
 
   if (profile === undefined) return <Waiting error={error} retry={retry} />;
@@ -73,8 +66,6 @@ function Screens() {
           <Stack.Screen name="body-check/index" options={{ gestureEnabled: false }} />
           <Stack.Screen name="body-check/[id]" />
           <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="record" />
-          <Stack.Screen name="activity/[id]" />
           <Stack.Screen name="ladder/[id]" />
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="exercise/[id]" />
@@ -82,6 +73,8 @@ function Screens() {
           <Stack.Screen name="exercise/goal" options={{ gestureEnabled: false }} />
           <Stack.Screen name="workout/[id]" />
           <Stack.Screen name="workout/edit" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="track" />
+          <Stack.Screen name="outings/[kind]" />
           <Stack.Screen name="log" options={{ gestureEnabled: false }} />
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="sleep" />
@@ -89,6 +82,7 @@ function Screens() {
           <Stack.Screen name="why" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
+          <Stack.Screen name="profile/location" />
           <Stack.Screen name="device-check" />
         </Stack.Protected>
         <Stack.Screen name="account" />

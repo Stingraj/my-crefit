@@ -11,7 +11,7 @@ import { WORKOUTS, type Focus } from '@/content/workouts';
 import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
-import { Button, Chip, Chips, Icon, Press, Row, Screen, Section, Segments, Text } from '@/design/ui';
+import { Button, Chip, Chips, Press, Row, Screen, Section, Segments, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
 import { stageOf } from '@/domain/evidence';
 import type { History } from '@/domain/today';
@@ -39,18 +39,12 @@ export default function Train() {
 }
 
 function Workouts({ history }: { history: History }) {
-  const theme = useTheme();
   const { library } = history;
   const { data: own } = useRepo((repo) => repo.workouts());
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const shown = WORKOUTS.filter((w) => filter === 'All' || (filter === 'Short' ? SHORT.includes(w.id) : w.focus === filter));
   return (
     <>
-      <Press label="Record with GPS. Run, walk, ride or skate" onPress={() => router.push('/record')} face={theme.stage} edge={theme.accentEdge} round={radius.l} style={{ marginTop: space.l }} inner={styles.record}>
-        <Icon name="run" size={30} color={theme.accent} width={2.4} />
-        <View style={{ flex: 1 }}><Text kind="heading" tone="onStage">Record with GPS</Text><Text kind="label" tone="onStageSoft">Run, walk, ride or skate</Text></View>
-        <Icon name="next" size={20} color={theme.onStageSoft} />
-      </Press>
       <View style={{ marginTop: space.m }}><Chips>{FILTERS.map((f) => <Chip key={f} label={f} on={f === filter} onPress={() => setFilter(f)} />)}</Chips></View>
       <View style={{ gap: space.m, marginTop: space.m }}>{shown.map((def) => <WorkoutCard key={def.id} def={def} history={history} />)}</View>
       <Text kind="small" tone="soft" style={{ marginTop: space.l }}>Times and targets follow your level, equipment and last night’s sleep. Energy is an estimate from your weight.</Text>
@@ -120,7 +114,6 @@ function Skills({ history }: { history: History }) {
 }
 
 const styles = StyleSheet.create({
-  record: { flexDirection: 'row', alignItems: 'center', gap: space.l, padding: space.l },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m, marginTop: space.l },
   tile: { flexBasis: '40%', flexGrow: 1 },
   tileInner: { overflow: 'hidden' },

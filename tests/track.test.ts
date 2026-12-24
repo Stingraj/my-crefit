@@ -1,179 +1,255 @@
-import { distanceText, metresBetween, metresOf, paceText, replay, sayKilometre, speedText, timeOf, type Position, type Press, type Sport, type TrackEvent } from '@/domain/track';
+import { activeSeconds, countedSeconds, distance, extend, fastest, hasSignal, isAway, legAt, newTrace, routeOf, shapeOf, speedNow, splitsOf, summarise, topSpeed, type Fix, type Leg, type LegFix } from '@/domain/track';
 
-import { gps, leg, METRES, SPEED, stay } from './support/sampleRun';
+const START = Date.parse('2026-03-04T06:00:00Z');
+const HOME = { latitude: 17.385, longitude: 78.4867 }; // Hyderabad
+const METRE = 1 / 111_194.93; // degrees of latitude
 
-const T0 = Date.parse('2026-03-04T06:30:00Z');
-const press = (kind: Press['press'], at: number): Press => ({ press: kind, at });
-const end = (events: TrackEvent[]) => events.at(-1)!.at;
-const total = (sport: Sport, events: TrackEvent[], autoPause = true) => replay(sport, autoPause, events);
-/** A position `metres` north of another one. */
-const north = (from: Position, metres: number, at: number, accuracy = 4): Position => ({ ...from, at, accuracy, latitude: from.latitude + metres / 111195 });
+/** Someone moving north at a steady speed, one position a second. */
+function steady(seconds: number, speed: number, more: Partial<Fix> = {}, from = 0, startAt = START): LegFix[] {
+  return Array.from({ length: seconds + 1 }, (_, i) => ({
+    leg: 0, at: startAt + i * 1000, latitude: HOME.latitude + (from + i * speed) * METRE, longitude: HOME.longitude, accuracy: 5, altitude: null, altitude_accuracy: null, speed, ...more,
+  }));
+}
+const open: Leg[] = [{ started_at: START, ended_at: null }];
+const closed = (seconds: number): Leg[] => [{ started_at: START, ended_at: START + seconds * 1000 }];
+/** The same made-up noise every time. */
+function noise(seed: number) { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 1073741824 - 1; }; }
 
-describe('the sample run', () => {
-  it('is really 5 km long', () => {
-    const points = leg({ start: T0, every: 500 });
-    const length = points.slice(1).reduce((sum, p, i) => sum + metresBetween(points[i]!, p), 0);
-    expect(length).toBeGreaterThan(METRES - 10);
-    expect(length).toBeLessThan(METRES + 1);
+describe('distance', () => {
+  it('knows how long a known stretch is', () => {
+    expect(distance(HOME, { ...HOME, latitude: HOME.latitude + 0.01 })).toBeCloseTo(1111.95, 0);
+    // Charminar to Golconda Fort, about 8.9 km in a straight line.
+    expect(distance({ latitude: 17.3616, longitude: 78.4747 }, { latitude: 17.3833, longitude: 78.4011 })).toBeGreaterThan(8000);
+  });
+
+  it('adds up a steady run', () => {
+    const { metres } = extend(newTrace('run'), steady(1000, 3));
+    expect(metres).toBeGreaterThan(2990);
+    expect(metres).toBeLessThanOrEqual(3001);
+  });
+
+  it('gives the same result in pieces as all at once', () => {
+    const fixes = steady(600, 2.7);
+    let trace = newTrace('run');
+    for (let i = 0; i < fixes.length; i += 7) trace = extend(trace, fixes.slice(i, i + 7));
+    expect(trace).toEqual(extend(newTrace('run'), fixes));
+    expect(extend(trace, fixes.slice(-20)).metres).toBe(trace.metres); // Delivered twice, counted once.
+  });
+
+  it('stays within three percent when positions drift like real ones', () => {
+    const next = noise(7);
+    let dx = 0, dy = 0;
+    const fixes = steady(1800, 2.8).map((f) => {
+      dx = dx * 0.97 + next() * 0.6; dy = dy * 0.97 + next() * 0.6;
+      return { ...f, latitude: f.latitude + dy * METRE, longitude: f.longitude + dx * METRE, accuracy: 8 };
+    });
+    expect(Math.abs(extend(newTrace('run'), fixes).metres / 5040 - 1)).toBeLessThan(0.03);
+  });
+
+  it('does not grow while someone waits at a crossing', () => {
+    const next = noise(3);
+    const wait = Array.from({ length: 180 }, (_, i): LegFix => ({ leg: 0, at: START + i * 1000, latitude: HOME.latitude + next() * 4 * METRE, longitude: HOME.longitude + next() * 4 * METRE, accuracy: 10, altitude: null, altitude_accuracy: null, speed: 0.1 }));
+    expect(extend(newTrace('run'), wait).metres).toBe(0);
+  });
+
+  it('ignores inaccurate positions and impossible jumps', () => {
+    const fixes = steady(120, 3);
+    fixes[40] = { ...fixes[40]!, latitude: fixes[40]!.latitude + 400 * METRE };
+    fixes[60] = { ...fixes[60]!, latitude: fixes[60]!.latitude + 60 * METRE, accuracy: 80 };
+    const { metres } = extend(newTrace('run'), fixes);
+    expect(metres).toBeGreaterThan(350);
+    expect(metres).toBeLessThanOrEqual(361);
+    expect(extend(newTrace('run'), steady(60, 3, { accuracy: 90 })).points).toEqual([]);
+  });
+
+  it('allows skating speeds that would be impossible on foot', () => {
+    expect(extend(newTrace('skate'), steady(60, 13)).metres).toBeGreaterThan(750);
+    expect(extend(newTrace('run'), steady(60, 16)).metres).toBeLessThan(200);
   });
 });
 
-describe('distance', () => {
-  it.each([1, 7, 21, 99, 1234])('measures 5 km with shaky GPS to within one per cent (seed %i)', (seed) => {
-    const run = leg({ start: T0, measure: gps(seed) });
-    const t = total('run', [press('start', T0), ...run, press('pause', end(run)), press('finish', end(run) + 4000)]);
-    expect(metresOf(t)).toBeGreaterThan(4950);
-    expect(metresOf(t)).toBeLessThan(5050);
-    expect(t.movingMs / 1000).toBeCloseTo(METRES / SPEED, -1);
-    expect(t.lostMs).toBe(0);
-    expect(t.kilometres.length).toBeGreaterThanOrEqual(4);
+describe('a ride in between', () => {
+  /** Puts stretches of [seconds, metres per second] behind each other. A null speed means that GPS is gone. */
+  const journey = (parts: [seconds: number, speed: number, gone?: boolean][], more: Partial<Fix> = {}) => {
+    const fixes: LegFix[] = [];
+    let y = 0, t = 0;
+    for (const [seconds, speed, gone] of parts) for (let i = 0; i < seconds; i++) {
+      y += speed; t++;
+      if (!gone) fixes.push({ ...steady(0, speed)[0]!, at: START + t * 1000, latitude: HOME.latitude + y * METRE, ...more });
+    }
+    return { fixes, seconds: t };
+  };
+  const save = (parts: [number, number, boolean?][], more: Partial<Fix> = {}, kind: 'run' | 'skate' = 'run') => {
+    const { fixes, seconds } = journey(parts, more);
+    const trace = extend(newTrace(kind), fixes);
+    return { trace, summary: summarise(trace, closed(seconds), 0), legs: closed(seconds) };
+  };
+
+  it.each([
+    ['a car on a main road', [[1000, 3], [600, 16.7], [600, 0]]],
+    ['a metro, then a long time at home', [[1000, 3], [900, 22], [2400, 0]]],
+    ['city traffic', [[1000, 3], [1200, 8.3], [600, 0]]],
+    ['a drive without any signal', [[1000, 3], [480, 8.4, true], [300, 0]]],
+  ] as [string, [number, number, boolean?][]][])('does not count %s', (_, parts) => {
+    for (const speed of [undefined, null]) { // Some phones don’t tell the speed.
+      const { trace, summary } = save(parts, speed === null ? { speed: null } : {});
+      expect(trace.metres).toBeGreaterThan(2900);
+      expect(trace.metres).toBeLessThan(3090);
+      expect(summary.efforts['1000']).toBeGreaterThan(325);
+      expect(summary.seconds).toBeLessThan(1000 + (parts[2]![0] as number) + 60);
+      expect(summary.lost_seconds).toBeGreaterThan(400);
+    }
   });
 
-  it('does not cut street corners', () => {
-    // A right-angle corner every 80 metres.
-    const first = { ...leg({ start: T0, to: 10 })[0]!, at: T0 };
-    let [x, y] = [0, 0];
-    const blocks = Array.from({ length: 1500 }, (_, i): Position => {
-      if (Math.floor(i / 25) % 2) y += 3.2; else x += 3.2;
-      return { ...first, at: T0 + (i + 1) * 1000, latitude: first.latitude + y / 111195, longitude: first.longitude + x / (111195 * Math.cos((first.latitude * Math.PI) / 180)) };
-    });
-    expect(metresOf(total('run', [press('start', T0), ...blocks])) / (1499 * 3.2)).toBeCloseTo(1, 2);
+  it('goes on after the ride, in a new line, and leaves the ride out of the kilometre times', () => {
+    const { trace, summary, legs } = save([[500, 3], [300, 15], [30, 0], [500, 3]]);
+    expect(trace.metres).toBeGreaterThan(2900);
+    expect(trace.metres).toBeLessThan(3030);
+    expect(summary.splits[1]).toBeLessThan(400);
+    const route = routeOf(trace, legs);
+    expect(route).toHaveLength(2);
+    expect(route[1]![0]![2]).toBeLessThan(560); // Seconds of running, not of riding.
   });
 
-  it('ignores weak positions and impossible jumps', () => {
-    const run = leg({ start: T0, to: 300 });
-    const clean = metresOf(total('run', [press('start', T0), ...run]));
-    const bad = run.flatMap((p, i) => (i === 40 ? [p, north(p, 700, p.at + 300)] : i === 60 ? [p, north(p, 30, p.at + 300, 41)] : [p]));
-    expect(metresOf(total('run', [press('start', T0), ...bad]))).toBeCloseTo(clean, 3);
+  it('says that you are too fast while it happens, and that GPS still works', () => {
+    const { trace } = save([[300, 3], [60, 15]]);
+    expect(isAway(trace)).toBe(true);
+    expect(hasSignal(trace, open, START + 361_000)).toBe(true);
+    expect(speedNow(trace, open, START + 361_000)).toBeNull();
+    expect(countedSeconds(trace, open, START + 400_000)).toBeLessThan(305);
+    expect(isAway(save([[300, 3], [60, 15], [60, 1]]).trace)).toBe(false);
   });
 
-  it('goes on from a new place when GPS really moved, without counting the jump', () => {
-    const run = leg({ start: T0, to: 600 });
-    const wrong = run.map((p, i) => (i < 5 ? north(p, 2000, p.at) : p)); // The first positions are from an old place.
-    const metres = metresOf(total('run', [press('start', T0), ...wrong]));
-    expect(metres).toBeGreaterThan(560);
-    expect(metres).toBeLessThan(600);
+  it('keeps fast running, a short signal loss and a slow stretch without signal', () => {
+    expect(save([[300, 3], [130, 6.4], [300, 3]]).trace.metres).toBeGreaterThan(2550);
+    expect(save([[300, 3], [50, 3, true], [300, 3]]).trace.metres).toBeGreaterThan(1890);
+    expect(save([[300, 3], [240, 3, true], [300, 3]]).trace.metres).toBeGreaterThan(2460);
+    expect(save([[60, 6], [40, 13], [60, 6]], {}, 'skate').trace.metres).toBeGreaterThan(1150);
   });
 
-  it('does not grow while GPS shakes on one spot', () => {
-    const wait = stay({ start: T0, at: 100, seconds: 600, measure: gps(3) });
-    expect(metresOf(total('skate', [press('start', T0), ...wait], false))).toBeLessThan(60);
-    expect(metresOf(total('run', [press('start', T0), ...wait]))).toBeLessThan(25);
+  it('gives the same result in pieces as all at once', () => {
+    const { fixes } = journey([[300, 3], [200, 9], [60, 0], [200, 3], [90, 20], [200, 2]]);
+    let trace = newTrace('run');
+    for (const fix of fixes) trace = extend(trace, [fix]);
+    expect(trace).toEqual(extend(newTrace('run'), fixes));
   });
 
-  it('counts a fast ride, but not a car during a run', () => {
-    const ride = leg({ start: T0, speed: 14 });
-    expect(metresOf(total('ride', [press('start', T0), ...ride]))).toBeGreaterThan(4900);
-    expect(metresOf(total('run', [press('start', T0), ...ride]))).toBe(0);
-  });
-
-  it('ignores repeated positions and ones from before the start', () => {
-    const run = leg({ start: T0, to: 500 });
-    const clean = total('run', [press('start', T0), ...run]);
-    const old = north(run[0]!, 900, T0 - 60_000);
-    expect(total('run', [old, press('start', T0), ...run, ...run])).toEqual(clean);
+  it('closes a ride that was still going on at a pause', () => {
+    const legs: Leg[] = [{ started_at: START, ended_at: START + 400_000 }, { started_at: START + 900_000, ended_at: START + 1_200_000 }];
+    const fixes = [...journey([[300, 3], [100, 15]]).fixes, ...steady(300, 3, { leg: 1 } as Partial<LegFix>, 9000, START + 900_000)];
+    const trace = extend(newTrace('run'), fixes);
+    expect(isAway(trace)).toBe(false);
+    expect(summarise(trace, legs, 0).seconds).toBeGreaterThan(595);
+    expect(summarise(trace, legs, 0).seconds).toBeLessThan(605);
+    expect(trace.metres).toBeLessThan(1810);
   });
 });
 
 describe('pauses', () => {
-  it('counts nothing between pause and resume', () => {
-    const first = leg({ start: T0, to: 1000 });
-    const pausedAt = end(first);
-    const walk = stay({ start: pausedAt, at: 1000, seconds: 120, radius: 40 });
-    const again = pausedAt + 120_000;
-    const second = leg({ start: again, from: 1000, to: 2000 });
-    const t = total('run', [press('start', T0), ...first, press('pause', pausedAt), ...walk, press('resume', again), ...second, press('pause', end(second))]);
-    expect(metresOf(t)).toBeGreaterThan(1980);
-    expect(metresOf(t)).toBeLessThan(2005);
-    expect(t.movingMs / 1000).toBeCloseTo(2000 / SPEED, 0);
-    expect(t.state).toBe('paused');
+  const legs: Leg[] = [{ started_at: START, ended_at: START + 300_000 }, { started_at: START + 600_000, ended_at: START + 900_000 }];
+  // 300 s at 3 m/s, a pause in which the runner walks 500 m, then 300 s at 3 m/s.
+  const fixes = [...steady(300, 3), ...steady(300, 3, { leg: 1 } as Partial<LegFix>, 1400, START + 600_000)];
+  const trace = extend(newTrace('run'), fixes);
+
+  it('leaves out the time and the way between pausing and resuming', () => {
+    expect(activeSeconds(legs, 0)).toBe(600);
+    expect(trace.metres).toBeGreaterThan(1785);
+    expect(trace.metres).toBeLessThanOrEqual(1800);
+    expect(summarise(trace, legs, 0)).toMatchObject({ seconds: 600, lost_seconds: 0 });
+    expect(routeOf(trace, legs)).toHaveLength(2);
+    expect(routeOf(trace, legs)[1]![0]![2]).toBe(300);
   });
 
-  it('pauses by itself at a red light and takes the waiting time back', () => {
-    const first = leg({ start: T0, to: 500 });
-    const wait = stay({ start: end(first), at: 500, seconds: 60 });
-    const second = leg({ start: end(wait), from: 500, to: 1000 });
-    const waiting = total('run', [press('start', T0), ...first, ...wait]);
-    expect(waiting.state).toBe('still');
-    expect(timeOf(waiting, end(wait) + 30_000)).toBe(waiting.movingMs);
-    const t = total('run', [press('start', T0), ...first, ...wait, ...second]);
-    expect(t.state).toBe('recording');
-    expect(Math.abs(t.movingMs / 1000 - 1000 / SPEED)).toBeLessThan(6);
-    expect(metresOf(t)).toBeGreaterThan(980);
-    expect(metresOf(t)).toBeLessThan(1005);
-    // Without auto-pause the minute counts.
-    expect(total('run', [press('start', T0), ...first, ...wait, ...second], false).movingMs / 1000).toBeCloseTo(1000 / SPEED + 60, 0);
+  it('counts a kilometre without the pause, but not as a record', () => {
+    expect(splitsOf(trace, legs)).toHaveLength(1);
+    expect(splitsOf(trace, legs)[0]).toBeGreaterThan(330);
+    expect(splitsOf(trace, legs)[0]).toBeLessThan(340);
+    expect(fastest(trace, 1000)).toBeGreaterThan(630); // The rest is part of it.
   });
 
-  it.each([['walk', 1], ['run', 1.8], ['ride', 2.5]] as const)('does not pause a slow %s', (sport, speed) => {
-    const slow = leg({ start: T0, to: 400, speed });
-    expect(total(sport, [press('start', T0), ...slow]).movingMs).toBe(end(slow) - T0);
+  it('is not confused by a position that arrives after resuming', () => {
+    const late = { ...steady(1, 3, {}, 900, START + 300_000)[1]!, leg: 0 };
+    expect(extend(trace, [late]).metres).toBe(trace.metres);
   });
 
-  it('does not pause when you turn around', () => {
-    const out = leg({ start: T0, to: 100 });
-    const back = [...out].reverse().map((p, i) => ({ ...p, at: end(out) + (i + 1) * 1000 }));
-    expect(total('run', [press('start', T0), ...out, ...back]).movingMs).toBe(end(back) - T0);
-  });
-
-  it('gives the same totals when positions arrive after a later button press', () => {
-    const run = leg({ start: T0, to: 800, measure: gps() });
-    const events = [press('start', T0), ...run, press('pause', end(run) + 500)];
-    const late = [events[0]!, press('pause', end(run) + 500), ...run.slice(100), ...run.slice(0, 100)];
-    expect(total('run', late)).toEqual(total('run', events));
+  it('knows which stretch a late position belongs to', () => {
+    expect(legAt(legs, START + 10)).toBe(0);
+    expect(legAt(legs, START + 400_000)).toBe(-1);
+    expect(legAt(legs, START - 5000)).toBe(-1);
+    expect(legAt(open, START + 9e9)).toBe(0);
   });
 });
 
-describe('gaps', () => {
-  const missing = (seconds: number) => {
-    const run = leg({ start: T0, to: 2000 });
-    return total('run', [press('start', T0), ...run.filter((p) => p.at <= T0 + 300_000 || p.at >= T0 + (300 + seconds) * 1000)]);
-  };
-
-  it('joins a short gap with a straight line', () => {
-    const t = missing(40);
-    expect(t.lostMs).toBe(0);
-    expect(metresOf(t)).toBeGreaterThan(1970);
-    expect(metresOf(t)).toBeLessThan(2000);
+describe('pace and speed', () => {
+  it('shows the pace of the last seconds, not the average', () => {
+    const fixes = [...steady(120, 2), ...steady(60, 4, {}, 240, START + 120_000).slice(1)];
+    const trace = extend(newTrace('run'), fixes);
+    expect(speedNow(trace, open, START + 180_000)).toBeCloseTo(4, 0);
   });
-
-  it('leaves out a long gap and says how long it was', () => {
-    const t = missing(180);
-    expect(t.lostMs).toBe(180_000);
-    expect(metresOf(t)).toBeGreaterThan(2000 - 180 * SPEED - 25);
-    expect(metresOf(t)).toBeLessThan(2000 - 180 * SPEED + 5);
-    expect(t.movingMs / 1000).toBeCloseTo(2000 / SPEED - 180, 0);
+  it('says nothing instead of guessing', () => {
+    const trace = extend(newTrace('run'), steady(60, 3));
+    expect(speedNow(extend(newTrace('run'), steady(4, 3)), open, START + 4000)).toBeNull(); // Too early.
+    expect(speedNow(trace, open, START + 90_000)).toBeNull(); // Signal lost.
+    expect(hasSignal(trace, open, START + 90_000)).toBe(false);
+    expect(speedNow(trace, closed(60), START + 60_000)).toBeNull(); // Paused.
   });
-
-  it('loses nothing when GPS was silent during a stop', () => {
-    const first = leg({ start: T0, to: 300 });
-    const wait = stay({ start: end(first), at: 300, seconds: 400 }).filter((_, i) => i < 30 || i > 380);
-    const t = total('run', [press('start', T0), ...first, ...wait]);
-    expect([t.state, t.lostMs]).toEqual(['still', 0]);
+  it('falls to zero when someone stops', () => {
+    const stop = steady(40, 0, { speed: 0 }, 180, START + 60_000).slice(1);
+    expect(speedNow(extend(newTrace('run'), [...steady(60, 3), ...stop]), open, START + 100_000)).toBe(0);
   });
-
-  it('holds the clock when no position comes in', () => {
-    const run = leg({ start: T0, to: 200 });
-    const t = total('run', [press('start', T0), ...run]);
-    expect(timeOf(t, end(run) + 4000)).toBe(t.movingMs + 4000);
-    expect(timeOf(t, end(run) + 45_000)).toBe(t.movingMs + 10_000);
+  it('takes the top speed from a stretch, not from one reading', () => {
+    const fixes = [...steady(30, 4), ...steady(10, 9, {}, 120, START + 30_000).slice(1), ...steady(30, 4, {}, 210, START + 40_000).slice(1)];
+    expect(topSpeed(extend(newTrace('skate'), fixes))).toBeCloseTo(9, 0);
+    expect(topSpeed(newTrace('skate'))).toBeNull();
   });
 });
 
-describe('words and numbers', () => {
-  it('says the kilometre, the time and the pace', () => {
-    const run = leg({ start: T0, to: 2050 });
-    const t = total('run', [press('start', T0), ...run]);
-    expect(t.kilometres).toHaveLength(2);
-    expect(Math.abs(t.kilometres[1]! / 1000 - 2000 / SPEED)).toBeLessThan(5);
-    expect(sayKilometre({ ...t, kilometres: [348_000, 696_000] })).toBe('2 kilometres. Time, 11 minutes 36 seconds. Last kilometre, 5 minutes 48 seconds.');
-    expect(sayKilometre({ ...t, kilometres: [60_000] })).toBe('1 kilometre. Time, 1 minute. Last kilometre, 1 minute.');
-    expect(sayKilometre({ ...t, sport: 'ride', kilometres: [3_570_000, 3_720_000] })).toBe('2 kilometres. Time, 1 hour 2 minutes. Last kilometre, 24 kilometres an hour.');
+describe('summary', () => {
+  it('finds the splits and the fastest kilometre inside a run', () => {
+    // 2 km at 5:33 per km, then 1.2 km at 4:10 per km.
+    const fixes = [...steady(667, 3), ...steady(300, 4, {}, 2001, START + 667_000).slice(1)];
+    const summary = summarise(extend(newTrace('run'), fixes), closed(967), 0);
+    expect(summary.splits).toHaveLength(3);
+    expect(summary.splits[0]).toBeGreaterThanOrEqual(333);
+    expect(summary.splits[0]).toBeLessThan(336);
+    expect(summary.efforts['1000']).toBeGreaterThanOrEqual(250);
+    expect(summary.efforts['1000']).toBeLessThan(253);
+    expect(summary.efforts['5000']).toBeUndefined();
   });
 
-  it('never rounds a distance up, and shows no pace before there is one', () => {
-    expect([distanceText(0), distanceText(3419), distanceText(4999.9)]).toEqual(['0.00', '3.41', '4.99']);
-    expect([paceText(0, 0), paceText(10, 5000), paceText(3420, 1_191_000), paceText(1000, 359_600)]).toEqual(['–', '–', '5:48', '6:00']);
-    expect([speedText(0, 0), speedText(10_000, 1_800_000)]).toEqual(['–', '20.0']);
+  it('reports how long the signal was gone and joins the gap with a straight line', () => {
+    const fixes = steady(300, 3).filter((_, i) => i < 100 || i >= 160);
+    const summary = summarise(extend(newTrace('run'), fixes), closed(330), 0);
+    expect(summary.lost_seconds).toBe(61 + 30);
+    expect(summary.metres).toBeGreaterThan(890);
+    expect(summarise(newTrace('run'), closed(60), 0)).toEqual({ metres: 0, seconds: 60, climb: null, top_speed: null, splits: [], efforts: {}, lost_seconds: 60 });
+  });
+
+  it('only gives a climb when the phone measured heights', () => {
+    const hill = steady(600, 3).map((f, i) => ({ ...f, altitude: 500 + (i < 300 ? i * 0.1 : 60 - i * 0.1), altitude_accuracy: 4 }));
+    const climb = summarise(extend(newTrace('run'), hill), closed(600), 0).climb!;
+    expect(climb).toBeGreaterThan(24);
+    expect(climb).toBeLessThan(32);
+    expect(summarise(extend(newTrace('run'), steady(600, 3)), closed(600), 0).climb).toBeNull();
+    expect(summarise(extend(newTrace('run'), steady(600, 3, { altitude: 500, altitude_accuracy: 40 })), closed(600), 0).climb).toBeNull();
+    // Android says 0 metres, accurate to 0 metres, when it doesn’t know. That is not the sea.
+    const holes = steady(600, 3).map((f, i) => (i % 200 < 12 ? { ...f, altitude: 0, altitude_accuracy: 0 } : { ...f, altitude: 542, altitude_accuracy: 4 }));
+    expect(summarise(extend(newTrace('run'), holes), closed(600), 0).climb).toBe(0);
+  });
+
+  it('does not count height gained during a pause or from an invalid position', () => {
+    const legs: Leg[] = [{ started_at: START, ended_at: START + 300_000 }, { started_at: START + 600_000, ended_at: START + 900_000 }];
+    const flat = (altitude: number, leg: number, from: number) => steady(300, 3, { altitude, altitude_accuracy: 4, leg } as Partial<LegFix>, 0, START + from);
+    expect(summarise(extend(newTrace('run'), [...flat(500, 0, 0), ...flat(560, 1, 600_000)]), legs, 0).climb).toBe(0);
+    const bad = steady(300, 3);
+    bad[100] = { ...bad[100]!, latitude: bad[100]!.latitude + 20 * METRE, accuracy: -1 }; // How an iPhone marks a position it doesn’t trust.
+    expect(extend(newTrace('run'), bad).metres).toBeLessThanOrEqual(901);
+  });
+
+  it('draws a small shape without giving away the place', () => {
+    const trace = extend(newTrace('run'), steady(600, 3));
+    const shape = shapeOf(routeOf(trace, closed(600)));
+    expect(shape).toBe('M50 94L50 6');
+    expect(shapeOf([])).toBe('');
   });
 });

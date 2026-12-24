@@ -10,11 +10,11 @@ import { useBackButton } from '@/lib/leave';
 import { Thumb } from './Hero';
 
 /** Finds one exercise by name or by category. Takes over the screen until something is chosen. */
-export function ExercisePicker({ library, hide = [], title, onPick, onClose }: { library: Library; hide?: readonly string[]; title: string; onPick: (exercise: Exercise) => void; onClose: () => void }) {
+export function ExercisePicker({ library, hide = [], only, title, onPick, onClose }: { library: Library; hide?: readonly string[]; only?: (exercise: Exercise) => boolean; title: string; onPick: (exercise: Exercise) => void; onClose: () => void }) {
   const [search, setSearch] = useState('');
   useBackButton(onClose);
   const words = search.trim().toLowerCase();
-  const list = library.all.filter((e) => !hide.includes(e.id) && (!words || e.title.toLowerCase().includes(words)));
+  const list = library.all.filter((e) => !hide.includes(e.id) && (!only || only(e)) && (!words || e.title.toLowerCase().includes(words)));
   return (
     <Screen onBack={onClose} title={title}>
       <View style={{ marginTop: space.s }}><Field label="Search" value={search} onChangeText={setSearch} placeholder="Push-up, kickflip, stretch" autoCorrect={false} /></View>

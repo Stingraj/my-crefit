@@ -11,7 +11,57 @@ import type { Db } from './types';
  */
 const synced = `id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 1`;
 
-const MIGRATIONS: string[] = [
+/** Runs and skates with GPS. */
+export const OUTINGS = `
+  -- What a GPS run or skate adds up to. It has the same id as its set in training_sets, and it contains no places.
+  CREATE TABLE outings (${synced},
+    session_id TEXT NOT NULL REFERENCES training_sessions(id), kind TEXT NOT NULL, metres INTEGER NOT NULL, seconds INTEGER NOT NULL,
+    climb INTEGER, top_speed REAL, splits TEXT NOT NULL DEFAULT '[]', efforts TEXT NOT NULL DEFAULT '{}', lost_seconds INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX outings_session ON outings(session_id);
+
+  -- Where someone was stays on this phone. None of the tables below are ever synced.
+  -- A track is a run or skate that is being recorded. It becomes a session when it is finished.
+  CREATE TABLE tracks (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, step_id TEXT NOT NULL, session_id TEXT, started_at INTEGER NOT NULL, stopped_at INTEGER);
+  CREATE TABLE track_legs (track_id TEXT NOT NULL, leg INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, PRIMARY KEY (track_id, leg));
+  CREATE TABLE track_points (id INTEGER PRIMARY KEY AUTOINCREMENT, track_id TEXT NOT NULL, leg INTEGER NOT NULL, at INTEGER NOT NULL,
+    latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL, altitude REAL, altitude_accuracy REAL, speed REAL);
+  CREATE INDEX track_points_track ON track_points(track_id, id);
+  CREATE TABLE track_tries (id INTEGER PRIMARY KEY AUTOINCREMENT, track_id TEXT NOT NULL, step_id TEXT NOT NULL, clean INTEGER NOT NULL);
+  -- Finished routes, by the id of their set. The shape is a small drawing for lists.
+  CREATE TABLE routes (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, points TEXT NOT NULL, shape TEXT NOT NULL);
+  `;
+
+/** The daily coach: sleep, food, weight and chat. Everything saved before stays as it is. */
+export const DAILY_COACH = `
+  ALTER TABLE profiles ADD COLUMN height_cm INTEGER;
+  ALTER TABLE profiles ADD COLUMN birth_year INTEGER;
+  ALTER TABLE profiles ADD COLUMN sex TEXT;
+  ALTER TABLE profiles ADD COLUMN food_goal TEXT NOT NULL DEFAULT 'maintain';
+  ALTER TABLE profiles ADD COLUMN coach_name TEXT NOT NULL DEFAULT 'Mo';
+  ALTER TABLE profiles ADD COLUMN sleep_goal_min INTEGER NOT NULL DEFAULT 480;
+  ALTER TABLE profiles ADD COLUMN wake_time TEXT NOT NULL DEFAULT '07:00';
+
+  -- One night, saved under the day you woke up. Times are HH:MM on the phone's clock.
+  CREATE TABLE sleep_logs (${synced}, day TEXT NOT NULL, bed_time TEXT NOT NULL, wake_time TEXT NOT NULL, quality INTEGER NOT NULL);
+  CREATE INDEX sleep_logs_day ON sleep_logs(day);
+
+  -- Energy and nutrients are saved with the meal, for all its servings, so later changes to the food list never change the past.
+  CREATE TABLE meal_logs (${synced},
+    day TEXT NOT NULL, meal TEXT NOT NULL, food_id TEXT, name TEXT NOT NULL, servings REAL NOT NULL DEFAULT 1,
+    kcal INTEGER NOT NULL, protein REAL NOT NULL DEFAULT 0, carbs REAL NOT NULL DEFAULT 0, fat REAL NOT NULL DEFAULT 0);
+  CREATE INDEX meal_logs_day ON meal_logs(day);
+
+  CREATE TABLE weight_logs (${synced}, day TEXT NOT NULL, kg REAL NOT NULL);
+  CREATE INDEX weight_logs_day ON weight_logs(day);
+
+  CREATE TABLE chat_messages (${synced}, role TEXT NOT NULL, body TEXT NOT NULL, card TEXT NOT NULL DEFAULT 'null', source TEXT NOT NULL DEFAULT 'rules');
+  CREATE INDEX chat_messages_time ON chat_messages(created_at);
+  `;
+
+/** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
+type Migration = string | Record<string, string>;
+
+const MIGRATIONS: Migration[] = [
   `
   CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
 
@@ -59,47 +109,9 @@ const MIGRATIONS: string[] = [
   CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, step_id TEXT NOT NULL, day TEXT NOT NULL, file TEXT NOT NULL, created_at TEXT NOT NULL);
   CREATE INDEX videos_step ON videos(step_id, created_at);
   `,
-  // The daily coach: sleep, food, weight and chat. Everything saved before stays as it is.
-  `
-  ALTER TABLE profiles ADD COLUMN height_cm INTEGER;
-  ALTER TABLE profiles ADD COLUMN birth_year INTEGER;
-  ALTER TABLE profiles ADD COLUMN sex TEXT;
-  ALTER TABLE profiles ADD COLUMN food_goal TEXT NOT NULL DEFAULT 'maintain';
-  ALTER TABLE profiles ADD COLUMN coach_name TEXT NOT NULL DEFAULT 'Mo';
-  ALTER TABLE profiles ADD COLUMN sleep_goal_min INTEGER NOT NULL DEFAULT 480;
-  ALTER TABLE profiles ADD COLUMN wake_time TEXT NOT NULL DEFAULT '07:00';
-
-  -- One night, saved under the day you woke up. Times are HH:MM on the phone's clock.
-  CREATE TABLE sleep_logs (${synced}, day TEXT NOT NULL, bed_time TEXT NOT NULL, wake_time TEXT NOT NULL, quality INTEGER NOT NULL);
-  CREATE INDEX sleep_logs_day ON sleep_logs(day);
-
-  -- Energy and nutrients are saved with the meal, for all its servings, so later changes to the food list never change the past.
-  CREATE TABLE meal_logs (${synced},
-    day TEXT NOT NULL, meal TEXT NOT NULL, food_id TEXT, name TEXT NOT NULL, servings REAL NOT NULL DEFAULT 1,
-    kcal INTEGER NOT NULL, protein REAL NOT NULL DEFAULT 0, carbs REAL NOT NULL DEFAULT 0, fat REAL NOT NULL DEFAULT 0);
-  CREATE INDEX meal_logs_day ON meal_logs(day);
-
-  CREATE TABLE weight_logs (${synced}, day TEXT NOT NULL, kg REAL NOT NULL);
-  CREATE INDEX weight_logs_day ON weight_logs(day);
-
-  CREATE TABLE chat_messages (${synced}, role TEXT NOT NULL, body TEXT NOT NULL, card TEXT NOT NULL DEFAULT 'null', source TEXT NOT NULL DEFAULT 'rules');
-  CREATE INDEX chat_messages_time ON chat_messages(created_at);
-  `,
-  // Recorded activities. Only the totals sync.
-  `
-  CREATE TABLE activities (${synced},
-    day TEXT NOT NULL, sport TEXT NOT NULL, auto_pause INTEGER NOT NULL DEFAULT 1, started_at TEXT NOT NULL, finished_at TEXT,
-    metres INTEGER NOT NULL DEFAULT 0, moving_seconds INTEGER NOT NULL DEFAULT 0, lost_seconds INTEGER NOT NULL DEFAULT 0);
-  CREATE INDEX activities_day ON activities(day);
-
-  -- The route and the button presses stay on this phone. \`at\` is in milliseconds. The totals are worked out from these rows.
-  CREATE TABLE activity_points (
-    activity_id TEXT NOT NULL REFERENCES activities(id), at INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL, altitude REAL,
-    PRIMARY KEY (activity_id, at)) WITHOUT ROWID;
-  CREATE TABLE activity_presses (
-    activity_id TEXT NOT NULL REFERENCES activities(id), at INTEGER NOT NULL, press TEXT NOT NULL,
-    PRIMARY KEY (activity_id, at)) WITHOUT ROWID;
-  `,
+  { outings: OUTINGS },
+  // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
+  { sleep_logs: DAILY_COACH, outings: OUTINGS },
 ];
 
 /** Tables that sync, parents before children. */
@@ -118,11 +130,8 @@ export const SYNCED = {
   skill_goals: { json: ['rule'], bool: [] },
   workouts: { json: ['plan'], bool: [] },
   notes: { json: [], bool: [] },
-  activities: { json: [], bool: ['auto_pause'] },
+  outings: { json: ['splits', 'efforts'], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
-
-/** Tables with personal data that never leave the phone by themselves. They belong in the export and in "Delete everything". */
-export const PHONE_ONLY = ['activity_points', 'activity_presses'] as const;
 
 export type SyncedTable = keyof typeof SYNCED;
 export const SYNCED_TABLES = Object.keys(SYNCED) as SyncedTable[];
@@ -132,7 +141,12 @@ export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> 
   const [row] = await db.all<{ user_version: number }>('PRAGMA user_version');
   for (let version = row?.user_version ?? 0; version < until; version++) {
     await db.transaction(async (tx) => {
-      await tx.exec(MIGRATIONS[version]!);
+      const step = MIGRATIONS[version]!;
+      if (typeof step === 'string') await tx.exec(step);
+      else for (const [table, sql] of Object.entries(step)) {
+        const known = await tx.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table]);
+        if (!known.length) await tx.exec(sql);
+      }
       await tx.exec(`PRAGMA user_version = ${version + 1}`);
     });
   }

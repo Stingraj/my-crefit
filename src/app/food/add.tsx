@@ -25,7 +25,7 @@ export default function AddFood() {
   const [chosen, setChosen] = useState<Food | null>(null);
   const [own, setOwn] = useState(false);
   const [servings, setServings] = useState(1);
-  const [custom, setCustom] = useState({ name: '', kcal: 300, protein: 10 });
+  const [custom, setCustom] = useState({ name: '', kcal: 300, protein: 10, carbs: 0, fat: 0 });
   const [added, setAdded] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   if (!history) return <Waiting error={error} retry={retry} />;
@@ -77,8 +77,10 @@ export default function AddFood() {
           <Field label="What is it?" value={custom.name} onChangeText={(name) => setCustom((c) => ({ ...c, name }))} maxLength={80} />
           <Stepper label="kilocalories" unit="kcal" value={custom.kcal} step={25} max={5000} onChange={(kcal) => setCustom((c) => ({ ...c, kcal: Math.round(kcal) }))} />
           <Stepper label="grams of protein" unit="g protein" value={custom.protein} step={1} max={300} onChange={(protein) => setCustom((c) => ({ ...c, protein }))} />
+          <Stepper label="grams of carbs" unit="g carbs" value={custom.carbs} step={5} max={500} onChange={(carbs) => setCustom((c) => ({ ...c, carbs }))} />
+          <Stepper label="grams of fat" unit="g fat" value={custom.fat} step={1} max={300} onChange={(fat) => setCustom((c) => ({ ...c, fat }))} />
           {failed ? <Text tone="error" kind="small" accessibilityLiveRegion="assertive">This wasn’t saved. Try again.</Text> : null}
-          <Button title="Add it" disabled={!custom.name.trim()} onPress={() => void save({ meal: slot, food_id: null, name: custom.name.trim(), servings: 1, kcal: custom.kcal, protein: custom.protein, carbs: 0, fat: 0 })} />
+          <Button title="Add it" disabled={!custom.name.trim()} onPress={() => void save({ meal: slot, food_id: null, name: custom.name.trim(), servings: 1, kcal: custom.kcal, protein: custom.protein, carbs: custom.carbs, fat: custom.fat })} />
         </View>
       </Sheet>
     </>

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
+import { DAILY_COACH, OUTINGS } from '@/db/schema';
 import { bestOf, qualifyingDays } from '@/domain/evidence';
 import { sessionMinutes, sessionReview } from '@/domain/today';
 
@@ -73,6 +74,34 @@ describe('storage on the phone', () => {
     expect(await repo.sets()).toMatchObject([{ reps: 8, weight_kg: 12.5, rest_seconds: 70 }]);
     await repo.saveWeight(70);
     expect(await repo.weights()).toHaveLength(1);
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  // Two test apps used version 3 for different things. Both have to end up with everything.
+  it.each([['runs', OUTINGS], ['the daily coach', DAILY_COACH]])('opens a phone whose third version only had %s', async (_, third) => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 2);
+    await old.db.exec(third);
+    const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
+    await old.db.exec(`
+      PRAGMA user_version = 3;
+      INSERT INTO profiles (id, created_at, updated_at, deleted_at, dirty, name) VALUES ('p', ${row}, 'Asha');
+      INSERT INTO training_sessions (id, created_at, updated_at, deleted_at, dirty, day, title, started_at, finished_at) VALUES ('s', ${row}, '2026-03-01', 'Run', '2026-03-01T09:00:00.000Z', '2026-03-01T09:30:00.000Z');`);
+    if (third === OUTINGS) await old.db.exec(`INSERT INTO outings (id, created_at, updated_at, deleted_at, dirty, session_id, kind, metres, seconds) VALUES ('o', ${row}, 's', 'run', 5000, 1500)`);
+    else await old.db.exec(`INSERT INTO weight_logs (id, created_at, updated_at, deleted_at, dirty, day, kg) VALUES ('w', ${row}, '2026-03-01', 62)`);
+    old.close();
+
+    const fresh = await openTestDb();
+    const { db, repo, close } = await openTestDb(file);
+    const tables = 'SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name';
+    expect(await db.all(tables)).toEqual(await fresh.db.all(tables));
+    expect(await repo.profile()).toMatchObject({ name: 'Asha', coach_name: 'Mo' });
+    expect(await repo.outings()).toHaveLength(third === OUTINGS ? 1 : 0);
+    expect(await repo.weights()).toHaveLength(third === OUTINGS ? 0 : 1);
+    expect(await repo.track()).toBeNull();
+    fresh.close();
     close();
     rmSync(dir, { recursive: true });
   });

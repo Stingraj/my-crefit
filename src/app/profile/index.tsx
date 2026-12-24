@@ -36,7 +36,7 @@ export default function ProfileScreen() {
     try { await shareExport(await (await getRepo()).exportAll()); setExporting('idle'); } catch { setExporting('failed'); }
   };
   const wipe = async () => {
-    if (await confirm('Delete everything on this phone?', 'Your profile, training, own exercises, notes, videos, food, sleep, weight, water and chat are deleted. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
+    if (await confirm('Delete everything on this phone?', 'Your profile, training, own exercises, notes, videos, routes, food, sleep, weight, water and chat are deleted, also a run or skate you are recording right now. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
   };
   const signedIn = !!account.email;
   const turnAi = async (on: boolean) => {
@@ -75,6 +75,10 @@ export default function ProfileScreen() {
         </View>
       </Section>
 
+      <Section title="Privacy" card>
+        <Row title="Location and routes" detail="What GPS records and what the map loads" onPress={() => router.push('/profile/location')} last />
+      </Section>
+
       <Section title="Appearance">
         <Choice options={LOOKS} selected={[look]} onToggle={setLook} />
       </Section>
@@ -88,7 +92,7 @@ export default function ProfileScreen() {
 
       {Platform.OS === 'web' ? null : (
         <Section title="Phone check" card>
-          <Row title="Test camera and GPS" detail="See whether GPS works with the screen off" onPress={() => router.push('/device-check')} last />
+          <Row title="Test camera and GPS" detail="See whether this phone can count reps and record with the screen locked" onPress={() => router.push('/device-check')} last />
         </Section>
       )}
     </Screen>

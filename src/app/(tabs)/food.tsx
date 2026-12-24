@@ -34,7 +34,7 @@ export default function FoodScreen() {
   const target = targetOf(profile, kg, today);
   const meals = mealsOn(history.meals, day);
   const eaten = addUp(meals);
-  const ideas = mealIdeas(profile, target, today, turn);
+  const ideas = mealIdeas(profile, target, today, turn, mealsOn(history.meals, today));
   const water = history.water.find((w) => w.day === day)?.ml ?? 0;
   const left = target ? target.kcal - eaten.kcal : null;
   const training = day === today && decide(history).kind === 'train';

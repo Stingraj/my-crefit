@@ -14,7 +14,7 @@ export function Hero({ move, mood = 'focus', height = 250, label, tint, children
   return (
     <View style={[styles.hero, { backgroundColor: tint ?? theme.sun, paddingTop: insets.top + space.l }]}>
       <View style={[styles.ground, { backgroundColor: theme.background, opacity: theme.dark ? 0.35 : 0.55 }]} />
-      <Mo move={move} mood={mood} width={Math.min(width, 380)} height={height} label={label} />
+      <Mo move={move} mood={mood} width={Math.min(width, 560)} height={height} label={label} />
       {children}
     </View>
   );
