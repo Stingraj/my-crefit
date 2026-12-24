@@ -170,7 +170,7 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <View style={styles.map}>
-        <RouteMap legs={drawn} here={last} label={`Map of your ${one} so far`}>
+        <RouteMap legs={drawn} here={last} covered={radius.l} label={`Map of your ${one} so far`}>
           <View style={[styles.back, { top: insets.top + space.xs }]}><IconButton filled icon="back" label="Go back. Recording goes on" onPress={goBack} /></View>
         </RouteMap>
       </View>
@@ -191,7 +191,7 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
           ) : (
             <>
               <Figure value={speed === null ? '–' : (speed * 3.6).toFixed(1)} label="km/h now" />
-              <Figure value={top ? (top * 3.6).toFixed(1) : '–'} label="km/h top speed" />
+              <Figure value={top ? (top * 3.6).toFixed(1) : '–'} label="top km/h" />
             </>
           )}
         </View>
@@ -218,7 +218,7 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
           <>
             <View style={styles.pair}>
               <Button kind="quiet" style={{ flex: 1 }} title="Resume" busy={busy} onPress={() => void attempt(resumeRecording, 'GPS didn’t start again. Check that location is on, then try again.')} />
-              <Button style={{ flex: 1 }} title={`Finish ${one}`} disabled={busy} onPress={() => void finish()} />
+              <Button style={{ flex: 1.4 }} title={`Finish ${one}`} disabled={busy} onPress={() => void finish()} />
             </View>
             <Button kind="danger" title={`Discard this ${one}`} disabled={busy} onPress={() => void discard()} />
           </>

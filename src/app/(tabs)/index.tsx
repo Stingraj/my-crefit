@@ -29,7 +29,9 @@ function greeting(name: string) {
 
 export default function Today() {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // On a short phone the round button would cover the plan, so it moves to the top.
+  const short = height < 720;
   const { data: history, error, retry } = useHistory();
   const { data: open } = useRepo((repo) => repo.openSession(), history?.today);
   const { data: track } = useRepo((repo) => repo.track(), history?.today);
@@ -71,12 +73,13 @@ export default function Today() {
 
   return (
     <>
-      <Screen inTabs over={<View style={styles.fab}><Press label="Log something" onPress={() => setLogging(true)} face={theme.accent} edge={theme.accentEdge} round={radius.pill} inner={styles.plus}><Icon name="plus" size={28} color={theme.onAccent} width={3} /></Press></View>}>
+      <Screen inTabs over={short ? undefined : <View style={styles.fab}><Press label="Log something" onPress={() => setLogging(true)} face={theme.accent} edge={theme.accentEdge} round={radius.pill} inner={styles.plus}><Icon name="plus" size={28} color={theme.onAccent} width={3} /></Press></View>}>
         <View style={styles.top}>
           <View style={{ flex: 1 }}>
             <Text kind="label" tone="soft">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
             <Text kind="heading">{greeting(profile.name)}</Text>
           </View>
+          {short ? <IconButton icon="plus" label="Log something" filled onPress={() => setLogging(true)} /> : null}
           <IconButton icon="person" label="Profile and settings" filled onPress={() => router.push('/profile')} />
         </View>
 

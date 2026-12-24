@@ -9,6 +9,8 @@ export type RouteMapProps = {
   /** Where the person is now. The map follows this place. */
   here?: { latitude: number; longitude: number } | null;
   label: string;
+  /** How much of the lower edge is hidden under a panel. Nothing important is put there. */
+  covered?: number;
   /** Shown on top of the map, for example while GPS is still searching. */
   children?: ReactNode;
 };

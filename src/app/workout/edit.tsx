@@ -90,6 +90,6 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m },
 });
