@@ -5,7 +5,6 @@ import { useSetting } from '@/db/settings';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Screen, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
-import { removeCopies } from '@/lib/copies';
 import { useOutings } from '@/lib/outings';
 import { clearMapCache } from '@/map/cache';
 
@@ -18,7 +17,6 @@ export default function LocationScreen() {
   const remove = async () => {
     if (await confirm(`Delete ${count === 1 ? 'your saved route' : `all ${count} saved routes`}?`, 'The lines on the map and the charts drawn from them are deleted for good. Your distances, times and records stay.', 'Delete')) {
       await (await getRepo()).deleteRoutes();
-      removeCopies();
       await clearMapCache().catch(() => undefined);
     }
   };

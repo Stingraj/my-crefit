@@ -4,6 +4,8 @@ import { distance, type RouteLeg } from './track';
 /** How much of the route is left out at each end of a shared picture, so it doesn't show where someone lives. */
 export const HIDDEN_METRES = 200;
 
+const straight = (a: RouteLeg[number], b: RouteLeg[number]) => distance({ latitude: a[0], longitude: a[1] }, { latitude: b[0], longitude: b[1] });
+
 /** Metres and seconds from the start to one point. */
 type Way = { metres: number; seconds: number };
 
@@ -13,7 +15,7 @@ function follow(legs: readonly RouteLeg[]): Way[][] {
   return legs.map((leg) => leg.map((p, i) => {
     const before = leg[i - 1];
     if (before) {
-      metres += distance({ latitude: before[0], longitude: before[1] }, { latitude: p[0], longitude: p[1] });
+      metres += straight(before, p);
       seconds += p[2] - before[2];
     }
     return { metres, seconds };
@@ -25,25 +27,43 @@ const between = (from: number, to: number, part: number) => from + (to - from) *
 /** Metres of a route, without the jumps over pauses. */
 export const lengthOf = (legs: readonly RouteLeg[]): number => follow(legs).flat().at(-1)?.metres ?? 0;
 
-/** The route of one recording without its first and last `metres`. Nothing is left when it is too short for that. */
-export function trimEnds(legs: readonly RouteLeg[], metres: number): RouteLeg[] {
-  const ways = follow(legs);
-  const from = metres, to = (ways.flat().at(-1)?.metres ?? 0) - metres;
-  if (to - from < 1) return [];
-  return legs.flatMap((leg, n) => {
-    const kept = leg.flatMap((p, i): RouteLeg => {
-      const at = ways[n]![i]!.metres;
-      const before = leg[i - 1];
-      const start = before ? ways[n]![i - 1]!.metres : at;
-      // The new ends lie between recorded points.
-      const cuts = [from, to].filter((cut) => start < cut && cut < at).map((cut): RouteLeg[number] => {
-        const part = (cut - start) / (at - start);
-        return [between(before![0], p[0], part), between(before![1], p[1], part), between(before![2], p[2], part), null];
-      });
-      return at >= from && at <= to ? [...cuts, p] : cuts;
-    });
-    return lengthOf([kept]) >= 1 ? [kept] : [];
+/** Closer than this to a start or finish, someone may just be standing there while GPS wanders. */
+const NEAR = 75;
+/** Less than this is not worth drawing, and would fill the whole picture. */
+const VISIBLE = 100;
+
+type Point = { place: RouteLeg[number]; leg: number; metres: number };
+
+/**
+ * The first point that may be seen, coming from one end, or -1. It is `hidden` metres along the way. The way close
+ * to the end counts only as far as it leads away from there, so standing at the door doesn't use it up.
+ */
+function firstVisible(points: readonly Point[], hidden: number): number {
+  let way = 0, away = 0, before = 0;
+  return points.findIndex((p, i) => {
+    if (!i) return false;
+    const step = Math.abs(p.metres - points[i - 1]!.metres);
+    const far = straight(points[0]!.place, p.place);
+    way += step;
+    away += Math.min(before, far) >= NEAR ? step : Math.min(step, Math.max(0, Math.max(before, far) - NEAR));
+    before = far;
+    return way >= hidden && away >= hidden - NEAR;
   });
+}
+
+/**
+ * The route of one recording without its first and last `hidden` metres. Nothing is left when it is too short for that.
+ * It starts and ends at recorded points. An invented one in a gap would lie on the straight line to the start.
+ */
+export function trimEnds(legs: readonly RouteLeg[], hidden: number): RouteLeg[] {
+  const ways = follow(legs);
+  const points = legs.flatMap((leg, n) => leg.map((place, i): Point => ({ place, leg: n, metres: ways[n]![i]!.metres })));
+  const first = firstVisible(points, hidden);
+  const fromEnd = firstVisible([...points].reverse(), hidden);
+  if (first < 0 || fromEnd < 0) return [];
+  const kept = points.slice(first, points.length - fromEnd);
+  if (!kept.length || kept.at(-1)!.metres - kept[0]!.metres < VISIBLE) return [];
+  return legs.map((_, n) => kept.filter((p) => p.leg === n).map((p) => p.place)).filter((leg) => lengthOf([leg]) > 0);
 }
 
 /** What may be seen of the routes of a session. Every recording has its own start and finish, so each one loses both ends. */

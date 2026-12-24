@@ -46,7 +46,7 @@ export function DistanceChart({ id, series, sizes, format, tick, limit = Infinit
         <Text kind="figure">{chosen ? format(chosen.value) : headline}</Text>
         <Text kind="small" tone="soft">{chosen ? place(km(chosen.metres)) : detail}</Text>
       </View>
-      <GestureDetector gesture={Gesture.Race(slide, tap)}>
+      <GestureDetector gesture={Gesture.Race(slide, tap)} touchAction="pan-y">
         <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT, marginTop: space.m }} accessible accessibilityRole="image" accessibilityLabel={summary} testID={`${id}-chart`}>
           {width ? (
             <Svg width={width} height={HEIGHT}>

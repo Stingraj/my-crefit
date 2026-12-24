@@ -93,6 +93,14 @@ async function whole(browser) {
     if (chart === 'pace') { const seconds = (t) => { const [m, s] = t.match(/(\d+):(\d\d)/).slice(1).map(Number); return m * 60 + s; }; ok(seconds(early) > seconds(later) + 40, 'the chart shows that the second half was faster'); }
   }
   await p.shot('61-run-charts');
+  // A finger that starts on a chart still scrolls the page.
+  const plot = visible(p.page.getByTestId('pace-chart'));
+  await plot.scrollIntoViewIfNeeded();
+  const at = await plot.boundingBox(), touch = await p.context.newCDPSession(p.page);
+  const finger = (type, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x + at.width / 2, y }] });
+  await finger('touchStart', at.y + 90); for (let n = 1; n <= 12; n++) await finger('touchMove', at.y + 90 - n * 12); await finger('touchEnd');
+  await p.page.waitForTimeout(300);
+  ok(at.y - (await plot.boundingBox()).y > 60, 'the page scrolls when the finger starts on a chart');
 
   // The picture to share. Every place from 200 m after the start to 200 m before the finish must match the map.
   const marks = Array.from({ length: 21 }, (_, i) => 200 + (i / 20) * (metres - 400));
@@ -127,7 +135,7 @@ async function whole(browser) {
   ok(/^Leave without saving\?/.test(p.asked.at(-1)) && await save.isVisible(), 'going back asks before a typed name is lost');
   p.answer = true; await p.tap('Go back');
   ok(await p.see(/^Easy run, today/), 'and keeps the old name');
-  await p.tap('Rename'); await p.fill('Name', ' Sunday loop '); await p.shot('64-run-rename'); await p.tap('Save');
+  await p.tap('Rename'); await p.fill('Name', ' Sunday loop '); await p.shot('64-run-rename'); await visible(p.page.getByRole('button', { name: 'Save', exact: true })).dblclick();
   ok(await p.see(/^Sunday loop, today/) && await p.see('Each kilometre') && await there(p, 'pace-chart'), 'the new name shows, and the kilometre times and charts stay');
   // The longest name still fits.
   await p.tap('Rename'); await p.fill('Name', 'W'.repeat(60)); await p.tap('Save');
@@ -161,7 +169,7 @@ async function others(browser) {
   ok(await there(p, 'pace-chart') && await there(p, 'height-chart'), 'a run of 300 m has its charts');
   await p.shot('66-short-run-dark', true);
   await p.tap('Share as image');
-  ok(await p.see(/too short to leave out 200 m/) && !await p.page.getByTestId('picture-route').count(), 'its picture has no route at all'); await p.shot('67-short-share');
+  ok(await p.see(/too little of this route is left/) && !await p.page.getByTestId('picture-route').count(), 'its picture has no route at all'); await p.shot('67-short-share');
   await p.tap('Go back'); await p.tap('Done');
 
   await p.tap('Start a skate'); await p.see(/GPS is ready/); await p.go('Start skate'); await p.move(4.2, 400); await p.tap('Pause'); await p.tap('Finish skate'); await p.see('How did it feel?');

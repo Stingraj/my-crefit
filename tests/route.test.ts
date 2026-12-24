@@ -25,39 +25,65 @@ describe('length of a saved route', () => {
 });
 
 describe('hiding both ends of a shared route', () => {
+  /** Hides at least what it must, and at most one more recorded point. */
+  const expectSpan = (legs: RouteLeg[], wanted: [number, number][]) => {
+    const kept = span(legs);
+    expect(kept).toHaveLength(wanted.length);
+    kept.forEach(([from, to], i) => { const [a, b] = wanted[i]!; expect(from! - a).toBeGreaterThanOrEqual(0); expect(from! - a).toBeLessThanOrEqual(11); expect(b - to!).toBeGreaterThanOrEqual(0); expect(b - to!).toBeLessThanOrEqual(11); });
+  };
+  const place = (p: RouteLeg[number]) => ({ latitude: p[0], longitude: p[1] });
+  const nearest = (legs: RouteLeg[], to: RouteLeg[number]) => Math.min(...legs.flat().map((p) => distance(place(to), place(p))));
+  /** GPS that wanders up to 30 m around one place while someone stands there, 12 m at a time. */
+  const standing = (at: number, points: number, seconds: number): RouteLeg => Array.from({ length: points }, (_, i) => [12.97 + (at + [0, 12, 24, 30, 18, 6, -6, -18, -30, -18, -6][i % 11]!) / DEGREE, 77.59 + ((i % 3) * 4) / DEGREE, seconds + i * 6, 900]);
+  /** Laps on a round track. */
+  const laps = (radius: number, metres: number): RouteLeg => Array.from({ length: metres / 10 }, (_, i) => [12.97 + (radius * Math.sin((i * 10) / radius)) / DEGREE, 77.59 + (radius * Math.cos((i * 10) / radius)) / (DEGREE * Math.cos((12.97 * Math.PI) / 180)), i * 3, 900]);
+
   it('cuts 200 m along the route from each end', () => {
     expect(HIDDEN_METRES).toBe(200);
-    expect(span(trimEnds([north(0, 3000)], HIDDEN_METRES))).toEqual([[200, 2800]]);
+    expectSpan(trimEnds([north(0, 3000)], HIDDEN_METRES), [[200, 2800]]);
   });
   it('keeps no point of the hidden parts', () => {
     const [run] = SAMPLE_RUN as [RouteLeg];
-    const kept = trimEnds(SAMPLE_RUN, HIDDEN_METRES).flat();
+    const kept = trimEnds(SAMPLE_RUN, HIDDEN_METRES);
     const total = lengthOf(SAMPLE_RUN);
     const hidden = run.filter((_, i) => { const at = lengthOf([run.slice(0, i + 1)]); return at < 200 || at > total - 200; });
     expect(hidden.length).toBeGreaterThan(30);
-    expect(kept.filter((p) => hidden.some((h) => h[0] === p[0] && h[1] === p[1]))).toEqual([]);
-    const place = (p: RouteLeg[number]) => ({ latitude: p[0], longitude: p[1] });
-    for (const end of [run[0]!, run.at(-1)!]) expect(Math.min(...kept.map((p) => distance(place(end), place(p))))).toBeGreaterThan(80);
+    expect(kept.flat().filter((p) => hidden.some((h) => h[0] === p[0] && h[1] === p[1]))).toEqual([]);
+    expect(lengthOf(kept)).toBeGreaterThan(total - 430);
+    for (const end of [run[0]!, run.at(-1)!]) expect(nearest(kept, end)).toBeGreaterThan(80);
   });
-  it('cuts between two points that are far apart', () => {
-    const [first, last] = [north(0, 1000)[0]!, north(0, 1000).at(-1)!];
-    expect(span(trimEnds([[first, last]], 200))).toEqual([[200, 800]]);
+  it('doesn’t use up the hidden part while someone stands at home and GPS wanders', () => {
+    const waiting = standing(0, 100, 0), back = standing(3000, 100, 1500);
+    expect(lengthOf([waiting])).toBeGreaterThan(800);
+    const kept = trimEnds([[...waiting, ...north(0, 3000, 600), ...back]], HIDDEN_METRES);
+    expect(lengthOf(kept)).toBeGreaterThan(2500);
+    expect(nearest(kept, north(0, 10)[0]!)).toBeGreaterThan(150);
+    expect(nearest(kept, north(3000, 3010)[0]!)).toBeGreaterThan(150);
+  });
+  it('doesn’t use it up either when someone turns back for something they forgot', () => {
+    const out = north(0, 100), home = [...out].reverse().map(([a, b, , h], i): RouteLeg[number] => [a, b, 30 + i * 3, h]);
+    expect(nearest(trimEnds([[...out, ...home, ...north(0, 2000, 60)]], HIDDEN_METRES), out[0]!)).toBeGreaterThan(100);
+  });
+  it('still shows laps on a running track', () => {
+    expect(lengthOf(trimEnds([laps(64, 5000)], HIDDEN_METRES))).toBeGreaterThan(4400);
+  });
+  it('shows nothing of laps around one house', () => { expect(trimEnds([laps(30, 5000)], HIDDEN_METRES)).toEqual([]); });
+  it('starts and ends at recorded points, because an invented one would lie on the straight line to the start', () => {
+    expect(span(trimEnds([[north(0, 0)[0]!, ...north(500, 2500), north(3000, 3000)[0]!]], HIDDEN_METRES))).toEqual([[500, 2500]]);
   });
   it('drops a whole stretch when the hidden part is longer, and cuts the rest from the next one', () => {
     // 120 m, a pause, 1,000 m, a pause, 50 m.
-    expect(span(trimEnds([north(0, 120), north(300, 1300), north(1500, 1550)], 200))).toEqual([[380, 1150]]);
+    expectSpan(trimEnds([north(0, 120), north(300, 1300), north(1500, 1550)], 200), [[380, 1150]]);
   });
   it('leaves the gap of a pause as a gap', () => {
-    expect(span(trimEnds([north(0, 1000), north(1500, 2500)], 200))).toEqual([[200, 1000], [1500, 2300]]);
+    expectSpan(trimEnds([north(0, 1000), north(1500, 2500)], 200), [[200, 1000], [1500, 2300]]);
   });
-  it('leaves nothing of a run that is too short', () => {
-    expect(trimEnds([north(0, 400)], 200)).toEqual([]);
-    expect(trimEnds([north(0, 200), north(500, 700)], 200)).toEqual([]);
-    expect(trimEnds([], 200)).toEqual([]);
-    expect(lengthOf(trimEnds([north(0, 410)], 200))).toBeCloseTo(10, 0);
+  it('leaves nothing of a run that is too short, or when less than 100 m would be left', () => {
+    for (const legs of [[north(0, 400)], [north(0, 490)], [north(0, 200), north(500, 700)], [north(0, 10)], [], [[]]]) expect(trimEnds(legs, 200)).toEqual([]);
+    expectSpan(trimEnds([north(0, 600)], 200), [[200, 400]]);
   });
   it('hides both ends of every recording, because each one can start or stop at home', () => {
-    expect(span(shareable([[north(0, 1000)], [north(2000, 3500), north(3600, 4000)], [north(0, 300)]]))).toEqual([[200, 800], [2200, 3500], [3600, 3800]]);
+    expectSpan(shareable([[north(0, 1000)], [north(2000, 3500), north(3600, 4000)], [north(0, 300)]]), [[200, 800], [2200, 3500], [3600, 3800]]);
     expect(shareable([])).toEqual([]);
   });
   it('never leaves a stretch without a line, such as a single point', () => {

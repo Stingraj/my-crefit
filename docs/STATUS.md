@@ -23,7 +23,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.1: the 
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
 | Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
-| Sharing a picture | A picture of a run or skate with its name, day, distance, time, pace and the line of the route. The first and last 200 metres of every recording are cut out before anything is drawn. A run of 400 metres or less is shared without a route. No streets and no time of day |
+| Sharing a picture | A picture of a run or skate with its name, day, distance, time, pace and the line of the route. The first and last 200 metres of every recording are cut out before anything is drawn. A run under about 500 metres is shared without a route. No streets and no time of day |
 | Honest recording | A car or train ride during a run isn't counted, neither its distance nor its time. The app says so when the signal is gone, when location is turned off, or when its permission is taken away |
 | Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |

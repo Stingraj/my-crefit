@@ -49,7 +49,7 @@ function Preview({ kind, session, trip }: { kind: Kind; session: Session; trip: 
       }>
       <Text tone="soft">
         {shareable(routes).length ? `The first and last ${HIDDEN_METRES} m of your route are left out, so nobody sees where you started or stopped. If you pass that place in between, it still shows.`
-          : routes.length ? `This ${one} is too short to leave out ${HIDDEN_METRES} m at both ends, so the picture has no route.`
+          : routes.length ? `Without the first and last ${HIDDEN_METRES} m, too little of this route is left to draw. The picture shows only the numbers.`
             : `No route is saved for this ${one}, so the picture shows only the numbers.`}
       </Text>
       <View accessible accessibilityRole="image" accessibilityLabel={`Picture of ${session.title}`} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ marginTop: space.l, borderRadius: radius.m, borderWidth: line.hair, borderColor: theme.track, overflow: 'hidden' }}>

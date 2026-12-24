@@ -29,12 +29,14 @@ First built as a separate page with a made-up sample run. Then GPS recording and
 ## Rules
 
 - 200 m is measured along the route from each end. The cut is made on the points, before anything is drawn, and the picture is framed on what is left.
+- Close to a start or finish, the way counts only as far as it leads away from there. Otherwise GPS that wanders while someone stands at the door would use up the 200 m, and the rest of the way home would show.
+- The visible part starts and ends at recorded points. An invented point in a gap would lie on the straight line to the start.
 - A session can hold several recordings. Each has its own start and finish, so each loses both ends.
-- With 400 m or less there is no route in the image, only the numbers. The same when no route is saved.
+- When less than 100 m would be left, there is no route in the image, only the numbers. The same when no route is saved.
 - A route that passes the start again in the middle still shows that part. The page says so.
 - Pauses and rides are gaps: no line is drawn over them, and they count neither as distance nor as pace.
 - Charts need a saved route, and numbers that weren't corrected by hand.
-- Copies made for sharing are deleted with the session, the route or all data.
+- Copies made for sharing are deleted whenever a run or its route is deleted, whichever way that happens. `src/db/repo.ts` takes care of it, not the screens.
 
 ## My calls
 

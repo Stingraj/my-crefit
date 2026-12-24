@@ -7,7 +7,6 @@ import { openDb } from '@/db/client';
 import { notifyChange, onChange } from '@/db/changes';
 import { getSetting, loadSettings, setSetting } from '@/db/settings';
 import { discardRecording } from '@/lib/recording';
-import { removeCopies } from '@/lib/copies';
 import { removeAllVideoFiles } from '@/lib/videos';
 import { clearMapCache } from '@/map/cache';
 
@@ -114,7 +113,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const db = await openDb();
       await discardRecording(); // Stops measuring as well.
       await removeAllVideoFiles();
-      removeCopies();
       await clearMapCache().catch(() => undefined); // The personal data still has to go if the map doesn't answer.
       await (await getRepo()).wipe();
       await loadSettings(db);
