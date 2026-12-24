@@ -220,7 +220,7 @@ After Phase 4 the camera also gets pull-ups and lunges.
 - **75 Hard:** the preset will follow the official rules exactly, including going back to Day 1 after a miss. The official page publicly confirms two 45-minute workouts, one outdoors, and the restart rule, but puts the full task list behind a sign-up, so I will show you the complete checklist to confirm before it is locked in. The name is a registered trademark, so for a public store release we need permission or a different name.
 - **Two workouts a day for 75 days is a lot.** The coach may suggest a walk or mobility as the second one, but it will not change the rules.
 - **Wearables:** through Apple Health and Health Connect only. No separate watch app.
-- **Not in this version:** social feed, payments, watch app.
+- **Not in this version:** payments, watch app. Friends (following, sharing, kudos, comments, a weekly leaderboard) was added after Phase 3, on request. Followers never get a route. If that ever changes, the phone must first cut at least 200 metres around the start and the end, wherever the route passes there.
 
 ---
 

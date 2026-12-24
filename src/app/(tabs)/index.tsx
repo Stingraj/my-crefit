@@ -21,12 +21,23 @@ import { decide, sessionMinutes, trainedDays } from '@/domain/today';
 import { planKcal } from '@/domain/workouts';
 import { useHistory, useHour } from '@/lib/history';
 import { Mo, type Mood, type MoveName } from '@/mo/Mo';
+import { useServer, useSocial } from '@/social/useSocial';
+import { useAccount } from '@/sync/account';
 
 const GLASS = 250;
 
 function greeting(name: string, hour: number) {
   const part = hour < 4 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return `${part}, ${name}`;
+}
+
+/** Opens Friends and shows how many people wait for an answer. */
+function FriendsButton() {
+  const { available } = useAccount();
+  const social = useSocial();
+  const { data: waiting = 0 } = useServer(async () => (social ? social.waiting() : 0), social?.me);
+  if (!available) return null;
+  return <IconButton icon="friends" filled count={waiting} label={waiting ? `Friends, ${waiting} waiting for your answer` : 'Friends'} onPress={() => router.push(waiting ? '/friends?view=people' : '/friends')} />;
 }
 
 export default function Today() {
@@ -89,6 +100,7 @@ export default function Today() {
             <Text kind="heading">{greeting(profile.name, hour)}</Text>
           </View>
           {short ? <IconButton icon="plus" label="Log something" filled onPress={() => setLogging(true)} /> : null}
+          <FriendsButton />
           <IconButton icon="person" label="Profile and settings" filled onPress={() => router.push('/profile')} />
         </View>
 

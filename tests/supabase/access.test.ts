@@ -2,30 +2,14 @@
  * Runs against the local Supabase from `npx supabase start`, never against a real project.
  * Two real accounts try to reach each other's data through the public API.
  */
-import { execFileSync } from 'node:child_process';
-
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { SYNCED_TABLES } from '@/db/schema';
 import { syncOnce } from '@/sync/engine';
 import { supabaseRemote } from '@/sync/remote';
 
 import { EMPTY_SET, openTestDb, PROFILE } from '../support/db';
-
-const env = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) as { API_URL: string; PUBLISHABLE_KEY: string };
-if (!/127\.0\.0\.1|localhost/.test(env.API_URL)) throw new Error('These tests only run against a local Supabase.');
-
-const newClient = () => createClient(env.API_URL, env.PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-const people: SupabaseClient[] = [];
-
-async function person() {
-  const client = newClient();
-  const email = `test-${crypto.randomUUID()}@example.com`;
-  const { data, error } = await client.auth.signUp({ email, password: 'correct-horse-battery' });
-  if (error || !data.session) throw new Error(error?.message ?? 'Local sign-up needs email confirmation turned off');
-  people.push(client);
-  return { client, email, id: data.user!.id };
-}
+import { newClient, person, removeEveryone } from '../support/server';
 
 /** A phone with one of everything on it, synced to the account. */
 async function trainedPhone(client: SupabaseClient) {
@@ -48,6 +32,7 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
+  await phone.repo.saveShare(session, { day: '2026-03-04', title: 'Push', minutes: 1, results: [{ title: 'Push-up', detail: '12 reps', best: true }] });
   const start = phone.clock.now.getTime();
   await phone.repo.startTrack('run', 'run-easy');
   await phone.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
@@ -57,7 +42,7 @@ async function trainedPhone(client: SupabaseClient) {
   return { ...phone, session, shoe, cursors };
 }
 
-afterAll(async () => { for (const client of people) await client.rpc('delete_my_account'); });
+afterAll(removeEveryone);
 
 describe('server access', () => {
   it('syncs a full phone and restores it on a new one', async () => {

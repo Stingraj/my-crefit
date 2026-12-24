@@ -58,6 +58,12 @@ export const DAILY_COACH = `
   CREATE INDEX chat_messages_time ON chat_messages(created_at);
   `;
 
+ claude/confident-lovelace-ep6xih
+/** Friends. */
+export const ACTIVITY_SHARES = `
+  -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
+  CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
+
 /** Running plans, goals, challenges and shoes. */
 export const RUNNING = `
   CREATE TABLE shoes (${synced}, name TEXT NOT NULL, start_metres INTEGER NOT NULL DEFAULT 0, limit_metres INTEGER NOT NULL, worn_at TEXT NOT NULL, retired_on TEXT);
@@ -65,6 +71,7 @@ export const RUNNING = `
   CREATE TABLE run_plans (${synced}, race TEXT NOT NULL, started_on TEXT NOT NULL, schedule TEXT NOT NULL, ended_on TEXT);
   CREATE TABLE distance_goals (${synced}, from_day TEXT NOT NULL, metres INTEGER NOT NULL);
   CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
+ claude/relaxed-gauss-vybf06
   `;
 
 /** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
@@ -121,7 +128,12 @@ const MIGRATIONS: Migration[] = [
   { outings: OUTINGS },
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
+ claude/confident-lovelace-ep6xih
+  // Test apps with Friends and without the daily coach get that here too.
+  { activity_shares: ACTIVITY_SHARES, sleep_logs: DAILY_COACH },
+
   { shoes: RUNNING },
+ claude/relaxed-gauss-vybf06
 ];
 
 /** Tables that sync, parents before children. */
@@ -132,6 +144,7 @@ export const SYNCED = {
   shoes: { json: [], bool: [] },
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
+  activity_shares: { json: ['results'], bool: [] },
   water_logs: { json: [], bool: [] },
   sleep_logs: { json: [], bool: [] },
   meal_logs: { json: [], bool: [] },
