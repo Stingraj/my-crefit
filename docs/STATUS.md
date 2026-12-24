@@ -135,7 +135,7 @@ The camera check does not count reps.
 - For combinations nobody has studied, the steps are careful rules of thumb. No coach has checked them. One day a week to keep balance, mobility and skills is also MOTION’s own rule.
 - The active minutes don’t know how hard you worked. The World Health Organization counts hard minutes double.
 - If two phones run different versions of the app, the older one doesn’t show the record book and can fail to open a combo. Update both before accounts go live. The combo itself is kept.
-- The server needs its new tables (`npx supabase db push`) before this version of the app goes out. Without them, the record book isn’t backed up, and a block can end when the blocked person leaves Friends and comes back.
+- The server needs its new tables (`npx supabase db push`). Update the app on every phone first: versions before 0.11.1 can’t open Friends once the server has them. Until the server has them, the record book isn’t backed up, and a block can end when the blocked person leaves Friends and comes back.
 - How to build up for a heavy, long or fast record is general training advice, not from one study, and no coach has checked it.
 - Running plans don’t aim at a fixed race date.
 - The rules for running plans are careful general rules, not medical advice, and no coach or doctor has checked them. They only know the runs that are saved in the app.
