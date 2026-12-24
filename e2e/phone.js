@@ -25,7 +25,7 @@ async function measure(page, name) {
     const large = (n) => { const css = getComputedStyle(document.querySelector(n.target[0])); return /[78]00|Bold/.test(css.fontFamily) && !/SemiBold/.test(css.fontFamily) && parseFloat(css.fontSize) >= 18.66 && (n.any[0]?.data?.contrastRatio ?? 0) >= 3; };
     // "Name, Asha" is a good name for a row that shows "Name" and "Asha". What counts is that every word on it is in its name.
     const words = (text) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-    const named = (n) => { const el = document.querySelector(n.target[0]), name = words(el.getAttribute('aria-label') ?? ''); return words(el.innerText ?? el.textContent).every((w) => name.includes(w)); };
+    const named = (n) => { const el = document.querySelector(n.target[0]), name = words(el.getAttribute('aria-label') ?? ''); const seen = el.cloneNode(true); seen.querySelectorAll('[aria-hidden=true]').forEach((h) => h.remove()); const text = [...seen.querySelectorAll('*')].filter((x) => !x.children.length).map((x) => x.textContent).join(' ') || seen.textContent; return words(text).every((w) => name.includes(w)); };
     const fine = { 'color-contrast': large, 'label-content-name-mismatch': named };
     for (const v of violations) for (const n of v.nodes) if (!fine[v.id]?.(n)) out.push({ rule: v.id, impact: v.impact, what: n.html.replace(/ (class|style|d)="[^"]*"/g, '').slice(0, 160), why: (n.any[0] ?? n.all[0] ?? n.none[0])?.message.slice(0, 220) });
     // Text on a picture, or half under something else: a person has to look at these.

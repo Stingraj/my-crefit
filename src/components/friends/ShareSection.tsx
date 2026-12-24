@@ -17,11 +17,13 @@ const SAYS: Record<ShareState, string> = {
 /** Whether followers can see a finished session, and the way to change it. */
 export function ShareSection({ id }: { id: string }) {
   const { available, sync, syncNow } = useAccount();
-  const { data: state, retry: read } = useRepo((repo) => repo.shareState(id), id);
+  const { data, retry: read } = useRepo((repo) => repo.shareState(id), id);
   const [failed, setFailed] = useState(false);
   // The end of a sync decides whether the server knows.
   useEffect(() => { if (sync.status !== 'syncing') read(); }, [sync.status, read]);
-  if (!available || !state) return null;
+  if (!available) return null;
+  // While it reads, the place is already taken, so nothing below moves.
+  const state = data ?? 'private';
 
   const stop = async () => {
     if (!await confirm('Stop sharing this session?', 'Your followers can’t see it any more. Its kudos and comments are deleted.', 'Stop sharing')) return;
@@ -30,11 +32,11 @@ export function ShareSection({ id }: { id: string }) {
   return (
     <Section title="Friends">
       <Card>
-        <Text tone="soft" accessibilityLiveRegion="polite">{SAYS[state]}</Text>
+        <Text tone="soft" accessibilityLiveRegion="polite">{data ? SAYS[data] : ' '}</Text>
         {failed ? <Text kind="small" tone="error" accessibilityLiveRegion="assertive">Sharing didn’t stop. Try again.</Text> : null}
         {state === 'shared' ? <Button kind="quiet" style={{ marginTop: space.m }} title="See kudos and comments" onPress={() => router.push(`/friends/activity/${id}`)} /> : null}
         {state === 'shared' || state === 'sharing' ? <Button kind="text" title="Stop sharing" onPress={() => void stop()} />
-          : <Button kind="quiet" style={{ marginTop: space.m }} icon="friends" title="Share with followers" onPress={() => router.push(`/friends/share/${id}`)} />}
+          : <Button kind="quiet" style={{ marginTop: space.m }} icon="friends" title="Share with followers" disabled={!data} onPress={() => router.push(`/friends/share/${id}`)} />}
       </Card>
     </Section>
   );

@@ -121,7 +121,7 @@ export default function FoodScreen() {
                   <Press label={`Add to ${slot.label.toLowerCase()}`} onPress={() => add(slot.value)} face={theme.hue.food.tint} edge={theme.hue.food.main} inner={styles.add}><Icon name="plus" size={22} color={theme.hue.food.text} width={3} /></Press>
                 </View>
                 {mine.map((m) => (
-                  <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${m.name}, ${m.kcal} kcal. Change or remove`} onPress={() => { bump(); setOpenId(m.id); }} style={({ pressed }) => [styles.entry, { borderTopColor: theme.track }, pressed && { opacity: 0.55 }]}>
+                  <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`${m.name}, ${sayServings(m.servings)}${amount(m.kcal)} kcal, ${Math.round(m.protein)} g protein. Change or remove`} onPress={() => { bump(); setOpenId(m.id); }} style={({ pressed }) => [styles.entry, { borderTopColor: theme.track }, pressed && { opacity: 0.55 }]}>
                     <View style={{ flex: 1 }}><Text kind="strong">{m.name}</Text><Text kind="small" tone="soft">{sayServings(m.servings)}{amount(m.kcal)} kcal, {Math.round(m.protein)} g protein</Text></View>
                     <Icon name="edit" size={18} color={theme.soft} />
                   </Pressable>
