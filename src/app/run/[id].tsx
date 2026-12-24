@@ -55,13 +55,13 @@ function RunPage({ run }: { run: Run }) {
         <>
           <Section title="Pace">
             <DistanceChart id="pace" series={pace} sizes={[5, 10, 15, 30, 60]} format={formatPace} tick={clock} invert limit={total.pace * 1.5}
-              headline={formatPace(total.pace)} detail="Average. Higher on the chart is faster. Tap a point to read it."
+              headline={formatPace(total.pace)} detail="Average. Higher is faster. Tap to read a point."
               summary={`Pace along the route, between ${clock(Math.min(...pace.map((p) => p.value)))} and ${formatPace(Math.max(...pace.map((p) => p.value)))}`} />
           </Section>
           <Section title="Elevation">
             {values.length ? (
               <DistanceChart id="height" series={heights} sizes={[5, 10, 20, 50, 100]} format={(m) => `${Math.round(m)} m`} tick={(m) => `${m} m`}
-                headline={`${Math.round(Math.min(...values))} to ${Math.round(Math.max(...values))} m`} detail="Height above the sea. Tap a point to read it."
+                headline={`${Math.round(Math.min(...values))} to ${Math.round(Math.max(...values))} m`} detail="Height above the sea. Tap to read a point."
                 summary={`Height along the route, between ${Math.round(Math.min(...values))} and ${Math.round(Math.max(...values))} metres above the sea`} />
             ) : <Text tone="soft">Your phone recorded no heights on this run.</Text>}
           </Section>

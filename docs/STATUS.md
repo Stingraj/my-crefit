@@ -1,6 +1,6 @@
 # Status
 
-Phase 2 of 7, 23 December 2026. Version 0.2.0.
+Phase 2 of 7, and the first piece of Phase 3. 24 December 2026. Version 0.2.0.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. **Nothing has run on a real phone yet.**
 
@@ -20,6 +20,7 @@ Phase 2 of 7, 23 December 2026. Version 0.2.0.
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
 | Progress | Training time by week, month and year next to the same stretch before, running distance and pace, clean tries, what got better, levels, best results |
+| Finished run | The page a run will open on, shown with a made-up sample run: route on a map, splits, pace and elevation. Rename it, delete it, or share it as an image without the first and last 200 m. Everything but the streets works without internet |
 | Food | Water only |
 | Profile | Change every answer, light or dark look, export or delete your data |
 | Account | Sign up, sign in, password reset, sync, second phone, delete account. Tested with a database on the development machine |
@@ -33,13 +34,16 @@ Phase 2 of 7, 23 December 2026. Version 0.2.0.
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
 | GPS with a locked screen | Same page. "Recorded with the app hidden" must go up while the phone is locked |
 
+| Streets on the map | Profile, then "Open the sample run". Streets must lie exactly under the route. Then turn on flight mode and open it again: the route must still be there |
+| Sharing a run | On the same page, "Share as image", then "Share". Send it to yourself and check that the whole picture arrives |
+
 The camera check does not count reps. The GPS check does not save a run.
 
 ## Not built yet
 
 | Phase | What |
 |---|---|
-| 3 | GPS runs and skate sessions with map, pace and history |
+| 3 | Recording runs and skate sessions with GPS, and their history. The page for a finished run is ready |
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Indian food database, meals for your budget, calories and protein |
 | 6 | 75 Hard and other challenges, achievements, the figure's accessories, reminders |
@@ -59,5 +63,8 @@ The camera check does not count reps. The GPS check does not save a run.
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup.
+- Runs and their routes stay on the phone. They don't sync, but they are in the data export. To show streets, the map asks OpenFreeMap for the area around the route, so that service can see roughly where a run was. It doesn't get the route itself.
+- The 200 m that a shared image leaves out are measured along the route. If you pass your home in the middle of a run, that part still shows. GPS also drifts while you stand still, and that drift counts as distance, so recording has to remove it before real runs are shared.
+- The map of a run can't be moved or zoomed.
 - Skate sessions count tries and time. Speed, distance and route come with GPS in Phase 3.
 - The timer needs the app to stay open. If the phone closes the app during a long run, type the time in by hand.
