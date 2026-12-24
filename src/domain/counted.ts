@@ -130,6 +130,8 @@ export function lastDays(h: Pick<History, 'library' | 'sets' | 'today'>): string
       return amount || tries ? [`${e.title} ${e.measure === 'attempts' ? `${amount} clean of ${tries} tries` : formatAmount(e, amount)} in ${mine.length} ${mine.length === 1 ? 'set' : 'sets'}`] : [];
     });
     const name = i === 0 ? 'Done today' : i === 1 ? 'Done yesterday' : `Done on ${fromDay(day).toLocaleDateString('en-IN', { weekday: 'long' })}`;
-    return parts.length ? [`${name}: ${parts.join('; ')}.`] : [];
+    // The server takes at most 600 letters a line. A line cut off in the middle of a number would be a wrong number.
+    const fit = parts.filter((_, n) => parts.slice(0, n + 1).join('; ').length <= 520), more = parts.length - fit.length;
+    return parts.length ? [`${name}: ${fit.join('; ')}${more ? `; and ${more} more ${more === 1 ? 'exercise' : 'exercises'}` : ''}.`] : [];
   });
 }

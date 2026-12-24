@@ -65,6 +65,11 @@ describe('counting what was done', () => {
   it('leaves other questions to the coach', () => {
     for (const text of ['How many push-ups should I do today?', 'How much protein do I need?', 'How long should I sleep?', 'How much water have I had?', 'How far was my longest run?', 'How far did I run on average?', 'What is the most push-ups I have done?', 'How many push-ups did I do in my best set?']) expect(topicOf(text)).not.toBe('count');
   });
+  it('never hands the AI a line that the server would cut in the middle', () => {
+    const facts = coachFacts(history({ ...trained, sets: STANDARD.all.filter((e) => e.measure === 'reps').slice(0, 40).map((e) => set(e.id, TODAY, { reps: 12 })) }));
+    const line = facts.find((f) => f.startsWith('Done today'))!;
+    expect(line.length).toBeLessThanOrEqual(600); expect(line).toMatch(/ 12 reps in 1 set; and \d+ more exercises\.$/);
+  });
   it('gives the AI the same numbers', () => {
     const facts = coachFacts(history());
     expect(facts).toContain('Done yesterday: Push-up 45 reps in 2 sets; Diamond push-up 20 reps in 1 set.');
