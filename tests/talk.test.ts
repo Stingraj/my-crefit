@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from 'fs';
 
+import { STANDARD } from '@/content/library';
 import { VOICES, voiceOf } from '@/content/voices';
 import type { TrainingSet } from '@/db/repo';
+import { activities, sumUp } from '@/domain/activities';
 import { coachFacts, reply, topicOf } from '@/domain/chat';
+import { distanceText, wayOf } from '@/domain/outings';
 import { answersItself, commandIn, maySay, nextState, usualPace, type Pace } from '@/domain/talk';
 import type { History } from '@/domain/today';
 import { MOVES } from '@/mo/moves';
@@ -36,6 +39,15 @@ describe('counting what was done', () => {
     expect(ask('How far did I run on Monday?')).toBe('On Monday you ran 5.2 km.');
     expect(ask('How many workouts have I done this week?')).toBe('This week you saved 2 sessions.');
     expect(ask('How many days have I trained this week?')).toBe('This week you trained on 2 days.');
+  });
+  it('says the same distances as the history shows', () => {
+    const steps = STANDARD.all.filter((e) => wayOf(e));
+    const h = { ...trained, sets: [...trained.sets!, ...steps.map((e, i) => set(e.id, i % 2 ? '2026-03-02' : '2026-03-05', { metres: 1000 + i * 130, seconds: 600 }))] };
+    for (const [kind, question] of [['run', 'How far did I run this week?'], ['walk', 'How far did I walk this week?'], ['ride', 'How far did I cycle this week?'], ['skate', 'How far did I skate this week?']] as const) {
+      const { metres } = sumUp(activities({ ...history(h) }, kind, '2026-03-02', TODAY));
+      expect(metres).toBeGreaterThan(0);
+      expect(ask(question, h)).toContain(` ${distanceText(metres)}.`);
+    }
   });
   it('counts the days and times of what was asked, not of everything', () => {
     expect(ask('How many days did I run this week?')).toBe('This week you ran on 1 day.');

@@ -50,6 +50,7 @@ export function ChatCard({ card, history }: { card: Card; history: History }) {
     }
     case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => { void getRepo().then((r) => r.addWater(250)); bump('success'); }} />;
     case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
+    case 'runs': return <Button kind="quiet" small icon="run" title="See my runs" onPress={() => router.push('/history?filter=run&period=ever')} />;
     case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;
     case 'check': return <Button kind="quiet" small title="Start the Body Check" onPress={() => router.push('/body-check')} />;
     case 'challenge': return <Button kind="quiet" small icon="calendar" title={card.id ? 'Open my challenge' : 'See the challenges'} onPress={() => router.push(card.id ? `/challenges/${card.id}` : '/challenges')} />;

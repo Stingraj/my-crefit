@@ -95,19 +95,19 @@ describe('sharing on the phone', () => {
     expect(await repo.shareState(id)).toBe('stopping');
   });
 
-  it('shares a GPS run without sending a single position, not even the start or the end', async () => {
+  it.each([['run', 'run-easy', 'Easy run', /^1\.2 km in 6:40, 5:3\d per km$/], ['walk', 'walk-easy', 'Walk', /^1\.2 km in 6:40, 5:3\d per km$/], ['ride', 'ride-easy', 'Bike ride', /^1\.2 km in 6:40$/]] as const)('shares a GPS %s without sending a single position, not even the start or the end', async (kind, step, title, detail) => {
     const { db, repo, clock, sync } = await trained();
     await db.run('INSERT INTO gps_check_points (recorded_at, latitude, longitude, accuracy, in_background) VALUES (?, ?, ?, ?, ?)', [Date.now(), 17.385044, 78.486671, 5, 0]);
     const start = clock.now.getTime();
-    await repo.startTrack('run', 'run-easy');
+    await repo.startTrack(kind, step);
     await repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
     clock.now = new Date(start + 400_000);
-    const run = await repo.finishTrack('Easy run', true);
+    const run = await repo.finishTrack(title, true);
     expect(Object.keys(await repo.shapes())).toHaveLength(1); // The phone did keep the route.
     await shareSession(repo, run);
     await sync();
     const { table, rows } = sent.find((s) => s.table === 'activity_shares')!;
-    expect({ table, rows }).toMatchObject({ rows: [{ id: run, title: 'Easy run', results: [{ title: 'Easy run', detail: expect.stringContaining('1.2 km'), best: false }] }] });
+    expect({ table, rows }).toMatchObject({ rows: [{ id: run, title, results: [{ title, detail: expect.stringMatching(detail), best: false }] }] });
     expect(Object.keys(rows[0]!).sort()).toEqual(['created_at', 'day', 'deleted_at', 'id', 'minutes', 'results', 'title', 'updated_at']);
     expect(JSON.stringify(sent)).not.toMatch(/gps|latitude|longitude|17\.38|17\.39|78\.48/i);
   });

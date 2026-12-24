@@ -88,7 +88,7 @@ function Screens() {
           <Stack.Screen name="records/edit" options={{ gestureEnabled: false }} />
           <Stack.Screen name="body" />
           <Stack.Screen name="track" />
-          <Stack.Screen name="outings/[kind]" />
+          <Stack.Screen name="history" />
           <Stack.Screen name="log" options={{ gestureEnabled: false }} />
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="running/index" />

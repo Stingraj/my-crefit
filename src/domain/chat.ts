@@ -14,6 +14,7 @@ import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood } from './food';
 import { attempt, formatMark, heldText } from './officialRecords';
+import { outdoorRecords, tripsOf, type OutdoorRecord } from './outings';
 import { foodToday } from './shopping';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
 import { partName, sorePlaces } from './sore';
@@ -23,7 +24,7 @@ import { allowed, buildWorkout, planKcal, targetFor, tooHard, weekPlan } from '.
 /** Something to tap below an answer. */
 export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
-  | { kind: 'food'; ids: string[]; /** One for each id, or one serving. */ servings?: number[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' }
+  | { kind: 'food'; ids: string[]; /** One for each id, or one serving. */ servings?: number[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'runs' } | { kind: 'check' } | { kind: 'profile' }
   | { kind: 'challenge'; id: string | null } | { kind: 'achievements' } | { kind: 'reminders' }
   | { kind: 'ideas'; ideas: { id: string | null; title: string; style: Style; parts: string[] }[] } | { kind: 'records' } | { kind: 'body' } | { kind: 'source'; id: string };
 
@@ -213,6 +214,7 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (expertIn(t)) return 'tips';
   if (is(BODY)) return 'body';
   if (is(COMBINE) || isPair(t)) return 'combine';
+  if (is(RUN_BEST)) return 'record';
   if (is(/\b(record|records|best|pr|prs|personal best|progress|level|levels|improv\w*)\b/)) return 'record';
   if (is(/\b(neglect\w*|forgot(ten)?|skipped|left out|long time|(have ?nt|have not|didnt) (train|do|practi[sc]e)\w*)\b/)) return 'waiting';
   if (is(/\b(week|weekly|schedule|routine)\b/)) return 'week';
@@ -243,6 +245,11 @@ export function shareable<M extends { role: 'user' | 'coach'; body: string }>(me
 
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const minutesIn = (text: string) => { const words: Record<string, number> = { five: 5, ten: 10, fifteen: 15, twenty: 20 }; const m = /(\d+|ten|five|fifteen|twenty)\s*-?\s*(?:mins?|minutes?)/i.exec(text); return m ? (words[m[1]!.toLowerCase()] ?? Number(m[1])) : null; };
+
+/** Asks for a best run, such as "my fastest 5k", "longest run" or "running records". */
+const FAR = '(1|5|10|one|five|ten) ?k(m|ilomet\\w+)?';
+const RUN_BEST = new RegExp(`\\b(fastest|quickest|longest|furthest|farthest) (runs?|kilomet\\w+|${FAR})\\b|\\b(best|records?|pb|pr) ((time|for|in|on|over|the|a|my) )*(runs?|running|${FAR})\\b(?! (shoe|app|music|plan|gear|watch))|\\b(running|${FAR}) (best|record|pb|pr|time)s?\\b`);
+const runRecords = (h: History) => outdoorRecords('run', tripsOf('run', h), h.checks);
 
 function recordLine(step: Exercise, h: History): string | null {
   const best = bestOf(step, h.sets);
@@ -459,6 +466,17 @@ export function reply(text: string, h: History, now: Date): ChatReply {
     }
 
     case 'record': {
+      const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
+      if (RUN_BEST.test(t)) {
+        const all = runRecords(h);
+        const far = /\b(1|5|10|one|five|ten) ?k/.exec(t)?.[1];
+        const title = far ? `Fastest ${({ one: '1', five: '5', ten: '10' } as Record<string, string>)[far] ?? far} km` : /\b(longest|furthest|farthest)\b/.test(t) ? 'Longest run' : null;
+        const line = (r: OutdoorRecord) => `${r.title}: ${r.value}, ${describeDay(r.day, today)}`;
+        const one = all.find((r) => r.title === title);
+        if (one) return say(`${line(one)}.`, { kind: 'runs' }, 'proud', 'run');
+        if (all.length) return say(`${title ? `You have no time for ${title.replace('Fastest ', '')} yet. ` : ''}Your running records:\n${all.map((r) => `• ${line(r)}`).join('\n')}`, { kind: 'runs' }, title ? 'focus' : 'proud', 'run');
+        return say('No run saved yet. Your first one sets your first records.', { kind: 'today' }, 'focus', 'run');
+      }
       const named = exerciseIn(text, h);
       if (named) {
         // "My best push-up" also means the harder or easier push-up they have a record for.
@@ -548,6 +566,7 @@ export function coachFacts(h: History): string[] {
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
     ...lastDays(h),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
+    ...runRecords(h).map((r) => `Running record. ${r.title}: ${r.value}, ${describeDay(r.day, today)}.`),
     `Whole body, last seven days. ${bodyState(h).map((r) => `${r.title}: ${r.state}${r.goal ? ', part of a goal' : ''}`).join('. ')}.`,
     `Running, walking, cycling, skating and cardio in the last seven days: ${movingMinutes(h)} minutes.`,
     ...h.official.filter((r) => r.status !== 'past').slice(0, 6).map((r) => (r.status === 'held' ? `Record held (${r.scope}): ${r.title}, ${formatMark(r.unit, r.value)}.` : `Record to break: ${r.title}, mark ${formatMark(r.unit, r.value)}${r.day ? `, attempt ${describeDay(r.day, today)}` : ''}. ${attempt(r, h).standing ?? ''}`.trim())),

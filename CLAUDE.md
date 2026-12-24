@@ -11,6 +11,7 @@ npm run web            # then, in another terminal:
 node e2e/phase1.js     # the whole app
 node e2e/phase2.js     # library, own skills, past workouts
 node e2e/phase3.js     # GPS runs and skates, and what can go wrong
+node e2e/history.js    # the history, running records, and correcting or deleting runs
 node e2e/record.js     # 5 km with a pause and a restart, the voice, walks and rides
 node e2e/run.js        # the page of a finished run: charts, a new name, the shared picture
 node e2e/running.js    # running plans, goals, badges, shoes, midnight and time zones
@@ -24,7 +25,13 @@ node e2e/talk.js       # talking with Mo: interrupting, voices, mute, a small ph
 node e2e/friends.js    # four people following, sharing, blocking (needs local Supabase)
 ```
 
+Put `WAIT=30000` in front on a computer without a graphics card, because Mo is slow to draw there.
+
 `npm run test:db` checks who can read what. It needs Docker and `npx supabase start`. Run it when you touch `supabase/`.
+
+`node e2e/account.js` and `node e2e/friends.js` need the same, and the app connected to it.
+
+After solving merge conflicts, run `npm run typecheck` before you push. On GitHub's conflict page, branch names are easily left in the code.
 
 Never say something works on a phone unless it ran on one. The browser can't test a locked screen, background GPS or the camera.
 

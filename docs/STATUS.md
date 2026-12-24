@@ -1,6 +1,6 @@
 # Status
 
-Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.11.0: talking with Mo. Version 0.10.0 brought combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.12.0: talking with Mo. Version 0.11.0 brought a history of everything you did, and one set of running records from every kind of run. Version 0.10.0 brought combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -32,17 +32,19 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
 | Past workouts | Type in a workout you did earlier. Correct or delete any session. Records, levels and streaks are worked out again each time |
-| The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it |
+| History | Everything you saved, by week, month, year or all time. Only runs, walks, rides, skates or workouts, if you like. Totals next to the same stretch before, and your records for that kind. Opened from Progress |
+| The length of a session | Follows the times of its runs, holds and rides when you correct them, until you set it yourself |
+| The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it. For the running distances, every run that far counts, whatever you saved it as. Sprints, intervals, and walking and running in turns count only for their own step |
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
-| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
+| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km, from GPS, from runs you typed in with a matching distance, and the kilometre of a Body Check. Each record opens where it came from, and Mo can tell you them. Each run is compared with an earlier one of similar length |
 | Walks and rides | Recorded like runs, a ride with its speed. They have their own records and totals, and never count as a run. A walk doesn't use up today's workout and doesn't count as a training day |
 | Auto-pause | The clock stops while you stand still, for example at a red light. A switch for each kind. It starts off for skating |
 | Voice | Says your time and the pace of the last kilometre, once for every kilometre. Can be switched off |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
 | Sharing a picture | A picture of a run, walk, ride or skate with its name, day, distance, time, pace or speed, and the line of the route. Everything near a start or finish is cut out before anything is drawn, also when you pass it again: at least 200 metres, and up to about 400. A short run, or laps around one block or track, is shared without a route. No streets and no time of day |
 | Honest recording | A car or train ride during a run isn't counted, neither its distance nor its time. The app says so when the signal is gone, when location is turned off, or when its permission is taken away |
-| Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
+| Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true, or that are more than twice as long as any before, are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there. After less than a minute it goes on by itself. After longer it says when it stopped, and can go on |
 | Location privacy | The app explains itself before it asks. MOTION never uploads a route. The map service sees which area is on the screen. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
 | Long challenges | A few small things every day for 3 to 365 days: four ready ones (7, 21, 30 and 75 days) or your own. Moving, water, sleep, meals and skills tick themselves from what you save. Everything can also be ticked by hand. Yesterday can be filled in until midnight. A missed day is added at the end, or you start again at day 1, as you choose. Tasks and names about eating less, skipping meals, losing weight or training through pain are refused. When you are ill or hurt, you can tick “Move” yourself and rest |
@@ -122,6 +124,7 @@ The camera check does not count reps.
 - Auto-pause needs about 3 km/h to be sure that you move. Slower than that, some of the time is missing: up to a fifth at 3 km/h, up to half at 2 km/h. You can switch it off.
 - When GPS has no signal, the route is a straight line there. The app says so and for how long.
 - If you stand still, lose the signal and come out somewhere else, for example through another door of a mall, the way inside isn't counted and the route has a gap.
+- A typed run counts as a best time only when it is at most 5% longer than 1, 5 or 10 km, because nobody knows how fast one part of it was. A mistyped time that is still possible does become a record. Open the record to correct it.
 - Sprints and intervals can't be recorded with GPS yet. They are too short for it, so you save them by hand.
 - The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
 - A shared picture hides the places around each start and finish. If a run starts somewhere else and only passes your home, that part still shows, and the page says so. Someone who knows the area well can still guess the neighbourhood from the shape of the line.
@@ -148,4 +151,4 @@ The camera check does not count reps.
 - Someone can’t delete a comment they left while they can’t see the session. It goes when they stop following, are removed or are blocked.
 - Friends has no notifications. Today shows how many people wait for your answer.
 - Someone you blocked can make a new account. It still can't see anything until you approve it.
-- A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.
+- A shared run, walk, ride or skate has its distance and time, and a run or walk its pace, but no route. A route is never sent to followers.

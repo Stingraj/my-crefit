@@ -16,10 +16,10 @@ import { radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Card, Choice, goBack, Icon, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
-import { amountOf, beats, bestOf, EMPTY_SET, formatAmount, formatBest, setText } from '@/domain/evidence';
-import { outdoorKind } from '@/domain/outings';
+import { amountOf, beats, bestOf, EMPTY_SET, formatAmount, formatBest, oddRun, setText } from '@/domain/evidence';
+import { longestRun, outdoorKind } from '@/domain/outings';
 import { describePlan, planItem } from '@/domain/today';
-import { confirm } from '@/lib/confirm';
+import { confirm, isRunRight } from '@/lib/confirm';
 import { useSession } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
 import { hush, say, useVoice } from '@/lib/voice';
@@ -27,11 +27,14 @@ import type { Mood, MoveName } from '@/mo/Mo';
 import { moodOf } from '@/mo/moves';
 
 export default function SessionScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, done } = useLocalSearchParams<{ id: string; done?: string }>();
   const { data, error, retry } = useSession(id);
+  // Finished while this screen was open, or a moment ago by the recorder, which says so.
+  const [going, setGoing] = useState(false);
+  if (data?.session && !data.session.finished_at && !going) setGoing(true);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
-  if (data.session.finished_at) return <SessionReview {...data} session={data.session} />;
+  if (data.session.finished_at) return <SessionReview {...data} session={data.session} justDone={going || !!done} />;
   // An exercise made on another phone may not have arrived here yet.
   const plan = data.session.plan.filter((item) => data.library.find(item.step_id));
   if (!plan.length) return <Screen onBack={goBack} title={data.session.title}><Text>The exercises of this session aren’t on this phone yet. Connect to the internet and open it again.</Text></Screen>;
@@ -172,7 +175,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
         ) : null}
         {pause ? <Rest key={pause.until} pause={pause} next={`${setName(step, item, done.length)}, ${formatAmount(step, item.amount)}`} onMore={() => setPause({ from: Date.now(), until: pause.until + MORE_REST * 1000, seconds: pause.seconds + MORE_REST })} onEnd={(seconds) => { setRested(seconds); setPause(null); }}>{done.length ? <Correct step={step} set={done.at(-1)!} /> : null}</Rest>
           : enough && extra !== step.id && !outdoor ? <Done step={step} item={item} set={done.at(-1)!} next={last ? null : session.plan[index + 1]!} library={library} onExtra={() => setExtra(step.id)} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} title={single(step) ? null : enough ? 'Extra set' : setName(step, item, done.length)} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor} onSave={save} />}
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} title={single(step) ? null : enough ? 'Extra set' : setName(step, item, done.length)} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor} longest={longestRun([...before, ...sets], library)} onSave={save} />}
       </Card>
 
       {done.length ? (
@@ -214,7 +217,7 @@ function setName(step: Exercise, item: PlanItem, done: number): string {
   return `Set ${Math.floor(done / (step.perSide ? 2 : 1)) + 1} of ${item.sets}${step.perSide ? `, ${done % 2 ? 'right' : 'left'} side` : ''}`;
 }
 
-function Entry({ step, item, previous, weight: startWeight, title, label, counted, quiet, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; title: string | null; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; onSave: (v: Numbers) => Promise<void> }) {
+function Entry({ step, item, previous, weight: startWeight, title, label, counted, quiet, longest, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; title: string | null; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; /** The longest run so far, in metres. */ longest: number; onSave: (v: Numbers) => Promise<void> }) {
   const long = step.measure === 'distance' && item.amount >= 1000;
   const [value, setValue] = useState(() => (step.measure === 'hold' ? 0 : step.measure === 'attempts' ? 0 : previous ? amountOf(step, previous) : item.amount));
   const [tries, setTries] = useState({ clean: 0, missed: 0 });
@@ -226,6 +229,7 @@ function Entry({ step, item, previous, weight: startWeight, title, label, counte
   const [typing, setTyping] = useState(false);
   const timed = step.measure === 'hold' && !single(step) && !typing;
   const save = async (values: Numbers) => {
+    if (!await isRunRight(oddRun(step, { metres: null, seconds: null, ...values }, longest))) return;
     setState('saving');
     try { await onSave(values); setState('idle'); } catch { setState('failed'); if (timed) setTyping(true); } // The time stays, ready to be saved again.
   };

@@ -3,7 +3,7 @@ import type { TrainingSet } from '@/db/repo';
 
 import { addDays, fromDay, weekOf, type Day } from './dates';
 import { amountOf, formatAmount } from './evidence';
-import { outdoorKind } from './outings';
+import { distanceText, wayOf } from './outings';
 import { trainedDays, type History } from './today';
 
 /** What someone asks to have counted, and over which days. */
@@ -85,7 +85,7 @@ export function countAnswer(question: CountQuestion, h: Pick<History, 'library' 
   const start = when === 'In total' ? 'So far' : when;
   const exact = asked(what, h);
   const kind = exact.length ? null : KINDS.find(([r]) => r.test(what))?.[1];
-  const wanted = kind ? h.library.all.filter((e) => outdoorKind(e) === kind) : exact;
+  const wanted = kind ? h.library.all.filter((e) => wayOf(e) === kind) : exact;
   const verb = kind ? { run: 'ran', walk: 'walked', ride: 'cycled', skate: 'skated' }[kind] : 'trained', none = `is saved${when === 'Today' ? ' yet' : ''}.`;
   const inDays = IN_DAYS.test(what);
   if (inDays || (OCCASIONS.test(what) && !exact.length)) {
@@ -104,7 +104,7 @@ export function countAnswer(question: CountQuestion, h: Pick<History, 'library' 
   if (!done.length) return { body: `${start} there’s no ${noun} saved${when === 'Today' ? ' yet' : ''}.`, exercise: exact[0]?.id ?? null };
   if (kind) {
     const metres = done.flatMap(mine).reduce((sum, s) => sum + (s.metres ?? 0), 0);
-    return { body: metres ? `${start} you ${verb} ${formatAmount({ measure: 'distance' }, metres)}.` : `${start} you ${verb}, but no distance is saved.`, exercise: null };
+    return { body: metres ? `${start} you ${verb} ${distanceText(metres)}.` : `${start} you ${verb}, but no distance is saved.`, exercise: null };
   }
   const count = (e: Exercise) => mine(e).reduce((sum, s) => sum + amountOf(e, s), 0);
   const total = done.every((e) => e.measure === 'reps') ? done.reduce((sum, e) => sum + count(e), 0) : null;

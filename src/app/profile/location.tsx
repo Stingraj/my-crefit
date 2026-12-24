@@ -5,15 +5,14 @@ import { useSetting } from '@/db/settings';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Screen, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
-import { useOutings } from '@/lib/outings';
+import { useShapes } from '@/lib/history';
 import { clearMapCache } from '@/map/cache';
 
 /** What happens with someone's location, and the switches for it. */
 export default function LocationScreen() {
   const [keep, setKeep] = useSetting('keepRoutes', true);
   const [map, setMap] = useSetting('mapBackground', true);
-  const { data } = useOutings();
-  const count = Object.keys(data?.shapes ?? {}).length;
+  const count = Object.keys(useShapes()).length;
   const remove = async () => {
     if (await confirm(`Delete ${count === 1 ? 'your saved route' : `all ${count} saved routes`}?`, 'The lines on the map and the charts drawn from them are deleted for good. Your distances, times and records stay.', 'Delete')) {
       await (await getRepo()).deleteRoutes();
