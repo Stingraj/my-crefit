@@ -80,7 +80,7 @@ async function runLog(browser) {
   await p.see('Start the Body Check');
   await p.page.goto(`${URL}/progress`); ok(await p.see('Nothing saved yet'), 'an empty history says so'); await p.shot('50-progress-empty');
   await p.page.goto(`${URL}/nowhere`); ok(await p.see('This page doesn’t exist'), 'an unknown link explains itself'); await p.shot('51-unknown');
-  await p.tap('Go to Today'); await p.tap('Log something'); await p.tap('Log a run');
+  await p.tap('Go to Today'); await p.tap('Log something'); await p.tap('Log past run');
   await p.fill('minutes', 22); await p.fill('distance', 2.9); await p.shot('52-run');
   await p.tap('Save this run');
   ok(await p.see('22 minutes, 2.9 km'), 'a run is saved with its time and distance'); await p.shot('53-run-saved');

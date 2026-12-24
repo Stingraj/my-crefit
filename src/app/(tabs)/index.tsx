@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LogSheet } from '@/components/LogSheet';
+import { RecordingCard } from '@/components/recording';
 import { Waiting } from '@/components/State';
 import { PlayButton, startPlan } from '@/components/workout';
 import { getRepo, useRepo } from '@/db';
@@ -84,7 +85,7 @@ export default function Today() {
           <Mo move={move} mood={mood} width={260} height={214} label={`${profile.coach_name}, your coach. Tap to play`} />
         </View>
 
-        {plan ? (
+        <RecordingCard otherwise={plan ? (
           <Press label={`${plan.title}. ${plan.detail}`} onPress={plan.go} face={theme.stage} edge={theme.accentEdge} round={radius.l} inner={styles.plan}>
             <View style={{ flex: 1, gap: 3 }}>
               <Text kind="label" tone="onStageSoft">{open ? 'Not finished yet' : advice.intensity === 'light' && advice.kind === 'train' ? 'Today, lighter after last night' : 'Today’s plan'}</Text>
@@ -93,7 +94,7 @@ export default function Today() {
             </View>
             <PlayButton />
           </Press>
-        ) : null}
+        ) : null} />
 
         <Card style={styles.rings}>
           <Rings size={138} rings={rings.map((r) => ({ key: r.key, value: r.part, color: theme.hue[r.topic].main }))} label={rings.map((r) => `${r.name}: ${r.value} of ${r.goal}`).join('. ')} />

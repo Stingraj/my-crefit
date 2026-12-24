@@ -44,7 +44,7 @@ Map, splits, elevation, renaming, sharing (Activity page). Runs counting towards
 | Auto-pause | Ten seconds within 7 m (run), 4 m (walk), 10 m (ride), 6 m (skate). Those ten seconds are taken back. Moving out of that circle resumes, from the moment you left |
 | Gap up to 60 seconds | Straight line, time counts |
 | Longer gap | Neither distance nor time counts, and the app says how long it was |
-| Pause | Movement isn't counted and positions aren't saved |
+| Pause | Movement isn't counted and positions aren't saved. After 15 minutes GPS goes off to save the battery, and Resume turns it on again (**my call**) |
 
 Everything is ordered by the time a position was measured. Android hands positions over in groups when the screen is locked, so one can arrive after a later button press.
 

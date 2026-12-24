@@ -88,7 +88,7 @@ export default function ProfileScreen() {
 
       {Platform.OS === 'web' ? null : (
         <Section title="Phone check" card>
-          <Row title="Test camera and GPS" detail="See whether this phone is ready for the next versions" onPress={() => router.push('/device-check')} last />
+          <Row title="Test camera and GPS" detail="See whether GPS works with the screen off" onPress={() => router.push('/device-check')} last />
         </Section>
       )}
     </Screen>

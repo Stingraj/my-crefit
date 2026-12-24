@@ -30,20 +30,23 @@ export function LogSheet({ open, onClose, history }: { open: boolean; onClose: (
     { icon: 'drop', topic: 'water', title: 'Water', go: () => setView('water') },
     { icon: 'moon', topic: 'sleep', title: 'Sleep', go: leave(() => router.push('/sleep')) },
     { icon: 'scale', topic: 'train', title: 'Weight', go: () => setView('weight') },
-    { icon: 'run', topic: 'train', title: 'A run', go: leave(run) },
+    { icon: 'run', topic: 'train', title: 'Past run', go: leave(run) },
     { icon: 'train', topic: 'train', title: 'Workout', go: leave(() => router.push('/train')) },
   ];
 
   return (
     <Sheet open={open} onClose={close} title={view === 'water' ? 'How much did you drink?' : view === 'weight' ? 'What do you weigh today?' : 'What do you want to log?'}>
       {view === 'menu' ? (
-        <View style={styles.grid}>
-          {items.map((item) => (
-            <Press key={item.title} label={`Log ${item.title.toLowerCase()}`} onPress={item.go} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} style={styles.cell} inner={styles.item}>
-              <Badge icon={item.icon} topic={item.topic} size={48} />
-              <Text kind="strong">{item.title}</Text>
-            </Press>
-          ))}
+        <View style={{ gap: space.l }}>
+          <Button icon="run" title="Record with GPS" onPress={leave(() => router.push('/record'))} />
+          <View style={styles.grid}>
+            {items.map((item) => (
+              <Press key={item.title} label={`Log ${item.title.toLowerCase()}`} onPress={item.go} face={theme.card} edge={theme.edge} border={theme.edge} round={radius.l} style={styles.cell} inner={styles.item}>
+                <Badge icon={item.icon} topic={item.topic} size={48} />
+                <Text kind="strong">{item.title}</Text>
+              </Press>
+            ))}
+          </View>
         </View>
       ) : view === 'water' ? (
         <View style={{ gap: space.s }}>

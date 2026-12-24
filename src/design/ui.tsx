@@ -173,6 +173,23 @@ export function Row({ title, detail, value, onPress, left, right, last }: { titl
   );
 }
 
+/** A line of a list with a switch. */
+export function Toggle({ title, detail, value, onChange, last }: { title: string; detail?: string; value: boolean; onChange: (value: boolean) => void; last?: boolean }) {
+  const theme = useTheme();
+  const still = useReducedMotion();
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: still ? (value ? 20 : 0) : withTiming(value ? 20 : 0, { duration: 160 }) }] }), [value, still]);
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={title} accessibilityHint={detail} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { bump('tick'); onChange(!value); }}
+      style={[styles.row, !last && { borderBottomWidth: line.hair, borderBottomColor: theme.track }]}>
+      <View style={styles.flex}>
+        <Text kind="strong">{title}</Text>
+        {detail ? <Text kind="small" tone="soft">{detail}</Text> : null}
+      </View>
+      <View style={[styles.switch, { backgroundColor: value ? theme.accent : theme.field }]}><Animated.View style={[styles.knob, slide]} /></View>
+    </Pressable>
+  );
+}
+
 /** Pick one or several answers. */
 export function Choice<T extends string | number>({ options, selected, onToggle, multi, columns = 1 }: {
   options: readonly { value: T; label: string; detail?: string }[]; selected: readonly T[]; onToggle: (value: T) => void; multi?: boolean; columns?: 1 | 2 | 3;
@@ -330,6 +347,8 @@ const styles = StyleSheet.create({
   list: { paddingVertical: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 60, paddingVertical: space.m },
   value: { textAlign: 'right', flexShrink: 0, maxWidth: '45%' },
+  switch: { width: 52, height: 32, borderRadius: radius.pill, padding: 3 },
+  knob: { width: 26, height: 26, borderRadius: radius.pill, backgroundColor: '#FFFFFF' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   choice: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 54, paddingHorizontal: space.l, paddingVertical: 10 },
   segments: { flexDirection: 'row', borderRadius: radius.pill, padding: 4 },

@@ -8,7 +8,7 @@ import { LADDERS, LEVELS } from '@/content/path';
 import { WORKOUTS, type Focus } from '@/content/workouts';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
-import { Chip, Chips, Press, Screen, Segments, Text } from '@/design/ui';
+import { Chip, Chips, Icon, Press, Screen, Segments, Text } from '@/design/ui';
 import { stageOf } from '@/domain/evidence';
 import { allProgress } from '@/domain/today';
 import { useHistory } from '@/lib/history';
@@ -32,6 +32,11 @@ export default function Train() {
       <Segments options={VIEWS} value={view} onChange={setView} />
       {view === 'workouts' ? (
         <>
+          <Press label="Record with GPS. Run, walk, ride or skate" onPress={() => router.push('/record')} face={theme.stage} edge={theme.accentEdge} round={radius.l} style={{ marginTop: space.l }} inner={styles.record}>
+            <Icon name="run" size={30} color={theme.accent} width={2.4} />
+            <View style={{ flex: 1 }}><Text kind="heading" tone="onStage">Record with GPS</Text><Text kind="label" tone="onStageSoft">Run, walk, ride or skate</Text></View>
+            <Icon name="next" size={20} color={theme.onStageSoft} />
+          </Press>
           <View style={{ marginTop: space.m }}><Chips>{FILTERS.map((f) => <Chip key={f} label={f} on={f === filter} onPress={() => setFilter(f)} />)}</Chips></View>
           <View style={{ gap: space.m, marginTop: space.m }}>{shown.map((def) => <WorkoutCard key={def.id} def={def} history={history} />)}</View>
           <Text kind="small" tone="soft" style={{ marginTop: space.l }}>Times and targets follow your level, equipment and last night’s sleep. Energy is an estimate from your weight.</Text>
@@ -63,6 +68,7 @@ export default function Train() {
 }
 
 const styles = StyleSheet.create({
+  record: { flexDirection: 'row', alignItems: 'center', gap: space.l, padding: space.l },
   ladder: { flexDirection: 'row', alignItems: 'center', gap: space.l, padding: space.m },
   picture: { width: 84, height: 84, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   levels: { flexDirection: 'row', gap: 3, marginVertical: 5 },
