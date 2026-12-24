@@ -18,7 +18,9 @@ const ACTS: Record<string, { move: MoveName; mood: Mood }> = {
 
 export default function Onboarding() {
   const theme = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Leaves room for the words below him on a short phone.
+  const tall = Math.min(350, Math.max(180, height - 450));
   const account = useAccount();
   const [step, setStep] = useState(-1);
   const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS);
@@ -35,9 +37,9 @@ export default function Onboarding() {
       }>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <Speech><Text kind="heading" center>Hi, I’m Mo. Let’s move.</Text></Speech>
-          <View style={{ alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: -gutter, alignSelf: 'stretch', height: 360, overflow: 'hidden' }}>
+          <View style={{ alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: -gutter, alignSelf: 'stretch', height: tall + 10, overflow: 'hidden' }}>
             <View style={{ position: 'absolute', bottom: -150, width: Math.min(width, 460), aspectRatio: 1, borderRadius: 400, backgroundColor: theme.sun }} />
-            <Mo move="wave" mood="joy" width={Math.min(width, 380)} height={350} label="Mo, an orange 3D character, waving. Tap to play" />
+            <Mo move="wave" mood="joy" width={Math.min(width, 380)} height={tall} label="Mo, an orange 3D character, waving. Tap to play" />
           </View>
           <View style={{ gap: space.s, marginTop: space.xl }}>
             <Text kind="title" center>Your coach for training, food and sleep</Text>
