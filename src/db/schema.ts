@@ -59,6 +59,12 @@ const MIGRATIONS: string[] = [
   CREATE TABLE videos (id TEXT PRIMARY KEY NOT NULL, step_id TEXT NOT NULL, day TEXT NOT NULL, file TEXT NOT NULL, created_at TEXT NOT NULL);
   CREATE INDEX videos_step ON videos(step_id, created_at);
   `,
+  `
+  -- Runs show where someone lives, so they stay on this phone. These two tables are never synced.
+  CREATE TABLE runs (id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, day TEXT NOT NULL, started_at TEXT NOT NULL, sample INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE run_points (run_id TEXT NOT NULL REFERENCES runs(id), seq INTEGER NOT NULL, t REAL NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, alt REAL,
+    PRIMARY KEY (run_id, seq)) WITHOUT ROWID;
+  `,
 ];
 
 /** Tables that sync, parents before children. */

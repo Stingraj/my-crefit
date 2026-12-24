@@ -2,8 +2,10 @@ import type { TestId } from '@/domain/bodyCheck';
 import type { Day } from '@/domain/dates';
 import { toDay } from '@/domain/dates';
 import type { SetEntry } from '@/domain/evidence';
+import type { RoutePoint } from '@/domain/route';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
+import { SAMPLE_RUN } from '@/content/sampleRun';
 
 import { SYNCED, type SyncedTable } from './schema';
 import type { Db, Row, Value } from './types';
@@ -24,6 +26,9 @@ export type TrainingSet = SetEntry & { id: string; session_id: string; position:
 export type Workout = { id: string; title: string; plan: PlanItem[] };
 export type Note = { id: string; step_id: string; day: Day; body: string };
 export type Video = { id: string; step_id: string; day: Day; file: string; created_at: string };
+/** One recorded run. A sample run is only for looking around and never counts as training. */
+export type Run = { id: string; title: string; day: Day; started_at: string; sample: boolean; points: RoutePoint[] };
+export const RUN_TITLE_LENGTH = 60;
 /** A finished session as it is typed in or corrected by hand. Sets without an id are new. */
 export type SessionDraft = { title: string; day: Day; minutes: number; sets: (Omit<TrainingSet, 'id' | 'session_id' | 'position' | 'day'> & { id?: string })[] };
 export type BodyCheck = { id: string; day: Day; finished_at: string | null; results: { test: TestId; value: number | null; pain: boolean }[] };
@@ -268,6 +273,43 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
     },
 
+    /** Runs and their routes. They never leave the phone unless the user exports or shares them. */
+    async run(id: string): Promise<Run | null> {
+      const [row] = await db.all<Omit<Run, 'sample' | 'points'> & { sample: number }>('SELECT * FROM runs WHERE id = ?', [id]);
+      return row ? { ...row, sample: row.sample === 1, points: await db.all<RoutePoint>('SELECT t, lat, lon, alt FROM run_points WHERE run_id = ? ORDER BY seq', [id]) } : null;
+    },
+    /** The made-up run. Makes it again when it was deleted. */
+    async openSampleRun(): Promise<string> {
+      let id = '';
+      await db.transaction(async (tx) => {
+        const [existing] = await tx.all<{ id: string }>('SELECT id FROM runs WHERE sample = 1 LIMIT 1', []);
+        id = existing?.id ?? tools.newId();
+        if (existing) return;
+        const started = new Date(now().getTime() - SAMPLE_RUN.points.at(-1)!.t * 1000);
+        await tx.run('INSERT INTO runs (id, title, day, started_at, sample) VALUES (?, ?, ?, ?, 1)', [id, SAMPLE_RUN.title, toDay(started), started.toISOString()]);
+        for (let from = 0; from < SAMPLE_RUN.points.length; from += 100) {
+          const part = SAMPLE_RUN.points.slice(from, from + 100);
+          await tx.run(`INSERT INTO run_points (run_id, seq, t, lat, lon, alt) VALUES ${part.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`,
+            part.flatMap((p, i) => [id, from + i, p.t, p.lat, p.lon, p.alt]));
+        }
+      });
+      changed();
+      return id;
+    },
+    async renameRun(id: string, title: string) {
+      const name = title.trim();
+      if (!name || name.length > RUN_TITLE_LENGTH) throw new Error(`A name needs 1 to ${RUN_TITLE_LENGTH} characters.`);
+      await db.run('UPDATE runs SET title = ? WHERE id = ?', [name, id]);
+      changed();
+    },
+    async deleteRun(id: string) {
+      await db.transaction(async (tx) => {
+        await tx.run('DELETE FROM run_points WHERE run_id = ?', [id]);
+        await tx.run('DELETE FROM runs WHERE id = ?', [id]);
+      });
+      changed();
+    },
+
     async water(day: Day): Promise<number> {
       const [row] = await db.all<{ ml: number | null }>('SELECT SUM(ml) AS ml FROM water_logs WHERE deleted_at IS NULL AND day = ?', [day]);
       return row?.ml ?? 0;
@@ -289,13 +331,17 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         if (table === 'exercises') { out[table] = await repo.ownExercises(); continue; } // Old sets still point to removed ones.
         out[table] = (await live<Record<string, unknown>>(table)).map(({ dirty: _dirty, deleted_at: _deleted, ...row }) => row);
       }
-      return { app: 'MOTION', exported_at: now().toISOString(), ...out };
+      const runs: (Run | null)[] = [];
+      for (const { id } of await db.all<{ id: string }>('SELECT id FROM runs ORDER BY started_at')) runs.push(await repo.run(id));
+      return { app: 'MOTION', exported_at: now().toISOString(), ...out, runs };
     },
     /** Removes all personal data from this phone. Does not touch the account. */
     async wipe() {
       await db.transaction(async (tx) => {
         for (const table of (Object.keys(SYNCED) as SyncedTable[]).reverse()) await tx.run(`DELETE FROM ${table}`);
         await tx.run('DELETE FROM videos');
+        await tx.run('DELETE FROM run_points');
+        await tx.run('DELETE FROM runs');
         await tx.run('DELETE FROM gps_check_points');
         await tx.run('DELETE FROM settings');
       });

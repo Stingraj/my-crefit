@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
+import { SAMPLE_RUN } from '@/content/sampleRun';
 import { bestOf, qualifyingDays } from '@/domain/evidence';
 import { sessionMinutes, sessionReview } from '@/domain/today';
 
@@ -225,5 +226,71 @@ describe('own exercises, workouts and notes', () => {
     expect(JSON.stringify(await repo.exportAll())).not.toContain('v1.mp4');
     await repo.wipe();
     expect(await repo.videos()).toEqual([]);
+  });
+});
+
+describe('runs', () => {
+  it('opens one sample run, also when asked twice at once', async () => {
+    const { repo } = await openTestDb();
+    const [a, b] = await Promise.all([repo.openSampleRun(), repo.openSampleRun()]);
+    expect(a).toBe(b);
+    expect(await repo.openSampleRun()).toBe(a);
+    const run = await repo.run(a);
+    expect(run).toMatchObject({ id: a, title: 'Morning run', day: '2026-03-04', sample: true });
+    expect(run!.points).toEqual(SAMPLE_RUN.points);
+  });
+
+  it('makes a fresh sample after the old one was renamed and deleted', async () => {
+    const { repo, db } = await openTestDb();
+    const old = await repo.openSampleRun();
+    await repo.renameRun(old, 'Mine');
+    await repo.deleteRun(old);
+    expect(await repo.run(old)).toBeNull();
+    expect(await db.all('SELECT * FROM run_points')).toEqual([]);
+    const fresh = await repo.openSampleRun();
+    expect(fresh).not.toBe(old);
+    expect(await repo.run(fresh)).toMatchObject({ title: 'Morning run' });
+  });
+
+  it('keeps a new name after the app is opened again, and refuses an empty or endless one', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.openSampleRun();
+    await repo.renameRun(id, '  Sunday loop ');
+    expect((await repo.run(await repo.openSampleRun()))!.title).toBe('Sunday loop');
+    await repo.renameRun(id, 'x'.repeat(60));
+    await expect(repo.renameRun(id, '   ')).rejects.toThrow();
+    await expect(repo.renameRun(id, 'x'.repeat(61))).rejects.toThrow();
+    expect((await repo.run(id))!.title).toBe('x'.repeat(60));
+  });
+
+  it('opens and deletes a run without points, and keeps points in order without heights', async () => {
+    const { repo, db } = await openTestDb();
+    await db.run("INSERT INTO runs (id, title, day, started_at, sample) VALUES ('r', 'Lost signal', '2026-03-01', '2026-03-01T06:00:00.000Z', 0)");
+    expect(await repo.run('r')).toMatchObject({ title: 'Lost signal', sample: false, points: [] });
+    await db.run("INSERT INTO run_points (run_id, seq, t, lat, lon, alt) VALUES ('r', 1, 3, 12.98, 77.59, NULL), ('r', 0, 0, 12.97, 77.59, NULL)");
+    expect((await repo.run('r'))!.points).toEqual([{ t: 0, lat: 12.97, lon: 77.59, alt: null }, { t: 3, lat: 12.98, lon: 77.59, alt: null }]);
+    await repo.deleteRun('r');
+    expect(await repo.run('r')).toBeNull();
+    expect(await repo.run('unknown')).toBeNull();
+  });
+
+  it('never counts the sample as training', async () => {
+    const { repo } = await openTestDb();
+    await repo.openSampleRun();
+    expect(await repo.sessions()).toEqual([]);
+    expect(await repo.sets()).toEqual([]);
+    expect(await repo.openSession()).toBeNull();
+  });
+
+  it('puts runs in the export and removes them on a wipe', async () => {
+    const { repo, db } = await openTestDb();
+    const id = await repo.openSampleRun();
+    const data = await repo.exportAll() as unknown as { runs: { id: string; points: unknown[] }[] };
+    expect(data.runs).toHaveLength(1);
+    expect(data.runs[0]).toMatchObject({ id, title: 'Morning run', sample: true });
+    expect(data.runs[0]!.points).toHaveLength(SAMPLE_RUN.points.length);
+    await repo.wipe();
+    expect(await db.all('SELECT * FROM runs')).toEqual([]);
+    expect(await db.all('SELECT * FROM run_points')).toEqual([]);
   });
 });

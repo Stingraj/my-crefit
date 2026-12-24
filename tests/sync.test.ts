@@ -115,7 +115,7 @@ describe('sync', () => {
     expect(await b.repo.water('2026-03-04')).toBe(1203);
   });
 
-  it('brings own exercises, targets, workouts and notes to a second phone, but not videos', async () => {
+  it('brings own exercises, targets, workouts and notes to a second phone, but not videos and runs', async () => {
     const server = fakeServer();
     const a = await phone(server);
     const b = await phone(server);
@@ -124,6 +124,7 @@ describe('sync', () => {
     await a.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
     await a.repo.saveNote(null, trick, 'Scoop');
     await a.repo.addVideo('v1', trick, 'v1.mp4');
+    const run = await a.repo.openSampleRun();
     await a.sync();
     await b.sync();
     expect(await b.repo.ownExercises()).toEqual(await a.repo.ownExercises());
@@ -131,7 +132,11 @@ describe('sync', () => {
     expect(await b.repo.workouts()).toEqual(await a.repo.workouts());
     expect(await b.repo.notes(trick)).toMatchObject([{ body: 'Scoop' }]);
     expect(await b.repo.videos()).toEqual([]);
-    expect(JSON.stringify([...SYNCED_TABLES].map((t) => [...server.table(t).values()]))).not.toContain('v1.mp4');
+    expect(await b.repo.run(run)).toBeNull();
+    const uploaded = JSON.stringify([...SYNCED_TABLES].map((t) => [...server.table(t).values()]));
+    expect(uploaded).not.toContain('v1.mp4');
+    expect(uploaded).not.toContain(run);
+    expect([...SYNCED_TABLES]).not.toContain('runs');
   });
 
   it('keeps working when a newer app version stores more than this one knows', async () => {
