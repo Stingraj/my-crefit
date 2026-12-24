@@ -64,6 +64,8 @@ Without this step the app works as a guest and says that accounts aren't connect
 
    Each person still has to turn AI answers on in their profile. Until then, Mo answers by fixed rules and nothing is sent anywhere.
 
+   With AI on, each question goes to Claude with the last messages and a summary of the person's training, food, sleep and health records. Their name and email are not added. Messages about pain, an emergency or self-harm, and the answers to them, are never sent. Anthropic bills you for each answer, one person can ask 40 questions a day, and the model needs 30 days of data retention at Anthropic.
+
 The publishable key is meant to be inside the app. Never put a secret key in this file: everything that starts with `EXPO_PUBLIC_` can be read by anyone who has the app.
 
 Supabase's built-in email service is only for testing. Before a public release, connect your own email provider there.

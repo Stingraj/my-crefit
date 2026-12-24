@@ -36,7 +36,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.0: the 
 | What | How |
 |---|---|
 | Mo on a real phone | He should move smoothly on Today and not make the phone hot. The browser test draws him without a graphics card, so it says nothing about speed |
-| AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records are then sent to Claude, but no places or routes |
+| AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records are then sent to Claude, but no places or routes, and no messages about pain or emergencies. Tested only against a stand-in for Claude |
 | Android app | Install the test build on a phone |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |

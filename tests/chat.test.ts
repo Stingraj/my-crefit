@@ -1,5 +1,5 @@
 import type { TrainingSet } from '@/db/repo';
-import { coachFacts, numbersAreKnown, reply, STARTERS, topicOf } from '@/domain/chat';
+import { coachFacts, numbersAreKnown, reply, shareable, STARTERS, topicOf } from '@/domain/chat';
 import type { History } from '@/domain/today';
 import { MOVES } from '@/mo/moves';
 
@@ -62,6 +62,16 @@ describe('coach chat', () => {
     const h = { profile: { ...SAVED_PROFILE, pain_areas: ['wrist', 'elbow', 'shoulder', 'back', 'hip', 'knee', 'ankle'] as History['profile']['pain_areas'] } };
     expect(['workout', undefined]).toContain(ask('I have 10 minutes', h).card?.kind);
     expect(ask('my knee hurts', h).body).toContain('is marked as painful');
+  });
+
+  it('keeps private messages, your name, and the answers to them away from the AI', () => {
+    const talk = (role: 'user' | 'coach', body: string) => ({ role, body });
+    const chat = [talk('user', 'how much water?'), talk('coach', 'Drink 2 litres.'), talk('user', 'hi'), talk('coach', ask('hi').body), talk('user', 'I want to die'), talk('coach', 'Please call 14416.'), talk('user', 'my knee hurts'), talk('coach', 'Rest your knee.'), talk('user', 'plan my week'), talk('coach', 'Here is your week.')];
+    expect(shareable(chat).map((m) => m.body)).toEqual(['how much water?', 'Drink 2 litres.', 'plan my week', 'Here is your week.']);
+    expect(ask('hi').body).toContain('Asha');
+    expect(shareable(chat.slice(0, 6)).map((m) => m.body)).toEqual(['how much water?', 'Drink 2 litres.']);
+    const long = Array.from({ length: 10 }, (_, i) => talk('user', `squat ${i}`));
+    expect(shareable(long).map((m) => m.body)).toEqual(long.slice(4).map((m) => m.body));
   });
 
   it('gives the AI facts without a name, and rejects made-up numbers', () => {

@@ -140,7 +140,7 @@ One main action. No wall of cards.
 | Ink | Indigo `#1A2148` | Indian dye colour; 14:1 contrast on the background |
 | Background | Cool paper `#F5F7FA`, night `#0E1330` | Light and dark from day one |
 | Accent | Turmeric `#F2B01E`, one accent only | Different from Strava orange and Nike black. Only for fills and lines, never for text on light, where contrast is too low |
-| Type | Anek | Made by an Indian type studio, open licence, and has matching Telugu and Devanagari versions for later |
+| Type | Bricolage Grotesque for headlines and numbers, Inter for text | Bold and easy to read at a glance, open licence |
 | Motion | Short, meaningful, respects "reduce motion" | No decoration that slows you down |
 
 The character earns details from **consistency and skills** (wristband, sash, skateboard, practice sword), never from weight or looks.
