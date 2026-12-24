@@ -2,19 +2,21 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Athlete } from '@/athlete/Athlete';
 import { Stopwatch } from '@/components/Stopwatch';
 import { getRepo } from '@/db';
 import { getSetting, setSetting } from '@/db/settings';
-import { space } from '@/design/tokens';
-import { Button, Choice, goBack, Screen, Stepper, Stroke, Text } from '@/design/ui';
+import { useTheme } from '@/design/theme';
+import { radius, space } from '@/design/tokens';
+import { Button, Card, Choice, goBack, Screen, Stepper, Stroke, Text } from '@/design/ui';
 import { TESTS, type Result, type TestId } from '@/domain/bodyCheck';
 import { confirm } from '@/lib/confirm';
+import { Mo } from '@/mo/Mo';
 
 type Draft = { step: number; results: Result[] };
 const DRAFT = 'body_check_draft';
 
 export default function BodyCheckFlow() {
+  const theme = useTheme();
   // Answers are kept while you go, so a phone call does not cost you the test.
   const [draft, setDraft] = useState<Draft>(() => getSetting<Draft>(DRAFT, { step: -1, results: [] }));
   const [saving, setSaving] = useState(false);
@@ -43,13 +45,13 @@ export default function BodyCheckFlow() {
   if (draft.step < 0) {
     return (
       <Screen onBack={goBack} title="Body Check" footer={<Button title="Start the first test" onPress={() => keep({ step: 0, results: [] })} />}>
-        <View style={{ alignItems: 'center', marginVertical: space.l }}><Athlete move="overheadSquat" height={190} label="The athlete doing an overhead squat" /></View>
-        <View style={{ gap: space.m }}>
+        <View style={{ alignItems: 'center', marginVertical: space.l, borderRadius: radius.l, overflow: 'hidden', backgroundColor: theme.sun }}><Mo move="overheadSquat" mood="focus" width={280} height={220} label="Mo doing an overhead squat" /></View>
+        <Card style={{ gap: space.m }}>
           <Text>Eleven short tests of strength, balance and movement. They take about eight minutes, plus an optional kilometre outside.</Text>
           <Text>You do each test and enter the result yourself. I turn it into a starting level for eight areas and find the two that hold you back most.</Text>
           <Text>Warm up for a few minutes first. Clear some floor space, and stay near a wall for balance.</Text>
           <Text tone="soft">This is a training guide, not a medical test. It never scores how you look. Stop any test that hurts.</Text>
-        </View>
+        </Card>
       </Screen>
     );
   }
@@ -64,6 +66,7 @@ export default function BodyCheckFlow() {
 function TestScreen({ index, previous, saving, failed, onAnswer, onBack, onLeave }: {
   index: number; previous?: Result; saving: boolean; failed: boolean; onAnswer: (r: Result) => void; onBack: () => void; onLeave: () => void;
 }) {
+  const theme = useTheme();
   const test = TESTS[index]!;
   const start: Record<string, number | null> = { choice: null, seconds: 0, reps: 0, time: 420, many: 0 };
   const [value, setValue] = useState<number | null>(previous?.value ?? start[test.input] ?? null);
@@ -83,7 +86,7 @@ function TestScreen({ index, previous, saving, failed, onAnswer, onBack, onLeave
         </>
       }>
       <Stroke value={(index + 1) / TESTS.length} label={`Test ${index + 1} of ${TESTS.length}`} />
-      <View style={{ alignItems: 'center', marginTop: space.m }}><Athlete move={test.move} height={test.input === 'choice' ? 130 : 160} label={`The athlete showing: ${test.title}`} /></View>
+      <View style={{ alignItems: 'center', marginTop: space.m, borderRadius: radius.l, overflow: 'hidden', backgroundColor: theme.sun }}><Mo move={test.move} mood="focus" width={280} height={test.input === 'choice' ? 150 : 180} label={`Mo showing: ${test.title}`} /></View>
       <Text kind="title" style={{ marginTop: space.m }}>{test.title}</Text>
       <Text style={{ marginTop: space.xs, marginBottom: space.l }}>{test.how}{test.cues.length ? ` ${test.cues.join('. ')}.` : ''}</Text>
 

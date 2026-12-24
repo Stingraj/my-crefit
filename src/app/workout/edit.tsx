@@ -3,17 +3,17 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { Thumb } from '@/components/Hero';
 import { NumberField } from '@/components/NumberField';
 import { Waiting } from '@/components/State';
 import type { Library } from '@/content/library';
 import { getRepo, useRepo, type PlanItem, type Workout } from '@/db';
-import { useTheme } from '@/design/theme';
-import { line, space } from '@/design/tokens';
-import { Button, Field, goBack, IconButton, Screen, Text } from '@/design/ui';
+import { space } from '@/design/tokens';
+import { Button, Card, Field, goBack, IconButton, Screen, Text } from '@/design/ui';
 import { planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useLeaveForm } from '@/lib/leave';
-import { readLibrary } from '@/lib/library';
+import { readLibrary } from '@/lib/history';
 
 export default function EditWorkout() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -24,7 +24,6 @@ export default function EditWorkout() {
 }
 
 function Editor({ workout, library }: { workout: Workout | null; library: Library }) {
-  const theme = useTheme();
   const [title, setTitle] = useState(workout?.title ?? '');
   const [plan, setPlan] = useState<PlanItem[]>(() => (workout?.plan ?? []).filter((p) => library.find(p.step_id)));
   const [picking, setPicking] = useState(false);
@@ -58,15 +57,16 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
         </>
       }>
       <View style={{ marginTop: space.s }}><Field label="Name" value={title} onChangeText={setTitle} maxLength={60} placeholder="Morning strength" /></View>
-      <View style={{ marginTop: space.l }}>
+      <View style={{ marginTop: space.l, gap: space.m }}>
         {plan.map((item, i) => {
           const e = library.find(item.step_id)!;
           const big = e.measure === 'hold' ? e.rule.amount >= 600 : e.measure === 'distance' && e.rule.amount >= 1000;
           const size = !big ? 1 : e.measure === 'hold' ? 60 : 1000;
           const unit = e.measure === 'reps' ? 'reps' : e.measure === 'hold' ? (big ? 'minutes' : 'seconds') : big ? 'km' : 'metres';
           return (
-            <View key={item.step_id} style={[styles.item, { borderBottomColor: theme.track }]}>
+            <Card key={item.step_id} style={{ gap: space.m }}>
               <View style={styles.head}>
+                <Thumb move={e.move} />
                 <Text kind="heading" style={{ flex: 1 }}>{e.title}</Text>
                 {i > 0 ? <IconButton icon="up" label={`Move ${e.title} up`} onPress={() => move(i)} /> : null}
                 <IconButton icon="close" label={`Remove ${e.title}`} onPress={() => setPlan(plan.filter((_, n) => n !== i))} />
@@ -78,19 +78,18 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
                   {item.sets > 1 || item.rest ? <NumberField whole label={`${e.title}, rest`} unit="seconds rest" value={item.rest} max={1800} onChange={(rest) => change(i, { rest })} /> : null}
                 </View>
               )}
-            </View>
+            </Card>
           );
         })}
       </View>
       {plan.length ? null : <Text tone="soft">Add the exercises in the order you want to do them.</Text>}
-      <Button kind="quiet" style={{ marginTop: space.l }} title="Add an exercise" onPress={() => setPicking(true)} />
+      <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title="Add an exercise" onPress={() => setPicking(true)} />
       {workout ? <Button kind="danger" style={{ marginTop: space.s }} title="Delete workout" onPress={() => void remove()} /> : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  item: { paddingVertical: space.m, borderBottomWidth: line.hair, gap: space.s },
-  head: { flexDirection: 'row', alignItems: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: space.m },
 });

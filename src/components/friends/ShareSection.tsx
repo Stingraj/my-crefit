@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { getRepo, useRepo, type ShareState } from '@/db';
 import { space } from '@/design/tokens';
-import { Button, Section, Text } from '@/design/ui';
+import { Button, Card, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
 import { useAccount } from '@/sync/account';
 
@@ -29,11 +29,13 @@ export function ShareSection({ id }: { id: string }) {
   };
   return (
     <Section title="Friends">
-      <Text tone="soft" accessibilityLiveRegion="polite">{SAYS[state]}</Text>
-      {failed ? <Text kind="small" tone="error" accessibilityLiveRegion="assertive">Sharing didn’t stop. Try again.</Text> : null}
-      {state === 'shared' ? <Button kind="quiet" style={{ marginTop: space.m }} title="See kudos and comments" onPress={() => router.push(`/friends/activity/${id}`)} /> : null}
-      {state === 'shared' || state === 'sharing' ? <Button kind="text" title="Stop sharing" onPress={() => void stop()} />
-        : <Button kind="quiet" style={{ marginTop: space.m }} title="Share with followers" onPress={() => router.push(`/friends/share/${id}`)} />}
+      <Card>
+        <Text tone="soft" accessibilityLiveRegion="polite">{SAYS[state]}</Text>
+        {failed ? <Text kind="small" tone="error" accessibilityLiveRegion="assertive">Sharing didn’t stop. Try again.</Text> : null}
+        {state === 'shared' ? <Button kind="quiet" style={{ marginTop: space.m }} title="See kudos and comments" onPress={() => router.push(`/friends/activity/${id}`)} /> : null}
+        {state === 'shared' || state === 'sharing' ? <Button kind="text" title="Stop sharing" onPress={() => void stop()} />
+          : <Button kind="quiet" style={{ marginTop: space.m }} icon="friends" title="Share with followers" onPress={() => router.push(`/friends/share/${id}`)} />}
+      </Card>
     </Section>
   );
 }

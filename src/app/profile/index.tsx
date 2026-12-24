@@ -1,21 +1,31 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { DIETS, EQUIPMENT, EXPERIENCE, GOALS, labelOf, PARTS } from '@/components/questions';
 import { Waiting } from '@/components/State';
 import { getRepo, useRepo } from '@/db';
 import { useSetting } from '@/db/settings';
-import { Button, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { useTheme } from '@/design/theme';
+import { space } from '@/design/tokens';
+import { Button, Card, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { FOOD_GOALS } from '@/domain/food';
+import { sayLength, sayTime } from '@/domain/sleep';
+import { aiReady } from '@/lib/ai';
 import { confirm } from '@/lib/confirm';
 import { shareExport } from '@/lib/export';
+import { MoFace } from '@/mo/Mo';
 import { useAccount } from '@/sync/account';
 
 const LOOKS = [{ value: 'system', label: 'Same as my phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }];
 const list = (items: string[], none: string) => items.join(', ') || none;
 
 export default function ProfileScreen() {
-  const { data: profile, error, retry } = useRepo((repo) => repo.profile());
+  const theme = useTheme();
+  const { data, error, retry } = useRepo(async (repo) => ({ profile: await repo.profile(), weight: (await repo.weights()).at(-1) ?? null }));
+  const profile = data?.profile;
+  const [ai, setAi] = useSetting('ai_coach', false);
+  const [asking, setAsking] = useState<'idle' | 'busy' | 'missing'>('idle');
   const account = useAccount();
   const [look, setLook] = useSetting('appearance', 'system');
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -26,26 +36,46 @@ export default function ProfileScreen() {
     try { await shareExport(await (await getRepo()).exportAll()); setExporting('idle'); } catch { setExporting('failed'); }
   };
   const wipe = async () => {
-    if (await confirm('Delete everything on this phone?', 'Your profile, Body Checks, training, own exercises, notes, videos and routes are deleted. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
+    if (await confirm('Delete everything on this phone?', 'Your profile, training, own exercises, notes, videos, routes, food, sleep, weight, water and chat are deleted, also a run or skate you are recording right now. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
   };
   const signedIn = !!account.email;
+  const turnAi = async (on: boolean) => {
+    if (!on) { setAi(false); setAsking('idle'); return; }
+    if (!await confirm('Turn on AI answers?', 'When you ask something, your question, your last messages and your training, food, sleep and health records are sent to Anthropic’s Claude to write the answer. Your name and email are not sent. Your chat stays in your account.', 'Turn on')) return;
+    setAsking('busy');
+    const ready = await aiReady();
+    setAsking(ready ? 'idle' : 'missing');
+    if (ready) setAi(true);
+  };
 
   return (
     <Screen onBack={goBack} title={profile.name}>
-      <Row title={signedIn ? 'Account' : 'Back up your training'} detail={signedIn ? account.email! : account.available ? 'Create an account to keep your data safe' : 'Accounts aren’t connected in this build'} onPress={() => router.push('/account')} last />
+      <Card style={{ paddingVertical: 4 }}><Row title={signedIn ? 'Account' : 'Back up your training'} detail={signedIn ? account.email! : account.available ? 'Create an account to keep your data safe' : 'Accounts aren’t connected in this build'} onPress={() => router.push('/account')} last /></Card>
 
-      <Section title="About you">
+      <Section title="About you" card>
         <Row title="Name" value={profile.name} onPress={() => router.push('/profile/name')} />
         <Row title="Goals" detail={list(profile.goals.map((g) => labelOf(GOALS, g)), 'None chosen')} onPress={() => router.push('/profile/goals')} />
         <Row title="Experience" detail={labelOf(EXPERIENCE, profile.experience)} onPress={() => router.push('/profile/experience')} />
         <Row title="Training time" detail={`${profile.minutes_per_day} minutes, ${profile.days_per_week} ${profile.days_per_week === 1 ? 'day' : 'days'} a week`} onPress={() => router.push('/profile/time')} />
         <Row title="Equipment" detail={list(profile.equipment.map((e) => labelOf(EQUIPMENT, e)), 'Body only')} onPress={() => router.push('/profile/equipment')} />
+        <Row title="Body and weight goal" detail={[profile.height_cm ? `${profile.height_cm} cm` : null, data!.weight ? `${data!.weight.kg} kg` : null, labelOf(FOOD_GOALS, profile.food_goal)].filter(Boolean).join(', ')} onPress={() => router.push('/profile/body')} />
+        <Row title="Sleep" detail={`${sayLength(profile.sleep_goal_min)} a night, up at ${sayTime(profile.wake_time)}`} onPress={() => router.push('/sleep')} />
         <Row title="Food" detail={`${labelOf(DIETS, profile.diet)}, ${profile.food_budget_inr ? `₹${profile.food_budget_inr} a day` : 'no budget set'}`} onPress={() => router.push('/profile/food')} />
         <Row title="Water target" detail={`${profile.water_target_ml.toLocaleString('en-IN')} ml a day`} onPress={() => router.push('/profile/water')} />
         <Row title="Pain and health" detail={list([...profile.pain_areas.map((p) => labelOf(PARTS, p)), ...(profile.medical_flag ? ['Light work only'] : [])], 'Nothing marked')} onPress={() => router.push('/profile/safety')} last />
       </Section>
 
-      <Section title="Privacy">
+      <Section title="Your coach">
+        <Card style={{ paddingVertical: 4 }}><Row title="Name" value={profile.coach_name} left={<MoFace size={40} background={theme.sun} />} last onPress={() => router.push('/profile/coach')} /></Card>
+        <View style={{ marginTop: space.m, gap: space.s }}>
+          <Text kind="strong">How should {profile.coach_name} answer?</Text>
+          {signedIn ? <Choice options={[{ value: 'rules', label: 'Fixed rules', detail: 'From your own records. Works offline, and nothing is sent anywhere.' }, { value: 'ai', label: 'With AI', detail: 'Freer answers, up to 40 questions a day. Your records are sent to Claude.' }]} selected={[ai ? 'ai' : 'rules']} onToggle={(v) => void turnAi(v === 'ai')} />
+            : <Text tone="soft">Fixed rules, from your own records. AI answers need an account.</Text>}
+          {asking === 'busy' ? <Text kind="small" tone="soft" accessibilityLiveRegion="polite">Checking the server…</Text> : asking === 'missing' ? <Text kind="small" tone="error" accessibilityLiveRegion="polite">AI answers couldn’t be reached. The server may not be set up for them yet, or you’re offline.</Text> : null}
+        </View>
+      </Section>
+
+      <Section title="Privacy" card>
         <Row title="Location and routes" detail="What GPS records and what the map loads" onPress={() => router.push('/profile/location')} last />
       </Section>
 
@@ -61,7 +91,7 @@ export default function ProfileScreen() {
       </Section>
 
       {Platform.OS === 'web' ? null : (
-        <Section title="Phone check">
+        <Section title="Phone check" card>
           <Row title="Test camera and GPS" detail="See whether this phone can count reps and record with the screen locked" onPress={() => router.push('/device-check')} last />
         </Section>
       )}

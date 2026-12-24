@@ -95,6 +95,22 @@ describe('who sees an activity', () => {
     expect(await ravi.social.activity(activity)).toMatchObject({ title: 'Push day', day: '2026-03-04', minutes: 42, results: RESULTS, person: { username: asha.username, name: 'Asha' } });
   });
 
+  it('never shows food, sleep, weight or chats, not even to an approved follower', async () => {
+    const [asha, ravi] = await members('Asha', 'Ravi');
+    await connect(ravi, asha);
+    await trainAndShare(asha);
+    const day = '2026-03-04';
+    const hidden = {
+      sleep_logs: { day, bed_time: '23:00', wake_time: '07:00', quality: 3 }, meal_logs: { day, meal: 'lunch', name: 'Dal and rice', kcal: 420 },
+      weight_logs: { day, kg: 62 }, chat_messages: { role: 'user', body: 'My knee hurts' },
+    };
+    for (const [table, row] of Object.entries(hidden)) {
+      expect((await asha.client.from(table).insert({ id: crypto.randomUUID(), ...stamp(), ...row })).error).toBeNull();
+      expect((await asha.client.from(table).select('id')).data).toHaveLength(1);
+      expect((await ravi.client.from(table).select('id').eq('user_id', asha.id)).data).toEqual([]);
+    }
+  });
+
   it('hides an activity from followers until it is shared', async () => {
     const [asha, ravi] = await members('Asha', 'Ravi');
     await connect(ravi, asha);

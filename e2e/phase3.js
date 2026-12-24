@@ -12,9 +12,9 @@ async function runner(browser) {
   await p.page.clock.install();
   await p.page.addInitScript(fakeGps);
   await p.page.goto(URL, { timeout: 180000 });
-  await p.see('Train your body. Master your skills.', 120000);
+  await p.see('Hi, I’m Mo. Let’s move.', 120000);
   await onboard(p);
-  await p.see('I don’t know your level yet');
+  await p.see('Start the Body Check');
   p.gps = (values) => p.page.evaluate((v) => { Object.assign(window.gps, v); }, values);
   p.distance = async () => Number(((await p.page.getByLabel(/^\d+\.\d+ kilometres$/).filter({ visible: true }).last().getAttribute('aria-label')) ?? '').split(' ')[0]);
   /** Jumps ahead and waits until all positions in between are saved. */
@@ -47,8 +47,8 @@ async function runs(browser) {
   await p.gps({ signal: false }); await p.ahead(120); ok(await p.see(/No GPS signal/), 'a lost signal is said openly'); await p.gps({ signal: true });
   await p.ahead(860); const far = await p.distance(); const real = await p.real() - skipped; ok(near(far / real, 1, 0.03), `the whole run is right within 3% (${far} of ${real.toFixed(2)} km)`); await p.shot('85-far');
   await p.tap('Go back. Recording goes on'); ok(await p.see('Back to your run'), 'Today leads back to the open run'); await p.shot('86-today-open');
-  await p.tap('Back to your run'); await p.tap('Pause'); await p.tap('Finish run');
-  ok(await p.see('Run saved'), 'the run is saved'); ok(await p.see('Each kilometre') && await p.see(/GPS had no signal for 2:/), 'it has kilometre times and mentions the lost signal'); await p.shot('87-review', true);
+  await p.tap(/^Back to your run/); await p.tap('Pause'); await p.tap('Finish run');
+  ok(await p.see('Run saved'), 'the run is saved'); ok(await p.see('Each kilometre') && await p.see(/^For 2:.*GPS had no signal or you moved faster/), 'it has kilometre times and mentions the lost signal'); await p.shot('87-review', true);
   ok(await p.watching() === 0, 'the phone stops measuring after the run');
   await p.tap('Done');
 
@@ -58,7 +58,7 @@ async function runs(browser) {
   await p.tap('Edit this session'); await p.page.waitForTimeout(400); await p.shot('89-edit'); await p.fill('Name', 'Lake loop'); await p.tap('Save changes'); ok(await p.see(/^Lake loop, today/) && await p.see('Each kilometre'), 'renaming a run keeps its kilometre times');
   await p.tap('Delete only the route'); await p.page.waitForTimeout(600); ok(!(await p.page.getByLabel(/^Map of your run/).filter({ visible: true }).count()) && await p.see('Each kilometre'), 'a route can be deleted without the run');
   await p.tap('Done');
-  await p.tab('Train'); await p.tap(/^Running/); ok(await p.see('Records') && await p.see('Latest runs') && await p.see('Longest run'), 'Running shows records and earlier runs'); await p.shot('90-running', true);
+  await p.tab('Train'); await p.tap('Exercises', 'radio'); await p.tap(/^Running\. /); ok(await p.see('Records') && await p.see('Latest runs') && await p.see('Longest run'), 'Running shows records and earlier runs'); await p.shot('90-running', true);
   await p.tap('Go back'); await p.tab('Progress'); await p.tap('Month', 'radio'); ok(await p.see('Running pace'), 'runs count in Progress');
 }
 
@@ -73,11 +73,15 @@ async function trouble(browser) {
   await p.tab('Today'); await p.tap('Start a run'); await p.go('Start run'); await p.gps({ speed: 0 }); await p.ahead(60);
   await p.tap('Pause'); await p.go('Resume'); await p.gps({ speed: 3 }); await p.ahead(400); const before = await p.distance(); ok(before > 1, `running before the app closes (${before})`);
   await p.page.goto(URL); ok(await p.see('Back to your run', 20000), 'an interrupted run is still there after a restart');
-  await p.tap('Back to your run'); ok(await p.see(/Recording stopped at .*because your phone closed MOTION/), 'the app says when recording stopped');
+  await p.tap(/^Back to your run/); ok(await p.see(/Recording stopped at .*because your phone closed MOTION/), 'the app says when recording stopped');
   ok(await p.page.getByRole('img', { name: 'Map of your run so far' }).locator('path[d*="L"]').waitFor({ timeout: 15000 }).then(() => true, () => false), 'the route so far is drawn after an interruption'); await p.shot('92-stopped');
   ok(near(await p.distance(), before, 0.03), 'the distance up to then is kept');
   await p.go('Resume'); await p.gps({ speed: 3 }); await p.ahead(200); const after = await p.distance(); const more = await p.real(); ok(near(after, before + more, 0.05), `the run goes on after a restart (${after} of ${(before + more).toFixed(2)} km)`);
-  await p.tap('Pause'); await p.tap('Finish run'); ok(await p.see('How did it feel?'), 'and is saved as one run'); await p.tap('Done');
+  await p.gps({ speed: 15 }); await p.ahead(120); ok(await p.see(/^Too fast for a run/), 'a car ride is noticed'); await p.shot('92-too-fast');
+  await p.ahead(300); await p.gps({ speed: 0 }); await p.ahead(60); const parked = await p.distance(); ok(near(parked, after, 0.12), `six kilometres in a car are not counted (${parked} km)`);
+  await p.gps({ allowed: false }); await p.page.clock.runFor(5000); ok(await p.see(/may no longer use your location/), 'a permission taken away in the middle of a run is said openly'); await p.shot('92-blocked');
+  await p.tap('Pause'); await p.tap('Resume'); ok(await p.see(/GPS didn’t start again/), 'and going on without it is refused'); await p.gps({ allowed: true });
+  await p.tap('Finish run'); ok(await p.see('How did it feel?'), 'and is saved as one run'); await p.tap('Done');
   await p.tap('Start a run'); await p.see(/GPS is ready/); await p.tap('Easy run', 'radio'); await p.gps({ speed: 0 }); await p.go('Start run'); await p.ahead(120); await p.tap('Pause'); await p.tap('Finish run');
   ok(await p.see('Start a run'), 'a run without distance is not saved as if it had one');
 
@@ -85,7 +89,7 @@ async function trouble(browser) {
   await p.tap('Save the route of new runs and skates', 'checkbox'); await p.tap('Delete this route'); ok(await p.see('No route is saved on this phone.'), 'all routes can be deleted');
   await p.tap('Go back'); await p.tap('Go back');
   await p.tap('Start a run'); await p.see(/GPS is ready/); await p.tap('Easy run', 'radio'); await p.go('Start run'); await p.gps({ speed: 3 }); await p.ahead(400); await p.tap('Pause'); await p.tap('Finish run');
-  ok(await p.see(/kilometres/) && !(await p.page.getByLabel(/^Map of your run/).filter({ visible: true }).count()), 'with routes switched off, only the numbers are saved');
+  ok(await p.see('Distance') && !(await p.page.getByLabel(/^Map of your run/).filter({ visible: true }).count()), 'with routes switched off, only the numbers are saved');
 }
 
 /** A skate with tricks, and a run started from a guided session. */
@@ -100,10 +104,10 @@ async function skate(browser) {
   await p.tap(/^Trick: /); await p.fill('Search', 'heel'); ok(!(await p.page.getByRole('button', { name: /^Push-up/ }).filter({ visible: true }).count()), 'only tricks can be chosen'); await p.tap(/^Heelflip/); await p.tap('Missed'); ok(await p.see('0 of 1 clean'), 'another trick has its own count');
   await p.gps({ speed: 7 }); await p.ahead(60); await p.shot('94-skate');
   await p.tap('Pause'); await p.shot('95-skate-paused'); await p.tap('Finish skate'); ok(await p.see('Skate saved') || await p.see(/new best/), 'the skate is saved'); ok(await p.see('Top speed') && await p.see('Heelflip'), 'with its speed and tricks'); await p.shot('96-skate-review', true); await p.tap('Done');
-  await p.tab('Train'); await p.tap(/^Skating/); ok(await p.see('Longest distance') && await p.see(/3 of 6 clean/), 'Skating shows the session'); await p.shot('97-skating', true); await p.tap('Go back');
+  await p.tab('Train'); await p.tap('Exercises', 'radio'); await p.tap(/^Skating\. /); ok(await p.see('Longest distance') && await p.see(/3 of 6 clean/), 'Skating shows the session'); await p.shot('97-skating', true); await p.tap('Go back');
 
-  await p.tap(/^Running/); await p.tap(/^Easy run/); await p.tap(/^Practise/); await p.tap('Record it with GPS'); await p.see(/GPS is ready/); await p.shot('98-guided'); await p.go('Start run'); await p.gps({ speed: 3 }); await p.ahead(1100); await p.tap('Pause'); await p.tap('Finish run');
-  ok(await p.see('Finish session'), 'a run recorded in a guided session returns to it'); await p.shot('99-player'); await p.tap('Finish session'); ok(await p.see('How did it feel?') && await p.see('kilometres'), 'and belongs to that session');
+  await p.tap(/^Running\. /); await p.tap(/^Easy run/); await p.tap(/^Practise/); await p.tap('Record it with GPS'); await p.see(/GPS is ready/); await p.shot('98-guided'); await p.go('Start run'); await p.gps({ speed: 3 }); await p.ahead(1100); await p.tap('Pause'); await p.tap('Finish run');
+  ok(await p.see('Finish session'), 'a run recorded in a guided session returns to it'); await p.shot('99-player'); await p.tap('Finish session'); ok(await p.see('How did it feel?') && await p.see('Distance'), 'and belongs to that session');
 }
 
 const parts = { run: runs, trouble, skate };

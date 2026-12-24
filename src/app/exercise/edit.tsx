@@ -49,7 +49,7 @@ function Form({ id, start, used }: { id: string | null; start: Draft; used: bool
   const remove = async () => {
     if (!await confirm(`Remove ${draft.title}?`, 'You can’t choose it any more. Everything you recorded with it stays in your history.', 'Remove')) return;
     await (await getRepo()).deleteExercise(id!);
-    router.dismissTo(draft.is_skill ? '/skills' : '/train');
+    router.dismissTo({ pathname: '/train', params: { view: draft.is_skill ? 'skills' : 'exercises' } });
   };
 
   return (

@@ -1,13 +1,13 @@
 import type { Repo } from '@/db/repo';
 import { shareOf, type SharedCopy } from '@/domain/share';
 
-import { readLibrary } from './library';
+import { loadLibrary } from './library';
 
 /** What followers would see of a finished session. Null when there is no such session. */
 export async function previewShare(repo: Repo, id: string): Promise<SharedCopy | null> {
   const session = await repo.session(id);
   if (!session?.finished_at) return null;
-  return shareOf(session, await repo.sets(), await readLibrary(repo));
+  return shareOf(session, await repo.sets(), await loadLibrary(repo));
 }
 
 /** Shares one finished session with approved followers. It goes out with the next sync. */

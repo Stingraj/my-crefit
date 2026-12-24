@@ -30,8 +30,10 @@ export async function ask(): Promise<Access> {
 const has = (task: string) => Location.hasStartedLocationUpdatesAsync(task).catch(() => false);
 export const isMeasuring = () => has(TRACK);
 
-/** Starts measuring, or puts Android's tracking notification back when it already runs. */
+/** Starts measuring, or puts Android's tracking notification back when it already runs. Fails when the phone wouldn't give any position. */
 export async function begin(kind: Kind) {
+  const now = await access();
+  if (now !== 'ok') throw new Error(`No location: ${now}`);
   if (await has(GPS_CHECK)) await Location.stopLocationUpdatesAsync(GPS_CHECK).catch(() => undefined);
   await Location.startLocationUpdatesAsync(TRACK, {
     accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0,
@@ -40,7 +42,7 @@ export async function begin(kind: Kind) {
     ...(Platform.OS === 'android' && { deferredUpdatesInterval: 10_000 }),
     activityType: kind === 'run' ? Location.ActivityType.Fitness : Location.ActivityType.OtherNavigation,
     pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true,
-    foregroundService: { notificationTitle: `MOTION is recording your ${kind}`, notificationBody: 'Open the app to pause or finish.', notificationColor: '#1A2148', killServiceOnDestroy: false },
+    foregroundService: { notificationTitle: `MOTION is recording your ${kind}`, notificationBody: 'Open the app to pause or finish.', notificationColor: '#FF5A1F', killServiceOnDestroy: false },
   });
 }
 

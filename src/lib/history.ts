@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { useRepo } from '@/db';
+import { STANDARD } from '@/content/library';
+import { useRepo, type Repo } from '@/db';
+import { shareRead } from '@/db/changes';
 import { toDay } from '@/domain/dates';
 import type { History } from '@/domain/today';
 
-import { readLibrary } from './library';
+import { loadLibrary } from './library';
 
 /** Today's date, updated when the app comes back after midnight. */
 export function useToday(): string {
@@ -19,13 +21,31 @@ export function useToday(): string {
   return day;
 }
 
+/** Built-in exercises together with the user's own exercises and targets. */
+export const readLibrary = shareRead(loadLibrary);
+
+const readRecords = shareRead(async (repo: Repo): Promise<Omit<History, 'today'> | null> => {
+  const profile = await repo.profile();
+  if (!profile) return null;
+  const [checks, sessions, sets, library, nights, meals, weights, water] = await Promise.all([
+    repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(),
+  ]);
+  return { profile, checks, sessions, sets, library, nights, meals, weights, water };
+});
+
 /** Everything the coach and the progress screens calculate from. */
 export function useHistory() {
   const today = useToday();
   return useRepo(async (repo): Promise<History | null> => {
-    const profile = await repo.profile();
-    if (!profile) return null;
-    const [checks, sessions, sets, library] = await Promise.all([repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo)]);
-    return { profile, checks, sessions, sets, library, today };
+    const records = await readRecords(repo);
+    return records && { ...records, today };
   }, today);
+}
+
+/** One session with everything that was recorded, for training and for its review. */
+export function useSession(id: string) {
+  return useRepo(async (repo) => {
+    const [session, records, outings] = await Promise.all([repo.session(id), readRecords(repo), repo.outings()]);
+    return { session, outings, sessions: records?.sessions ?? [], sets: records?.sets ?? [], library: records?.library ?? STANDARD };
+  }, id);
 }

@@ -3,7 +3,8 @@ import { useState } from 'react';
 
 import { Trips } from '@/components/Trips';
 import { Waiting } from '@/components/State';
-import { Button, goBack, Screen, Text } from '@/design/ui';
+import { space } from '@/design/tokens';
+import { Button, Card, goBack, Screen, Text } from '@/design/ui';
 import { distanceText, tripsOf, WORDS } from '@/domain/outings';
 import type { Kind } from '@/domain/track';
 import { useHistory } from '@/lib/history';
@@ -22,7 +23,7 @@ export default function OutingsScreen() {
   return (
     <Screen onBack={goBack} title={`Your ${many}`}>
       <Text tone="soft">{trips.length ? `${trips.length} ${trips.length === 1 ? one : many}${total ? `, ${distanceText(total)} in total` : ''}` : `No ${many} yet.`}</Text>
-      <Trips kind={kind} trips={trips.slice(0, shown)} shapes={saved.shapes} today={history.today} />
+      {trips.length ? <Card style={{ marginTop: space.l, paddingVertical: space.xs }}><Trips kind={kind} trips={trips.slice(0, shown)} shapes={saved.shapes} today={history.today} /></Card> : null}
       {trips.length > shown ? <Button kind="text" title={`Show older ${many}`} onPress={() => setShown(shown + 30)} /> : null}
     </Screen>
   );

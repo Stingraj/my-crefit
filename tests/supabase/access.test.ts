@@ -20,6 +20,10 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12 });
   await phone.repo.finishSession(session, 'right');
   await phone.repo.addWater(250);
+  await phone.repo.saveNight({ day: '2026-03-04', bed_time: '23:00', wake_time: '06:30', quality: 3 });
+  await phone.repo.addMeal({ meal: 'lunch', food_id: 'dal-rice', name: 'Dal and rice', servings: 1, kcal: 420, protein: 14, carbs: 70, fat: 8 });
+  await phone.repo.saveWeight(69.5);
+  await phone.repo.addChat({ role: 'coach', body: 'Hello', card: { kind: 'sleep' }, source: 'rules' });
   const trick = await phone.repo.saveExercise(null, { title: 'Varial kickflip', category: 'skating', measure: 'attempts', level: 3, rule: { sets: 1, tries: 10, amount: 4, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: ['ankle'], how: '' });
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
@@ -49,6 +53,10 @@ describe('server access', () => {
     expect(await fresh.repo.outings()).toEqual(await repo.outings());
     expect(await fresh.repo.shapes()).toEqual({}); // Routes stay on the first phone.
     expect(await fresh.repo.water('2026-03-04')).toBe(250);
+    expect(await fresh.repo.nights()).toEqual(await repo.nights());
+    expect(await fresh.repo.meals()).toMatchObject([{ name: 'Dal and rice', kcal: 420, protein: 14 }]);
+    expect(await fresh.repo.weights()).toMatchObject([{ kg: 69.5 }]);
+    expect(await fresh.repo.chat()).toMatchObject([{ body: 'Hello', card: { kind: 'sleep' } }]);
     const [trick] = await fresh.repo.ownExercises();
     expect(trick).toMatchObject({ title: 'Varial kickflip', is_skill: true, loads: ['ankle'], rule: { tries: 10, amount: 4 } });
     expect(await fresh.repo.notes(trick!.id)).toMatchObject([{ body: 'Scoop harder' }]);

@@ -1,25 +1,34 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/design/theme';
-import { line, space } from '@/design/tokens';
-import { Button, Icon, Row, tap, Text } from '@/design/ui';
+import { radius, space } from '@/design/tokens';
+import { Button, Card, Icon, Press, Row, Text } from '@/design/ui';
 import { dayLabel, type Day } from '@/domain/dates';
 import type { SharedCopy } from '@/domain/share';
+import { MoFace, type Mood } from '@/mo/Mo';
 import type { Activity, Person } from '@/social/api';
 import { explain, useAction, useFriends } from '@/social/useSocial';
+
+/** Mo with a few words, where there is nothing else to show. */
+export function Nothing({ mood = 'happy', title, text, children }: { mood?: Mood; title?: string; text: string; children?: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.nothing}>
+      <MoFace mood={mood} size={96} background={theme.sun} />
+      {title ? <Text kind="heading" center>{title}</Text> : null}
+      <Text tone="soft" center accessibilityLiveRegion="polite">{text}</Text>
+      {children}
+    </View>
+  );
+}
 
 /** While a Friends screen reads from the server, or when that failed. */
 export function Loading({ error, retry }: { error: Error | null; retry: () => void }) {
   const theme = useTheme();
   if (!error) return <ActivityIndicator style={{ marginTop: space.xxxl }} color={theme.ink} accessibilityLabel="Loading" />;
-  return (
-    <View style={{ marginTop: space.xl, gap: space.l }}>
-      <Text accessibilityLiveRegion="polite">{explain(error)}</Text>
-      <Button kind="quiet" title="Try again" onPress={retry} />
-    </View>
-  );
+  return <Nothing mood="worried" text={explain(error)}><Button kind="quiet" title="Try again" onPress={retry} /></Nothing>;
 }
 
 export const Failed = ({ text }: { text: string | null }) => (text ? <Text kind="small" tone="error" style={{ marginTop: space.s }} accessibilityLiveRegion="assertive">{text}</Text> : null);
@@ -27,7 +36,7 @@ export const Failed = ({ text }: { text: string | null }) => (text ? <Text kind=
 /** The first letter of someone's name. */
 function Initial({ name }: { name: string }) {
   const theme = useTheme();
-  return <View aria-hidden style={[styles.initial, { backgroundColor: theme.fill }]}><Text kind="strong" maxFontSizeMultiplier={1}>{[...name.trim()][0]?.toUpperCase()}</Text></View>;
+  return <View aria-hidden style={[styles.initial, { backgroundColor: theme.hue.train.tint }]}><Text kind="heading" maxFontSizeMultiplier={1} style={{ color: theme.hue.train.text }}>{[...name.trim()][0]?.toUpperCase()}</Text></View>;
 }
 
 export function PersonRow({ person, detail, value, last }: { person: Person; detail?: string; value?: string; last?: boolean }) {
@@ -42,6 +51,7 @@ const minutesText = (minutes: number) => `${minutes} ${minutes === 1 ? 'minute' 
 
 /** Everything a follower sees of a session. The preview before sharing draws the same thing. */
 export function ActivityBody({ activity, today, most = Infinity }: { activity: SharedCopy; today: Day; most?: number }) {
+  const theme = useTheme();
   const hidden = activity.results.length - most;
   return (
     <View style={{ gap: space.s }}>
@@ -50,9 +60,12 @@ export function ActivityBody({ activity, today, most = Infinity }: { activity: S
         <Text tone="soft">{dayLabel(activity.day, today)}, {minutesText(activity.minutes)}</Text>
       </View>
       {activity.results.slice(0, most).map((r, i) => (
-        <View key={i}>
-          {activity.results.length === 1 && r.title === activity.title ? null : <Text>{r.title}</Text>}
-          <Text kind="small" tone="soft">{r.detail}{r.best ? ', new best' : ''}</Text>
+        <View key={i} style={styles.result}>
+          <View style={{ flex: 1 }}>
+            {activity.results.length === 1 && r.title === activity.title ? null : <Text kind="strong">{r.title}</Text>}
+            <Text kind="small" tone="soft">{r.detail}{r.best ? ', new best' : ''}</Text>
+          </View>
+          {r.best ? <Icon name="trophy" size={22} color={theme.hue.train.text} /> : null}
         </View>
       ))}
       {hidden > 0 ? <Text kind="small" tone="soft">{hidden} more</Text> : null}
@@ -69,18 +82,17 @@ export function Kudos({ activity }: { activity: Activity }) {
   const [tapped, setTapped] = useState<{ on: Activity; mine: boolean } | null>(null);
   const mine = tapped?.on === activity ? tapped.mine : activity.mine;
   const count = activity.kudos + Number(mine) - Number(activity.mine);
-  if (activity.user_id === me.user_id) return <View style={styles.action}><Icon name="heart" size={22} color={theme.soft} /><Text kind="label" tone="soft">{count} kudos</Text></View>;
+  if (activity.user_id === me.user_id) return <View style={styles.action}><Icon name="heart" size={20} color={theme.soft} /><Text kind="label" tone="soft">{count} kudos</Text></View>;
   const toggle = async () => {
     setTapped({ on: activity, mine: !mine });
     if (!await act(() => social.kudos(activity.id, !mine))) setTapped(null);
   };
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${mine ? 'Take back your kudos' : 'Give kudos'}, ${count} so far`} disabled={busy} onPress={() => { tap(mine ? 'light' : 'success'); void toggle(); }}
-        style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}>
-        <Icon name="heart" size={22} fill={mine ? theme.accent : 'none'} color={mine ? theme.accent : theme.ink} />
-        <Text kind="label">{count} kudos</Text>
-      </Pressable>
+      <Press label={`${mine ? 'Take back your kudos' : 'Give kudos'}, ${count} so far`} disabled={busy} onPress={() => void toggle()} round={radius.pill} face={mine ? theme.hue.train.tint : theme.fill} inner={styles.pill}>
+        <Icon name="heart" size={20} filled={mine} color={mine ? theme.accent : theme.ink} />
+        <Text kind="label" style={mine ? { color: theme.hue.train.text } : null}>{count} kudos</Text>
+      </Press>
       <Failed text={failed} />
     </View>
   );
@@ -88,27 +100,30 @@ export function Kudos({ activity }: { activity: Activity }) {
 
 export function ActivityCard({ activity, today, person = true }: { activity: Activity; today: Day; person?: boolean }) {
   const theme = useTheme();
-  const open = () => { tap(); router.push(`/friends/activity/${activity.id}`); };
+  const open = () => router.push(`/friends/activity/${activity.id}`);
   const comments = `${activity.comments} ${activity.comments === 1 ? 'comment' : 'comments'}`;
   return (
-    <View style={[styles.card, { borderBottomColor: theme.track }]}>
+    <Card style={person ? styles.card : undefined}>
       {person ? <PersonRow person={activity.person} last /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel={`${activity.title}, ${dayLabel(activity.day, today)}, ${minutesText(activity.minutes)}`} onPress={open} style={({ pressed }) => pressed && { opacity: 0.6 }}>
         <ActivityBody activity={activity} today={today} most={3} />
       </Pressable>
       <View style={styles.actions}>
         <Kudos activity={activity} />
-        <Pressable accessibilityRole="button" accessibilityLabel={`${comments} on ${activity.title}`} onPress={open} style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}>
-          <Icon name="comment" size={22} /><Text kind="label">{comments}</Text>
-        </Pressable>
+        <Press label={`${comments} on ${activity.title}`} onPress={open} round={radius.pill} face={theme.fill} inner={styles.pill}>
+          <Icon name="comment" size={20} /><Text kind="label">{comments}</Text>
+        </Press>
       </View>
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
+  nothing: { alignItems: 'center', gap: space.m, paddingVertical: space.xxl },
   initial: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  card: { paddingVertical: space.m, borderBottomWidth: line.hair },
-  actions: { flexDirection: 'row', gap: space.xl, marginTop: space.xs },
-  action: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 48 },
+  card: { paddingTop: space.xs },
+  result: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.m },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: space.l },
 });

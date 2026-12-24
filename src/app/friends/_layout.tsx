@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 
 import { CardForm } from '@/components/friends/CardForm';
-import { Loading } from '@/components/friends/parts';
+import { Loading, Nothing } from '@/components/friends/parts';
 import { Waiting } from '@/components/State';
 import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
@@ -19,8 +19,8 @@ export default function FriendsLayout() {
   if (social) return <SignedIn key={social.me} social={social} />;
   return (
     <Screen onBack={goBack} title="Friends" footer={<Button title={email ? 'Open my account' : 'Create an account or sign in'} onPress={() => router.push('/account')} />}>
-      <Text>{conflict ? 'The training on this phone belongs to a different account. Sort that out first.' : 'Follow friends, share a session when you want to, and see who trained most this week.'}</Text>
-      {conflict ? null : <Text tone="soft" style={{ marginTop: 12 }}>You need an account for this. Your training stays private until you share a session yourself.</Text>}
+      {conflict ? <Nothing mood="worried" text="The training on this phone belongs to a different account. Sort that out first." />
+        : <Nothing mood="joy" title="Train with friends" text="Follow friends, share a session when you want to, and see who trained most this week. You need an account for this. Your training stays private until you share a session yourself." />}
     </Screen>
   );
 }

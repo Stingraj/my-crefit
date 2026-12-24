@@ -1,25 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { onChange } from './changes';
 import { openDb } from './client';
 import type { Db } from './types';
-
-const listeners = new Set<() => void>();
-let scheduled = false;
-
-/** Tell open screens that saved data changed. Several changes in a row refresh once. */
-export function notifyChange() {
-  if (scheduled) return;
-  scheduled = true;
-  setTimeout(() => {
-    scheduled = false;
-    for (const listener of [...listeners]) listener();
-  }, 0);
-}
-
-export function onChange(listener: () => void) {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
-}
 
 /** Reads from the database and stays up to date. `data` is undefined while loading. */
 export function useLive<T>(read: (db: Db) => Promise<T>, key = ''): { data: T | undefined; error: Error | null; retry: () => void } {

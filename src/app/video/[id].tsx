@@ -9,8 +9,7 @@ import { space } from '@/design/tokens';
 import { Button, goBack, Screen, Text } from '@/design/ui';
 import { dayLabel } from '@/domain/dates';
 import { confirm } from '@/lib/confirm';
-import { useToday } from '@/lib/history';
-import { readLibrary } from '@/lib/library';
+import { readLibrary, useToday } from '@/lib/history';
 import { removeVideo, shareVideo, videoExists, videoUri } from '@/lib/videos';
 
 export default function VideoScreen() {

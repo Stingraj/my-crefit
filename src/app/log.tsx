@@ -3,18 +3,19 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { Thumb } from '@/components/Hero';
 import { SetFields, type SetValues } from '@/components/SetFields';
 import { Waiting } from '@/components/State';
 import type { Exercise, Library } from '@/content/library';
 import { getRepo, useRepo, type Session, type TrainingSet } from '@/db';
 import { space } from '@/design/tokens';
-import { Button, Field, goBack, IconButton, Screen, Section, Stepper, Text } from '@/design/ui';
+import { Button, Card, Field, goBack, IconButton, Screen, Section, Stepper, Text } from '@/design/ui';
 import { addDays, dayLabel } from '@/domain/dates';
-import { EMPTY_SET } from '@/domain/evidence';
+import { EMPTY_SET, oddRun } from '@/domain/evidence';
 import { sessionMinutes } from '@/domain/today';
-import { useToday } from '@/lib/history';
+import { confirm } from '@/lib/confirm';
+import { readLibrary, useToday } from '@/lib/history';
 import { useLeaveForm } from '@/lib/leave';
-import { readLibrary } from '@/lib/library';
 import { refreshShare } from '@/lib/share';
 
 /** Types in a workout that already happened, or corrects a saved one. */
@@ -60,6 +61,8 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
     for (const g of groups) {
       const empty = g.sets.findIndex((s) => isEmpty(g.exercise, s));
       if (empty >= 0) { setMessage(`${name(g, empty)} of ${g.exercise.title.toLowerCase()} is empty. Fill it in or remove it.`); return; }
+      const odd = g.sets.map((s) => oddRun(g.exercise, s)).find(Boolean);
+      if (odd && !await confirm('Is this right?', `${odd} It would count for your records and your plan.`, 'Save it')) return;
     }
     setSaving(true);
     try {
@@ -87,13 +90,13 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
       <View style={styles.day}>
         <IconButton icon="back" label="A day earlier" filled onPress={() => setDay(addDays(day, -1))} />
         <Text kind="heading" center style={{ flex: 1 }} accessibilityLiveRegion="polite">{dayLabel(day, today)}</Text>
-        {day < today ? <View style={{ transform: [{ scaleX: -1 }] }}><IconButton icon="back" label="A day later" filled onPress={() => setDay(addDays(day, 1))} /></View> : <View style={{ width: 48 }} />}
+        {day < today ? <IconButton icon="next" label="A day later" filled onPress={() => setDay(addDays(day, 1))} /> : <View style={{ width: 44 }} />}
       </View>
       <Button kind="text" title="A week earlier" onPress={() => setDay(addDays(day, -7))} />
 
       {groups.map((g) => (
-        <Section key={g.exercise.id} title={g.exercise.title}>
-          <View style={{ gap: space.m }}>
+        <Section key={g.exercise.id} title={g.exercise.title} action={<Thumb move={g.exercise.move} />}>
+          <Card style={{ gap: space.m }}>
             {g.sets.map((set, i) => (
               <View key={set.key} style={{ gap: space.xs }}>
                 <Text kind="small" tone="soft">{name(g, i)}</Text>
@@ -103,11 +106,11 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
                 </View>
               </View>
             ))}
-          </View>
-          <Button kind="text" title="Add a set" accessibilityHint={g.exercise.title} onPress={() => change(g.exercise.id, (all) => [...all, { ...values(all.at(-1)!), rest_seconds: null, key: newKey() }])} />
+          </Card>
+          <Button kind="text" icon="plus" style={{ marginTop: space.s }} title="Add a set" accessibilityHint={g.exercise.title} onPress={() => change(g.exercise.id, (all) => [...all, { ...values(all.at(-1)!), rest_seconds: null, key: newKey() }])} />
         </Section>
       ))}
-      <Button kind="quiet" style={{ marginTop: space.xl }} title="Add an exercise" onPress={() => setPicking(true)} />
+      <Button kind="quiet" icon="plus" style={{ marginTop: space.xl }} title="Add an exercise" onPress={() => setPicking(true)} />
 
       <Section title="How long did it take?">
         <Stepper label="minutes" unit="minutes" value={minutes} step={5} min={1} max={1440} onChange={setMinutes} />

@@ -17,11 +17,11 @@ async function join(browser, name, options) {
   if (name === 'Asha') { await p.page.clock.install(); await p.page.addInitScript(fakeGps); } // Asha goes for a run.
   p.username = `${name.toLowerCase()}_${stamp}`;
   p.friends = async (view) => { await p.page.goto(`${URL}/friends${view ? `?view=${view}` : ''}`); await p.see('This week'); };
-  await p.page.goto(URL); await p.see('Train your body. Master your skills.', 60000);
+  await p.page.goto(URL); await p.see('Hi, I’m Mo. Let’s move.', 60000);
   await onboard(p);
   await p.see('Start the Body Check');
   await p.tap('Friends');
-  ok(await p.see('You need an account for this'), `${name} is told that Friends needs an account`);
+  ok(await p.see(/You need an account for this/), `${name} is told that Friends needs an account`);
   if (name === 'Asha') await p.shot('60-needs-account');
   await p.tap('Create an account or sign in'); await p.tap('Create an account instead');
   await p.fill('Email', `${p.username}@example.com`); await p.fill('Password', 'correct-horse-battery'); await p.tap('Create account');

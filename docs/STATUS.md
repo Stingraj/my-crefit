@@ -1,6 +1,6 @@
 # Status
 
-Phase 3 of 7, plus Friends, 24 December 2026. Version 0.3.0.
+Phase 3 of 7, with parts of phases 5 to 7, plus Friends. 24 December 2026. Version 0.4.1.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For runs and skates, the walk-through used a simulated GPS signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -8,12 +8,14 @@ Phase 3 of 7, plus Friends, 24 December 2026. Version 0.3.0.
 
 | Area | What you can do |
 |---|---|
-| Setup | Seven short questions: name, goals, experience, time, equipment, food, pain and health |
+| Setup | Eight short questions: name, goals, experience, time, equipment, food, body, pain and health |
 | Body Check | Eleven tests with a timer, by hand. Gives a level in eight areas and your two weakest links, and compares left and right |
-| Today | The week, one coach message, today's session, quick start for a run or skate, water |
-| Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. It is not an AI yet |
-| Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues, "something hurts". Add an exercise on the way. Continue after closing the app |
+| Today | One message from Mo, today's plan, quick start for a run or skate, rings for training, water and sleep, food, the week. The plus button logs anything in two taps |
+| Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
+| Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
+| Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
 | Exercise library | Eight categories. Every exercise has a lesson, a target and its own record. You can create your own |
+| Ready workouts | Thirteen, from 10-minute sessions to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
 | Past workouts | Type in a workout you did earlier. Correct or delete any session. Records, levels and streaks are worked out again each time |
 | The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it |
@@ -21,10 +23,13 @@ Phase 3 of 7, plus Friends, 24 December 2026. Version 0.3.0.
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
 | Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
+| Honest recording | A car or train ride during a run isn't counted, neither its distance nor its time. The app says so when the signal is gone, when location is turned off, or when its permission is taken away |
+| Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
-| Location privacy | The app explains itself before it asks. Routes are never uploaded. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
-| Progress | Training time by week, month and year next to the same stretch before, running distance and pace, distance skated, clean tries, what got better, levels, best results |
-| Food | Water only |
+| Location privacy | The app explains itself before it asks. MOTION never uploads a route. The map service sees which area is on the screen. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
+| Food | 85 common Indian and everyday foods with estimated energy, protein, carbs, fat and price. Log meals, add your own, and get suggestions that fit your diet, your budget and what is left today. No weight-loss target for people with a health condition, from 70 years, or with a low weight |
+| Sleep and weight | One entry a night and a day. A short night makes today's session lighter |
+| Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance skated, clean tries, what got better, levels, best results |
 | Profile | Change every answer, light or dark look, export or delete your data |
 | Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block and report |
 | Sharing | Every session is private until you share it. You see exactly what followers get first: title, day, minutes and results. Stop at any time |
@@ -34,6 +39,8 @@ Phase 3 of 7, plus Friends, 24 December 2026. Version 0.3.0.
 
 | What | How |
 |---|---|
+| Mo on a real phone | He should move smoothly on Today and not make the phone hot. The browser test draws him without a graphics card, so it says nothing about speed |
+| AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records are then sent to Claude, but no places or routes. Numbers in an answer are checked against your records. Messages about emergencies, pain, illness and crash diets are answered on the phone and not sent. No list of words catches every such message |
 | Android app | Install the test build on a phone |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
@@ -48,9 +55,9 @@ The camera check does not count reps.
 | Phase | What |
 |---|---|
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
-| 5 | Indian food database, meals for your budget, calories and protein |
-| 6 | 75 Hard and other challenges, achievements, the figure's accessories, reminders |
-| 7 | AI chat coach, weekly plans, trick video library, health data |
+| 5 | Recipes with ingredients and steps, cheaper swaps, your own local prices, a whole day planned for one budget |
+| 6 | 75 Hard and other challenges, achievements, Mo's accessories, reminders |
+| 7 | Weekly plans, trick video library, health data |
 
 ## Blocked or waiting
 
@@ -64,6 +71,7 @@ The camera check does not count reps.
 
 ## Known limits
 
+- Energy, nutrients and prices of foods are estimates for a usual serving, not values from the official Indian food tables.
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup. The same is true for routes, except that the data export does include them.
@@ -73,6 +81,9 @@ The camera check does not count reps.
 - The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
 - The browser version records only while the page is open, and has no map.
 - The hold timer needs the app to stay open.
+- A very slow car ride in heavy traffic can still look like running. You can correct or delete the run afterwards.
+- Changing how many days a week you train also changes how earlier weeks count for the streak.
+- Warnings about pain and health are simple rules. They are not medical advice.
 - Friends needs the internet. Sharing without internet waits, and the session says so.
 - Friends has no notifications. Today shows how many people wait for your answer.
 - Someone you blocked can make a new account. It still can't see anything until you approve it.

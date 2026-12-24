@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { getRepo, type Track } from '@/db';
 import { getSetting } from '@/db/settings';
 import { begin, end, isMeasuring } from '@/device/tracking';
-import { extend, newTrace, type Kind, type Trace } from '@/domain/track';
+import { extend, linesOf, newTrace, type Kind, type Trace } from '@/domain/track';
 
 /** After this long without any position, the phone has most likely stopped the app. */
 const LOST = 10 * 60_000;
@@ -19,11 +19,15 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return mine;
 }
 
+/** The recording this run of the app has followed since it began. After the phone closed the app, this is empty. */
+let followed: string | null = null;
+
 export const startRecording = (kind: Kind, stepId: string, sessionId: string | null) => inTurn(async () => {
   const repo = await getRepo();
   if (await repo.track()) return;
   await repo.startTrack(kind, stepId, sessionId);
   try { await begin(kind); } catch (error) { await repo.discardTrack(); throw error; }
+  followed = (await repo.track())?.id ?? null;
 });
 
 export const pauseRecording = () => inTurn(async () => {
@@ -37,6 +41,7 @@ export const resumeRecording = () => inTurn(async () => {
   if (!track) return;
   await begin(track.kind);
   await repo.resumeTrack();
+  followed = track.id;
 });
 
 export const finishRecording = (title: string) => inTurn(async () => {
@@ -64,10 +69,12 @@ export const checkRecording = () => inTurn(async () => {
   const seen = (await repo.lastSeen()) ?? 0;
   if (measuring) {
     await begin(track.kind).catch(() => undefined);
-    if (opened - seen < LOST) return;
+    // Ten minutes without a position can also be a tunnel or a hall. It only counts as interrupted when the app was closed.
+    if (followed === track.id) return;
+    if (opened - seen < LOST) { followed = track.id; return; }
     await new Promise((resolve) => setTimeout(resolve, LATE));
     // One old position can come from the phone's memory. Several mean that recording never stopped.
-    if (await repo.countFixes(seen, opened) >= 3) return;
+    if (await repo.countFixes(seen, opened) >= 3) { followed = track.id; return; }
   }
   await end().catch(() => undefined);
   await repo.stopTrack(seen);
@@ -90,6 +97,8 @@ export function useTrace(track: Track | null | undefined): Live | null {
   const [live, setLive] = useState<(Live & { id: string }) | null>(null);
   const id = track?.id;
   const kind = track?.kind;
+  // After a pause or an interruption everything is read again, because positions may have been removed.
+  const part = `${track?.legs.length} ${track?.stopped_at}`;
   useEffect(() => {
     if (!id || !kind) return undefined;
     let trace = newTrace(kind);
@@ -104,9 +113,7 @@ export function useTrace(track: Track | null | undefined): Live | null {
         if (fixes.length) { after = fixes.at(-1)!.id; trace = extend(trace, fixes); }
         const now = Date.now();
         if (trace.points.length !== drawnPoints && now - drawnAt >= 3000) {
-          drawn = [];
-          for (const p of trace.points) (drawn[p.leg] ??= []).push([p.latitude, p.longitude]);
-          drawn = drawn.filter(Boolean);
+          drawn = linesOf(trace).map((l) => l.map((p) => [p.latitude, p.longitude]));
           drawnAt = now;
           drawnPoints = trace.points.length;
         }
@@ -116,6 +123,6 @@ export function useTrace(track: Track | null | undefined): Live | null {
     void read();
     const timer = setInterval(() => void read(), 1000);
     return () => { over = true; clearInterval(timer); };
-  }, [id, kind]);
+  }, [id, kind, part]);
   return live && live.id === id ? live : null;
 }

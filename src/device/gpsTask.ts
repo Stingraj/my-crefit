@@ -3,7 +3,7 @@ import * as TaskManager from 'expo-task-manager';
 import { AppState } from 'react-native';
 
 import { openDb } from '@/db/client';
-import { notifyChange } from '@/db/live';
+import { notifyChange } from '@/db/changes';
 
 /**
  * Receives positions while the phone check runs, also with the screen off. The
