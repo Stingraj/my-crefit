@@ -5,10 +5,25 @@
  * streets, so the test needs no map server. REAL_STREETS=1 loads the real ones, to look at.
  * Start the app first (`npm run web`), then: node e2e/run.js [folder for screenshots]
  */
-const { URL, ok, run, phone, onboard } = require('./phone');
+const { URL, OUT, ok, run, phone, onboard } = require('./phone');
 
 const STREETS = 'https://tiles.openfreemap.org/';
 const visible = (locator) => locator.filter({ visible: true }).last();
+/** Reads a PNG in the page: its size, and whether one colour is near a point. */
+const readPicture = (page, png, colour, spots) => page.evaluate(async ({ data, colour, spots }) => {
+  const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+  const canvas = new OffscreenCanvas(image.width, image.height), c = canvas.getContext('2d');
+  c.drawImage(image, 0, 0);
+  const near = ({ x, y }) => {
+    if (x < 0 || y < 0 || x >= image.width || y >= image.height) return false;
+    const { data: px } = c.getImageData(Math.max(0, x - 6), Math.max(0, y - 6), 13, 13);
+    for (let i = 0; i < px.length; i += 4) if (colour.every((v, n) => Math.abs(px[i + n] - v) < 12)) return true;
+    return false;
+  };
+  return { width: image.width, height: image.height, near: spots.map(near) };
+}, { data: png.toString('base64'), colour, spots });
+/** Points of a drawn line, by their share of its length. */
+const along = (locator, shares) => locator.evaluate((el, at) => { const length = el.getTotalLength(); return { length, points: at.map((s) => { const { x, y } = el.getPointAtLength(s * length); return { x, y }; }) }; }, shares);
 const text = (p, id) => visible(p.page.getByTestId(id)).innerText();
 
 async function start(browser, options) {
@@ -44,7 +59,7 @@ async function offline(browser) {
   ok(rows.length === 6, `there are six splits (${rows.length})`);
   ok(rows.slice(0, 5).every((row, i) => row.startsWith(`${i + 1} km`) && /\d:\d\d/.test(row)) && rows[5]?.startsWith('0.2 km'), `each kilometre has its pace: ${rows.map((r) => r.replace(/\s+/g, ' ')).join(' | ')}`);
 
-  for (const [chart, unit] of [['pace', /per km/], ['height', /m above the sea/]]) {
+  for (const [chart, unit] of [['pace', /per km/], ['height', /^\d+ m\n/]]) {
     const before = await text(p, `${chart}-reading`);
     const plot = visible(p.page.getByTestId(`${chart}-chart`));
     await plot.scrollIntoViewIfNeeded();
@@ -58,6 +73,29 @@ async function offline(browser) {
   }
   await p.shot('81-run-charts');
 
+  // The picture to share. 200 m are missing at both ends, so every point from 200 m to 5,000 m must match the map.
+  const marks = Array.from({ length: 25 }, (_, i) => 200 + i * 200);
+  const map = await along(route, [...marks.map((m) => m / 5200), 0, 100 / 5200, 5100 / 5200, 1]);
+  await p.tap('Share as image');
+  ok(await p.see(/first and last 200 m/), 'the page says what the picture leaves out');
+  const drawn = visible(p.page.getByTestId('picture-route'));
+  const picture = await along(drawn, marks.map((m) => (m - 200) / 4800));
+  const scale = (picture.length / 4800) / (map.length / 5200);
+  const place = (q) => ({ x: Math.round(picture.points[12].x + (q.x - map.points[12].x) * scale), y: Math.round(picture.points[12].y + (q.y - map.points[12].y) * scale) });
+  const worst = Math.max(...picture.points.map((q, i) => Math.hypot(q.x - place(map.points[i]).x, q.y - place(map.points[i]).y)));
+  ok(worst < 12, `the picture has exactly the route from 200 m to 5,000 m (at most ${worst.toFixed(1)} of 1080 pixels off)`);
+  ok(!await p.page.getByTestId('picture').getByTestId(/-mark$/).count(), 'the picture has no start or finish mark');
+  await p.shot('84-run-share');
+  const [file] = await Promise.all([p.page.waitForEvent('download'), p.tap('Share')]);
+  const png = require('node:fs').readFileSync(await file.path());
+  require('node:fs').writeFileSync(`${OUT}/85-shared-picture.png`, png);
+  const hidden = map.points.slice(-4).map(place), shown = [place(map.points[5]), place(map.points[15])];
+  const seen = await readPicture(p.page, png, [242, 176, 30], [...hidden, ...shown]);
+  ok(/\.png$/.test(file.suggestedFilename()) && seen.width === 1080 && seen.height === 1350, `the shared file is a picture of ${seen.width} by ${seen.height}`);
+  ok(seen.near.slice(4).every(Boolean), 'the route is in the shared file');
+  ok(!seen.near.slice(0, 4).some(Boolean), 'the start, the finish and the way next to them are not in the shared file');
+  await p.tap('Go back');
+
   // A new name.
   await p.tap('Rename');
   const save = visible(p.page.getByRole('button', { name: 'Save', exact: true }));
@@ -69,6 +107,19 @@ async function offline(browser) {
   ok(await p.see('Morning run'), 'going back keeps the old name');
   await p.tap('Rename'); await p.fill('Name', ' Sunday loop '); await p.shot('83-run-rename'); await p.tap('Save');
   ok(await p.see('Sunday loop'), 'the new name shows without internet');
+  // The longest name still fits in the picture.
+  await p.tap('Rename'); await p.fill('Name', 'W'.repeat(60)); await p.tap('Save'); await p.see('W'.repeat(60));
+  const heading = visible(p.page.getByRole('heading', { name: 'W'.repeat(60) }));
+  await heading.scrollIntoViewIfNeeded();
+  ok(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth), 'the longest name fits on the page');
+  await p.shot('86-run-long-name');
+  await p.tap('Share as image');
+  await visible(p.page.getByTestId('picture')).waitFor();
+  const words = await visible(p.page.getByTestId('picture')).locator('text').evaluateAll((all) => all.map((el) => { const b = el.getBBox(); return { left: b.x, right: b.x + b.width, bottom: b.y + b.height }; }));
+  ok(words.length > 6 && words.every((w) => w.left >= 60 && w.right <= 1020 && w.bottom <= 1330), `all words stay inside the picture (up to ${Math.round(Math.max(...words.map((w) => w.right)))} of 1080)`);
+  await p.shot('87-run-share-long');
+  await p.tap('Go back'); await p.tap('Rename'); await p.fill('Name', 'Sunday loop'); await p.tap('Save');
+  await p.see('Sunday loop');
   await p.tap('Go back'); await p.tap(/^Open the sample run/);
   ok(await p.see('Sunday loop'), 'the new name is still there when the run is opened again');
 
@@ -87,7 +138,7 @@ async function offline(browser) {
 async function online(browser, colorScheme) {
   const p = await phone(browser, { colorScheme });
   // A pink disc on the start of the run, drawn by the map library.
-  const start_ = [77.59815, 12.97696];
+  const start_ = [77.59873, 12.97696];
   const style = { version: 8, sources: { start: { type: 'geojson', data: { type: 'Point', coordinates: start_ } } }, layers: [
     { id: 'land', type: 'background', paint: { 'background-color': colorScheme === 'dark' ? '#222222' : '#dddddd' } },
     { id: 'start', type: 'circle', source: 'start', paint: { 'circle-radius': 30, 'circle-color': '#ff00ff' } }] };

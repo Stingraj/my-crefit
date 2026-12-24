@@ -60,7 +60,7 @@ function RunPage({ run }: { run: Run }) {
           </Section>
           <Section title="Elevation">
             {values.length ? (
-              <DistanceChart id="height" series={heights} sizes={[5, 10, 20, 50, 100]} format={(m) => `${Math.round(m)} m above the sea`} tick={(m) => `${m} m`}
+              <DistanceChart id="height" series={heights} sizes={[5, 10, 20, 50, 100]} format={(m) => `${Math.round(m)} m`} tick={(m) => `${m} m`}
                 headline={`${Math.round(Math.min(...values))} to ${Math.round(Math.max(...values))} m`} detail="Height above the sea. Tap a point to read it."
                 summary={`Height along the route, between ${Math.round(Math.min(...values))} and ${Math.round(Math.max(...values))} metres above the sea`} />
             ) : <Text tone="soft">Your phone recorded no heights on this run.</Text>}
@@ -68,7 +68,8 @@ function RunPage({ run }: { run: Run }) {
         </>
       )}
 
-      <Button kind="danger" style={{ marginTop: space.xl }} title="Delete this run" onPress={() => void remove()} />
+      <Button style={{ marginTop: space.xxl }} title="Share as image" onPress={() => router.push(`/run/share?id=${run.id}`)} />
+      <Button kind="danger" title="Delete this run" onPress={() => void remove()} />
       {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">The run wasn’t deleted. Try again.</Text> : null}
     </Screen>
   );

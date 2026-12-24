@@ -1,4 +1,5 @@
 import { SAMPLE_RUN } from '@/content/sampleRun';
+import { fitTitle } from '@/domain/fitTitle';
 import { fitRoute, linePath } from '@/domain/mapView';
 import { axis, distances, heightSeries, HIDDEN_METRES, paceSeries, splits, summary, trimEnds, type RoutePoint } from '@/domain/route';
 
@@ -173,6 +174,23 @@ describe('fitting a route on the map', () => {
   });
 });
 
+describe('a title in a picture', () => {
+  it('is large and on one line when it is short', () => {
+    expect(fitTitle('Morning run', 920)).toEqual({ size: 76, lines: ['Morning run'] });
+  });
+  it('breaks between words, and gets smaller before it gets long', () => {
+    const { size, lines } = fitTitle('Slow recovery run around the lake with everyone from work', 920);
+    expect(size).toBeLessThan(76);
+    expect(lines.join(' ')).toBe('Slow recovery run around the lake with everyone from work');
+    expect(lines.length).toBeLessThanOrEqual(3);
+  });
+  it('breaks a word that is wider than the picture', () => {
+    const { lines } = fitTitle('W'.repeat(60), 920);
+    expect(lines.join('')).toBe('W'.repeat(60));
+    expect(lines.length).toBeLessThanOrEqual(4);
+  });
+});
+
 describe('the sample run', () => {
   it('is 5.2 km in 29:48', () => {
     const { metres, seconds, climb } = summary(SAMPLE_RUN.points);
@@ -180,6 +198,13 @@ describe('the sample run', () => {
     expect(Math.abs(seconds - 1788)).toBeLessThan(5);
     expect(climb).toBeGreaterThan(10);
     expect(splits(SAMPLE_RUN.points)).toHaveLength(6);
+  });
+  it('passes its hidden ends only once, so a shared picture visibly leaves them out', () => {
+    const { points } = SAMPLE_RUN;
+    const kept = trimEnds(points, HIDDEN_METRES);
+    for (const end of [points[0]!, points.at(-1)!]) {
+      expect(Math.min(...kept.map((p) => distances([end, p])[1]!))).toBeGreaterThan(80);
+    }
   });
   it('looks like a recording: in order and without holes', () => {
     const gaps = SAMPLE_RUN.points.slice(1).map((p, i) => p.t - SAMPLE_RUN.points[i]!.t);

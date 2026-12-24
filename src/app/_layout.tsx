@@ -77,6 +77,7 @@ function Screens() {
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="run/[id]" />
           <Stack.Screen name="run/rename" />
+          <Stack.Screen name="run/share" />
           <Stack.Screen name="coach" options={{ presentation: 'modal' }} />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
