@@ -5,6 +5,7 @@ import type { BodyCheck, PlanItem, Profile, Session, TrainingSet } from '@/db/re
 import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
+import { formatKm, isRun, proof, runFacts, runsLately } from './runs';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
@@ -38,8 +39,14 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function allProgress(h: Pick<History, 'checks' | 'sets' | 'library'>): Record<LadderId, LadderProgress> {
   const starts = ladderStarts(h.checks[0]?.results ?? []);
-  return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
+  return Object.fromEntries(h.library.ladders.map((l) => {
+    const sets = l.steps.flatMap((step) => proof(h.library.find(step.id)!, h.sets, h.library));
+    return [l.id, ladderProgress(l, sets, starts[l.id] ?? 0)];
+  })) as Record<LadderId, LadderProgress>;
 }
+
+/** The ladder an exercise trains. A bench press also counts as pushing, and the user's own run as running. */
+const areaOf = (e: Exercise | null): LadderId | undefined => e?.ladder ?? e?.area ?? (isRun(e) ? 'engine' : undefined);
 
 export function trainedDays(sets: readonly TrainingSet[]): Day[] {
   return [...new Set(sets.map((s) => s.day))].sort();
@@ -90,7 +97,7 @@ export function decide(h: History): Advice {
       ...nothing, kind: 'done', title: 'Done for today', plan: [],
       message: 'You trained today. Eat, drink and sleep, and come back tomorrow.',
       reasons: ['Strength is built while you recover, so one good session a day is enough.'],
-      facts: [{ text: `${mine.length} ${mine.length === 1 ? 'set' : 'sets'} recorded today`, from: session?.title ?? 'Today’s session' }],
+      facts: [{ text: `${mine.length} ${mine.length === 1 ? 'set' : 'sets'} recorded today`, from: session?.title ?? 'Today’s session' }, ...(runsLately(h) ? runFacts(h) : [])],
     };
   }
 
@@ -109,11 +116,8 @@ export function decide(h: History): Advice {
   const sore = sorePlaces(h);
   const restDay = inARow || weekDone >= Math.max(profile.days_per_week, 1);
 
-  const lastDay = (id: LadderId) => {
-    // A bench press also counts as pushing, so the coach doesn't ask for push-ups the next day.
-    const trains = (stepId: string) => { const e = h.library.find(stepId); return e?.ladder === id || e?.area === id; };
-    return h.sets.filter((s) => trains(s.step_id)).reduce<Day | null>((best, s) => (!best || s.day > best ? s.day : best), null);
-  };
+  // Also stops the coach from asking for push-ups on the day after a bench press.
+  const lastDay = (id: LadderId) => h.sets.filter((s) => areaOf(h.library.find(s.step_id)) === id).reduce<Day | null>((best, s) => (!best || s.day > best ? s.day : best), null);
   const wanted = new Set(profile.goals.flatMap((g) => GOAL_LADDERS[g]));
 
   const usable = h.library.ladders.filter((ladder) => {
@@ -167,8 +171,9 @@ export function decide(h: History): Advice {
   const reasons: string[] = [];
   const level = place.find((p) => p.area === (main.ladder.id as Area));
   const name = NOUNS[main.ladder.id] ?? (profile.skill_names[main.ladder.id] ?? main.ladder.title).toLowerCase();
-  const best = bestOf(main.step, h.sets);
-  const goalDays = qualifyingDays(main.step, h.sets).length;
+  const proven = proof(main.step, h.sets, h.library);
+  const best = bestOf(main.step, proven);
+  const goalDays = qualifyingDays(main.step, proven).length;
   const target = formatAmount(main.step, main.step.rule.amount);
   let message: string;
 
@@ -180,6 +185,8 @@ export function decide(h: History): Advice {
     const left = main.step.rule.days - goalDays;
     message = `${main.step.title}: ${goalDays} of ${main.step.rule.days} days done. ${left === 1 ? 'One more good day and you move up.' : 'Match it again today.'}`;
     facts.push({ text: `You met the target for ${main.step.title.toLowerCase()} on ${goalDays} ${goalDays === 1 ? 'day' : 'days'}`, from: 'Your sets' });
+  } else if (best && main.ladder.id === 'engine' && main.step.measure === 'distance' && main.step.rule.sets === 1) {
+    message = `Your best towards ${target} is ${formatKm(best.amount)}. Try the full distance today, at a pace you can hold.`;
   } else if (best) {
     message = `Your best ${main.step.title.toLowerCase()} is ${formatBest(main.step, best)}. Aim for ${target} today, with clean form.`;
     facts.push({ text: `Best ${main.step.title.toLowerCase()}: ${formatBest(main.step, best)}`, from: `Your sets, ${describeDay(best.day, today)}` });
@@ -190,6 +197,7 @@ export function decide(h: History): Advice {
   }
 
   if (level?.level != null) facts.push({ text: `${AREA_NAMES[level.area]}: ${LEVELS[level.level]}. ${level.why}`, from: level.earned ? 'Your sessions' : `Body Check, ${describeDay(check.day, today)}` });
+  if (main.ladder.id === 'engine' || runsLately(h)) facts.push(...runFacts(h));
   if (!restDay) {
     if (main.isWeak) reasons.push(`${capital(name)} is one of your two weakest areas, and it limits the others.`);
     if (wanted.has(main.ladder.id)) reasons.push('It fits the goals you chose.');
@@ -235,7 +243,7 @@ export function neglected(h: History): { id: string; ladder?: LadderId; title: s
   for (const set of h.sets) {
     const e = h.library.find(set.step_id);
     if (!e || e.deleted) continue;
-    const key = e.ladder ?? (e.skill ? e.id : e.area);
+    const key = e.ladder ?? (e.skill ? e.id : areaOf(e));
     if (key && (last.get(key) ?? '') < set.day) last.set(key, set.day);
   }
   return [...last].flatMap(([key, day]) => {

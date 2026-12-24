@@ -16,6 +16,7 @@ import { space } from '@/design/tokens';
 import { Button, goBack, Row, Screen, Section, Stroke, Text } from '@/design/ui';
 import { dayLabel, describeDay } from '@/domain/dates';
 import { bestOf, describeRule, formatAmount, formatBest, formatKg, masteredAfter, qualifyingDays, setText, stageOf } from '@/domain/evidence';
+import { proof } from '@/domain/runs';
 import { dailyPoints, rangeOf } from '@/domain/stats';
 import { ladderName, nextPractice, planItem, type History } from '@/domain/today';
 import { useHistory } from '@/lib/history';
@@ -30,7 +31,7 @@ export default function ExerciseScreen() {
   const exercise = history.library.find(id);
   if (!exercise) return <Screen onBack={goBack} title="Not found"><Text>There is no exercise at this address.</Text></Screen>;
 
-  const practised = history.sets.some((s) => s.step_id === id);
+  const practised = proof(exercise, history.sets, history.library).length > 0;
   const lesson = exercise.cues.length > 0;
   // Before the first practice the lesson matters most, afterwards the record does.
   const view = !lesson ? 'record' : chosen ?? (practised ? 'record' : 'lesson');
@@ -75,17 +76,18 @@ function Lesson({ exercise }: { exercise: Exercise }) {
 
 function Record({ exercise, history }: { exercise: Exercise; history: History }) {
   const [shown, setShown] = useState(5);
-  const { sets, today } = history;
+  const { today } = history;
+  // For the distance steps of running, every run counts, not only the ones logged as this step.
+  const mine = proof(exercise, history.sets, history.library);
   const { rule } = exercise;
-  const days = qualifyingDays(exercise, sets).length;
-  const best = bestOf(exercise, sets);
-  const stage = stageOf(exercise, sets);
-  const mine = sets.filter((s) => s.step_id === exercise.id);
+  const days = qualifyingDays(exercise, mine).length;
+  const best = bestOf(exercise, mine);
+  const stage = stageOf(exercise, mine);
   const sessions = [...new Set(mine.map((s) => s.session_id))].reverse();
   const month = rangeOf('month', today).from;
   const thisMonth = bestOf(exercise, mine.filter((s) => s.day >= month));
   const earlier = bestOf(exercise, mine.filter((s) => s.day < month));
-  const points = dailyPoints(exercise, sets);
+  const points = dailyPoints(exercise, mine);
   const lifted = exercise.weighted && points.length > 0 && mine.some((s) => s.weight_kg);
   const tries = mine.reduce((n, s) => n + (s.attempts ?? 0), 0);
   const clean = mine.reduce((n, s) => n + (s.successes ?? 0), 0);
@@ -96,7 +98,7 @@ function Record({ exercise, history }: { exercise: Exercise; history: History })
   return (
     <>
       <Section title={exercise.skill ? stage : 'How you move up'}>
-        <Text style={{ marginBottom: space.l }}>{exercise.deleted ? '' : nextPractice(exercise, sets)}</Text>
+        <Text style={{ marginBottom: space.l }}>{exercise.deleted ? '' : nextPractice(exercise, mine)}</Text>
         <Stroke value={days / goal} label={`${days} of ${goal} good days`} />
         <Text kind="small" tone="soft" style={{ marginTop: space.s }}>
           {days} of {goal} good days. A good day is {describeRule(exercise, { ...rule, days: 1 }).replace(/, on one day$/, '')}.
