@@ -7,7 +7,7 @@ import { sessionMinutes } from '@/domain/today';
 import type { Fix } from '@/domain/track';
 
 import { EMPTY_SET, openTestDb } from './support/db';
-import { gps, leg, SPEED, stay } from './support/sampleRun';
+import { gps, leg, SPEED, stay } from './support/positions';
 
 const METRE = 1 / 111_194.93;
 type Phone = Awaited<ReturnType<typeof openTestDb>>;
@@ -45,6 +45,44 @@ describe('recording', () => {
     expect((await phone.repo.route(set!.id))![0]!.length).toBeGreaterThan(350);
     expect((await phone.repo.shapes())[set!.id]).toMatch(/^M50 94/);
     expect(await phone.db.all('SELECT * FROM track_points')).toEqual([]);
+  });
+
+  it('gets a new name without losing its route or kilometre times', async () => {
+    const phone = await openTestDb();
+    const id = await run(phone, '2026-03-04', 1500, 3);
+    const before = [await phone.repo.sets(id), await phone.repo.outings(), await phone.repo.shapes()];
+    await phone.db.run('UPDATE training_sessions SET dirty = 0');
+    await phone.repo.renameSession(id, '  Lake loop ');
+    expect((await phone.repo.session(id))!.title).toBe('Lake loop');
+    expect([await phone.repo.sets(id), await phone.repo.outings(), await phone.repo.shapes()]).toEqual(before);
+    expect(await phone.db.all('SELECT id FROM training_sessions WHERE dirty = 1')).toEqual([{ id }]); // An account gets the new name too.
+    await phone.repo.renameSession(id, '   ');
+    expect((await phone.repo.session(id))!.title).toBe('Lake loop'); // A session always has a name.
+  });
+
+  it('removes shared copies together with a route, whichever way it goes', async () => {
+    const phone = await openTestDb();
+    const { repo, copies, db } = phone;
+    const ways: Record<string, (session: string, set: string) => Promise<unknown>> = {
+      'the session is deleted': (session) => repo.deleteSession(session),
+      'the run is taken out of its session': (session) => repo.saveSession(session, { title: 'Strength', day: '2026-03-04', minutes: 20, sets: [{ ...EMPTY_SET, step_id: 'push-2', reps: 10 }] }),
+      'the run is removed in a guided session': (_, set) => repo.deleteSet(set),
+      'only the route is deleted': (_, set) => repo.deleteRoutes(set),
+      'all routes are deleted': () => repo.deleteRoutes(),
+      'another phone deleted the run': async (_, set) => { await db.run('UPDATE outings SET deleted_at = ? WHERE id = ?', ['2026-03-05', set]); await repo.dropLooseRoutes(); },
+      'everything is deleted': () => repo.wipe(),
+    };
+    for (const [name, remove] of Object.entries(ways)) {
+      const session = await run(phone, '2026-03-04', 300, 3);
+      const [set] = await repo.sets(session);
+      copies.removed = 0;
+      await repo.renameSession(session, 'Lake loop');
+      await repo.saveSession(session, { title: 'Lake loop', day: '2026-03-04', minutes: 5, sets: [set!] });
+      await repo.dropLooseRoutes();
+      expect([name, copies.removed]).toEqual([name, 0]); // Nothing was deleted yet.
+      await remove(session, set!.id);
+      expect([name, await repo.route(set!.id), copies.removed]).toEqual([name, null, 1]);
+    }
   });
 
   it('keeps everything when the phone closes the app in the middle', async () => {

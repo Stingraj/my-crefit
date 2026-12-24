@@ -2,7 +2,7 @@
 import { countedSeconds, distance, extend, isAway, isResting, newTrace, speedNow, splitsOf, summarise, type Fix, type Kind, type Leg, type LegFix } from '@/domain/track';
 import { sayKilometre } from '@/domain/voice';
 
-import { gps, leg, SPEED, stay } from './support/sampleRun';
+import { gps, leg, SPEED, stay } from './support/positions';
 
 const START = Date.parse('2026-03-04T06:00:00Z');
 const on = (fixes: Fix[], at = 0): LegFix[] => fixes.map((f) => ({ ...f, leg: at }));

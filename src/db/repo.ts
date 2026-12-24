@@ -90,9 +90,10 @@ export async function upsertRow(db: Db, table: SyncedTable, row: Row) {
 }
 
 /** All reads and writes of the user's own data. Every write marks the row for upload. */
-export function createRepo(db: Db, tools: { newId: () => string; now?: () => Date; changed?: () => void }) {
+export function createRepo(db: Db, tools: { newId: () => string; now?: () => Date; changed?: () => void; /** A run or its route was deleted, so copies of it must go too. */ removed?: () => void }) {
   const now = tools.now ?? (() => new Date());
   const changed = tools.changed ?? (() => undefined);
+  const removed = tools.removed ?? (() => undefined);
 
   async function insert(table: SyncedTable, values: Record<string, unknown>, to: Db = db): Promise<string> {
     const id = (values.id as string | undefined) ?? tools.newId();
@@ -206,6 +207,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       await update('training_sessions', id, { feeling });
       changed();
     },
+    async renameSession(id: string, title: string) {
+      if (!title.trim()) return;
+      await update('training_sessions', id, { title: title.trim() });
+      changed();
+    },
     async deleteSession(id: string) {
       const at = now().toISOString();
       await db.transaction(async (tx) => {
@@ -215,6 +221,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         await tx.run('DELETE FROM routes WHERE session_id = ?', [id]);
       });
       changed();
+      removed();
     },
 
     /** Exercises added while training. */
@@ -249,6 +256,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         }
       });
       changed();
+      if (before.some((set) => !draft.sets.some((s) => s.id === set.id))) removed();
       return saved;
     },
 
@@ -267,6 +275,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async deleteSet(id: string) {
       await db.transaction((tx) => removeSet(id, tx));
       changed();
+      removed();
     },
 
     /** What the user chose for running. How far along they are is worked out from the sets. */
@@ -471,10 +480,13 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       if (id) await db.run('DELETE FROM routes WHERE id = ?', [id]);
       else await db.run('DELETE FROM routes');
       changed();
+      removed();
     },
     /** A run deleted on another phone takes its route on this phone with it. */
     async dropLooseRoutes() {
-      await db.run('DELETE FROM routes WHERE id IN (SELECT id FROM outings WHERE deleted_at IS NOT NULL)');
+      const loose = await db.all<{ id: string }>('SELECT id FROM routes WHERE id IN (SELECT id FROM outings WHERE deleted_at IS NOT NULL)');
+      for (const { id } of loose) await db.run('DELETE FROM routes WHERE id = ?', [id]);
+      if (loose.length) removed();
     },
 
     /** The user's own exercises and tricks, with removed ones, so old sessions keep their names. */
@@ -632,6 +644,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         await tx.run('DELETE FROM settings');
       });
       changed();
+      removed();
     },
   };
   return repo;

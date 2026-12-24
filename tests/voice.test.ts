@@ -4,7 +4,7 @@ import type { Fix } from '@/domain/track';
 import type * as Voice from '@/lib/voice';
 
 import { openTestDb } from './support/db';
-import { leg, SPEED } from './support/sampleRun';
+import { leg, SPEED } from './support/positions';
 
 const mockPhone = { repo: null as Repo | null, said: [] as string[], on: true };
 jest.mock('expo-speech', () => ({ speak: (text: string) => { mockPhone.said.push(text); } }));

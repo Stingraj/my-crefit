@@ -9,6 +9,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Waiting } from '@/components/State';
 import { getRepo, useRepo } from '@/db';
@@ -38,9 +39,11 @@ export default function RootLayout() {
   if (!ready) return null;
 
   return (
-    <MotionTheme>
-      {error ? <Waiting error={error} retry={open} /> : <AccountProvider><Screens /></AccountProvider>}
-    </MotionTheme>
+    <GestureHandlerRootView style={{ flex: 1 }}>{/* Without it, Android phones don't feel a finger on a chart, a dial or Mo. */}
+      <MotionTheme>
+        {error ? <Waiting error={error} retry={open} /> : <AccountProvider><Screens /></AccountProvider>}
+      </MotionTheme>
+    </GestureHandlerRootView>
   );
 }
 
@@ -66,6 +69,8 @@ function Screens() {
           <Stack.Screen name="body-check/index" options={{ gestureEnabled: false }} />
           <Stack.Screen name="body-check/[id]" />
           <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="session/rename" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="session/share" />
           <Stack.Screen name="ladder/[id]" />
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="exercise/[id]" />

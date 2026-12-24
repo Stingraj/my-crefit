@@ -12,6 +12,7 @@ node e2e/phase1.js     # the whole app
 node e2e/phase2.js     # library, own skills, past workouts
 node e2e/phase3.js     # GPS runs and skates, and what can go wrong
 node e2e/record.js     # 5 km with a pause and a restart, the voice, walks and rides
+node e2e/run.js        # the page of a finished run: charts, a new name, the shared picture
 node e2e/running.js    # running plans, goals, badges, shoes, midnight and time zones
 node e2e/yoga.js       # yoga sessions, poses, and yoga when something hurts
 node e2e/safety.js     # pain, health and serious messages

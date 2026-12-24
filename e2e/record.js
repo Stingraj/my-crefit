@@ -1,10 +1,10 @@
 /**
- * Records a simulated 5 km run in a phone-sized browser window, with a red light, a pause and a restart, and then a ride.
+ * Records a simulated 5 km run in a phone-sized browser window, with a red light, a pause and a restart, and then a ride and a walk, which can be shared too.
  * Start the app first (`npm run web`), then: node e2e/record.js [folder for screenshots]
  * GPS, the voice and the clock are simulated, so half an hour of running takes seconds. A locked screen needs a real phone.
  */
 const { URL, ok, run, phone, onboard } = require('./phone');
-const { gps, leg, SPEED, stay } = require('../tests/support/sampleRun');
+const { gps, leg, SPEED, stay } = require('../tests/support/positions');
 
 /** A phone whose GPS, clock and voice are in our hands. */
 async function runner(browser, options) {
@@ -101,6 +101,13 @@ async function fiveKilometres(browser) {
 
 async function rideAndWalk(browser) {
   const p = await runner(browser, { colorScheme: 'dark' });
+  const shared = async (one, figure) => {
+    await p.tap('Share as image');
+    const picture = p.page.getByTestId('picture').filter({ visible: true }).last();
+    const words = await picture.waitFor({ timeout: 8000 }).then(() => picture.locator('text').allTextContents(), () => []);
+    ok(words.includes(figure) && words.includes('Distance'), `a ${one} can be shared as a picture (${words.join(', ') || 'no picture'})`); await p.shot(`72-share-${one}`);
+    await p.tap('Go back');
+  };
   await p.tap('Start a run'); await p.tap('Ride', 'radio');
   await p.go(stay({ start: p.now(), at: 0, seconds: 3 })); await p.see(/^GPS is ready/);
   await p.tap('Voice', 'switch'); ok(await p.until(async () => !(await p.isOn('Voice'))), 'the voice can be switched off'); await p.shot('66-ready-dark', true);
@@ -110,14 +117,15 @@ async function rideAndWalk(browser) {
   ok(p.said.length === 0, 'the voice stays quiet when it is off');
   await p.tap('Pause'); await p.shot('68-paused-dark'); await p.tap('Finish ride');
   ok(await p.see('Ride saved') && await p.see('Top speed') && await p.see('Each kilometre'), 'the ride is saved with its speed'); await p.shot('69-ride-saved-dark', true);
-  await p.tap('Done');
+  await shared('ride', 'Average speed'); await p.tap('Done');
   await p.tab('Train'); await p.tap('Exercises', 'radio'); await p.shot('70-categories', true); await p.tap(/^Cycling\. /);
   ok(await p.see('Latest rides') && await p.see('Longest distance'), 'Cycling shows records and earlier rides'); await p.shot('71-cycling', true);
   await p.tap('Go back'); await p.tap(/^Walking\. /); await p.tap('Start a walk');
   await p.go(stay({ start: p.now(), at: 0, seconds: 3 })); await p.see(/^GPS is ready/); await p.tap('Start walk'); await p.see('kilometres'); await p.sync();
   await p.go(leg({ start: p.now(), to: 700, speed: 1.4 }));
   ok(await p.see('per km average'), 'a walk shows its pace'); await p.tap('Pause'); await p.tap('Finish walk');
-  ok(await p.see('Walk saved'), 'the walk is saved'); await p.tap('Done');
+  ok(await p.see('Walk saved'), 'the walk is saved');
+  await shared('walk', 'Pace per km'); await p.tap('Done');
   await p.tab('Progress'); await p.see('Cycled');
   const totals = await p.page.locator('div').filter({ hasText: 'Training days' }).filter({ hasText: 'Cycled' }).filter({ visible: true }).last().textContent();
   ok(/Walked0\.\d km/.test(totals) && /Cycled3 km/.test(totals) && !totals.includes('Running'), 'Progress keeps walks and rides apart from runs');
