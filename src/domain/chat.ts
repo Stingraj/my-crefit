@@ -296,17 +296,17 @@ export function reply(text: string, h: History, now: Date): ChatReply {
 
     case 'week': {
       const ids = weekPlan(profile.days_per_week);
-      const done = weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length;
+      const done = weekOf(today).filter((d) => trainedDays(h.sets, h.library).includes(d)).length;
       return say(`You train ${profile.days_per_week} ${profile.days_per_week === 1 ? 'day' : 'days'} a week, so I’d do it like this. Leave a day between hard ones when you can. ${done ? `You’ve done ${done} so far this week.` : 'This week is still open.'}`, { kind: 'week', ids }, 'focus', 'point');
     }
 
     case 'streak': {
-      const weeks = weekStreak(trainedDays(h.sets), today, profile.days_per_week);
+      const weeks = weekStreak(trainedDays(h.sets, h.library), today, profile.days_per_week);
       return say(weeks ? `${weeks} ${weeks === 1 ? 'week' : 'weeks'} in a row with your ${profile.days_per_week} training days. Keep it going.` : `A week counts once you train ${profile.days_per_week} days in it. Today can be one of them.`, { kind: 'progress' }, weeks ? 'joy' : 'happy', weeks ? 'cheer' : 'point');
     }
 
     case 'motivation': {
-      const days = trainedDays(h.sets).length;
+      const days = trainedDays(h.sets, h.library).length;
       return say(`${days ? `You’ve already trained on ${days} ${days === 1 ? 'day' : 'days'} with me. ` : ''}You don’t need to feel like it. Do the first two minutes, and stop after that if you want. Most people keep going.`, { kind: 'workout', id: 'quick-10' }, 'happy', 'flex');
     }
 
@@ -347,7 +347,7 @@ export function coachFacts(h: History): string[] {
     `Coach decision today: ${advice.kind}. ${advice.message}`,
     ...advice.plan.map((p) => { const s = h.library.find(p.step_id)!; return `Planned: ${p.sets} sets of ${formatAmount(s, p.amount)} ${s.title}.`; }),
     ...(advice.plan.length ? [`Planned time: ${advice.minutes} minutes.${kcal ? ` About ${kcal} kcal.` : ''}`] : []),
-    `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length} of ${profile.days_per_week}.`,
+    `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets, h.library).includes(d)).length} of ${profile.days_per_week}.`,
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
     ...neglected(h).slice(0, 3).map((w) => `Not trained for a while: ${w.title}, last ${w.days} days ago.`),

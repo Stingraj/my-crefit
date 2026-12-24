@@ -53,7 +53,7 @@ export default function Today() {
 
   const { profile, today } = history;
   const advice = decide(history);
-  const days = trainedDays(history.sets);
+  const days = trainedDays(history.sets, history.library);
   const week = weekOf(today);
   const done = week.filter((d) => days.includes(d)).length;
   const streak = weekStreak(days, today, profile.days_per_week);
@@ -118,6 +118,7 @@ export default function Today() {
         {track ? null : (
           <View style={styles.quick}>
             <Button kind="quiet" small icon="run" style={{ flex: 1 }} title="Start a run" onPress={() => router.push('/track?kind=run')} />
+            {profile.equipment.includes('skateboard') ? null : <Button kind="quiet" small icon="walk" style={{ flex: 1 }} title="Start a walk" onPress={() => router.push('/track?kind=walk')} />}
             {profile.equipment.includes('skateboard') ? <Button kind="quiet" small icon="skate" style={{ flex: 1 }} title="Start a skate" onPress={() => router.push('/track?kind=skate')} /> : null}
           </View>
         )}

@@ -2,7 +2,7 @@
 
 Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the three moments you see every day are rebuilt (Today, doing a set, finishing), and every screen is measured for readability.
 
-"Works" means it was used in a browser by an automated walk-through and is covered by tests. For runs and skates, the walk-through used a simulated GPS signal. **Nothing has been confirmed on a real phone yet.**
+"Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
 ## Works
 
@@ -21,7 +21,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the 
 | Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load or stretch a sore place, or that need a doctor's okay with a health condition, are left out. Mo answers questions about pregnancy, eyes, bones, heart and cramps with a doctor, not with a pose |
 | Finishing | The end of a session shows its time, sets, new bests or first records, and what it means for your week. Nothing is praised that wasn't recorded |
 | Readability | 335 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
-| Exercise library | Nine categories. Every exercise has a lesson, a target and its own record. You can create your own |
+| Exercise library | Eleven categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
 | Past workouts | Type in a workout you did earlier. Correct or delete any session. Records, levels and streaks are worked out again each time |
@@ -29,15 +29,18 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the 
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
 | Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
+| Walks and rides | Recorded like runs, a ride with its speed. They have their own records and totals, and never count as a run. A walk doesn't use up today's workout and doesn't count as a training day |
+| Auto-pause | The clock stops while you stand still, for example at a red light. A switch for each kind. It starts off for skating |
+| Voice | Says your time and the pace of the last kilometre, once for every kilometre. Can be switched off |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
-| Sharing a picture | A picture of a run or skate with its name, day, distance, time, pace and the line of the route. Everything near a start or finish is cut out before anything is drawn, also when you pass it again: at least 200 metres, and up to about 400. A short run, or laps around one block or track, is shared without a route. No streets and no time of day |
+| Sharing a picture | A picture of a run, walk, ride or skate with its name, day, distance, time, pace or speed, and the line of the route. Everything near a start or finish is cut out before anything is drawn, also when you pass it again: at least 200 metres, and up to about 400. A short run, or laps around one block or track, is shared without a route. No streets and no time of day |
 | Honest recording | A car or train ride during a run isn't counted, neither its distance nor its time. The app says so when the signal is gone, when location is turned off, or when its permission is taken away |
 | Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
-| Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
+| Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there. After less than a minute it goes on by itself. After longer it says when it stopped, and can go on |
 | Location privacy | The app explains itself before it asks. MOTION never uploads a route. The map service sees which area is on the screen. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
 | Food | 85 common Indian and everyday foods with estimated energy, protein, carbs, fat and price. Log meals, add your own, and get suggestions that fit your diet, your budget and what is left today. No weight-loss target for people with a health condition, from 70 years, or with a low weight |
 | Sleep and weight | One entry a night and a day. A short night makes today's session lighter |
-| Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance skated, clean tries, what got better, levels, best results |
+| Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance walked, cycled and skated, clean tries, what got better, levels, best results |
 | Profile | Change every answer, light or dark look, export or delete your data |
 | Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block and report |
 | Sharing | Every session is private until you share it. You see exactly what followers get first: title, day, minutes and results. Stop at any time |
@@ -54,6 +57,8 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the 
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
 | A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
 | A run after closing the app | Start a run, swipe the app away, walk on for a few minutes, open it again. The run should still be recording. Some phones (Xiaomi, Oppo, Vivo and others) stop apps to save battery. Then MOTION says when it stopped |
+| The voice | Start a run with music on and lock the phone. After each kilometre you should hear your time and pace. On an iPhone, and on Android after swiping the app away, it may stay silent |
+| Auto-pause | Stand still for 20 seconds during a run. The app should say that it paused by itself, and go on when you walk on |
 | The map | It should follow you, and look right in light and dark |
 | Sharing a picture | Open a finished run, then "Share as image", then "Share". The list of apps should open with a complete picture in the same letters as on the page |
 
@@ -85,7 +90,9 @@ The camera check does not count reps.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup. The same is true for routes, except that the data export does include them.
 - Phone GPS is a few metres off all the time. The app leaves out bad positions and standing still, but tall buildings and trees can still make a distance a few percent wrong. Climb is rougher still.
+- Auto-pause needs about 3 km/h to be sure that you move. Slower than that, some of the time is missing: up to a fifth at 3 km/h, up to half at 2 km/h. You can switch it off.
 - When GPS has no signal, the route is a straight line there. The app says so and for how long.
+- If you stand still, lose the signal and come out somewhere else, for example through another door of a mall, the way inside isn't counted and the route has a gap.
 - Sprints and intervals can't be recorded with GPS yet. They are too short for it, so you save them by hand.
 - The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
 - A shared picture hides the places around each start and finish. If a run starts somewhere else and only passes your home, that part still shows, and the page says so. Someone who knows the area well can still guess the neighbourhood from the shape of the line.

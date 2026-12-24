@@ -8,8 +8,8 @@ import { line, space } from '@/design/tokens';
 import { Button, Card, Icon, Row, Section, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
 import { km } from '@/domain/evidence';
-import { comparison, kmh, newRecords, topOf, type Trip } from '@/domain/outings';
-import type { Kind } from '@/domain/track';
+import { comparison, kmh, newRecords, topOf, WORDS, type Trip } from '@/domain/outings';
+import { usesSpeed, type Kind } from '@/domain/track';
 import { useToday } from '@/lib/history';
 import { RouteMap } from '@/map/RouteMap';
 
@@ -46,7 +46,7 @@ export function RouteTop({ ids, label }: { ids: string[]; label: string }) {
   return <View style={[styles.top, { height: Math.min(width * 0.92, 400), backgroundColor: theme.fill }]}>{route?.length ? <RouteMap legs={route} label={label} /> : null}</View>;
 }
 
-/** Numbers, comparison and kilometres of one finished run or skate. */
+/** Numbers, comparison and kilometres of one finished run, walk, ride or skate. */
 export function OutdoorReview({ kind, trip, trips }: { kind: Kind; trip: Trip; trips: readonly Trip[] }) {
   const today = useToday();
   const theme = useTheme();
@@ -55,25 +55,25 @@ export function OutdoorReview({ kind, trip, trips }: { kind: Kind; trip: Trip; t
   const records = newRecords(kind, trip, trips);
   const missing = outings.reduce((n, o) => n + o.lost_seconds, 0);
   const lost = missing >= 30 ? missing : 0;
-  const top = kind === 'skate' ? topOf(trip) : null;
+  const top = usesSpeed(kind) ? topOf(trip) : null;
   const climb = outings.reduce((n, o) => n + (o.climb ?? 0), 0);
-  const split = kind === 'run' ? outings.filter((o) => o.splits.length > 1) : [];
+  const split = kind !== 'skate' ? outings.filter((o) => o.splits.length > 1) : [];
   return (
     <View>
       <Facts items={[
         ...(trip.metres ? [{ label: 'Distance', value: km(trip.metres).toFixed(2), unit: 'km' }] : []),
         ...(trip.seconds ? [{ label: 'Time', value: clock(trip.seconds) }] : []),
-        ...(speed ? [kind === 'run' ? { label: 'Pace', value: clock(speed), unit: '/km' } : { label: 'Average', value: kmh(1000 / speed).replace(' km/h', ''), unit: 'km/h' }] : []),
+        ...(speed ? [!usesSpeed(kind) ? { label: 'Pace', value: clock(speed), unit: '/km' } : { label: 'Average', value: kmh(1000 / speed).replace(' km/h', ''), unit: 'km/h' }] : []),
       ]} />
       {compared ? <Text kind="strong" style={{ marginTop: space.l }}>{compared}</Text> : null}
-      {lost ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>For {clock(lost)}, GPS had no signal or you moved faster than anyone {kind === 'run' ? 'runs' : 'skates'}. What wasn’t measured is a straight line. What was too fast isn’t counted.</Text> : null}
+      {lost ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>For {clock(lost)}, GPS had no signal or you moved faster than anyone {WORDS[kind].does}. What wasn’t measured is a straight line. What was too fast isn’t counted.</Text> : null}
       {trip.recordings.length > outings.length ? <Text kind="small" tone="soft" style={{ marginTop: space.m }}>You corrected a recording by hand, so its kilometre times no longer count.</Text> : null}
       {records.length ? (
         <Section title={records.length === 1 ? 'New record' : 'New records'} card>
           {records.map((r, i) => <Row key={r.title} left={<Icon name="trophy" color={theme.hue.train.text} />} title={r.title} value={r.value} last={i === records.length - 1} />)}
         </Section>
       ) : null}
-      {split.map((o, i) => <Splits key={o.id} title={split.length > 1 ? `Each kilometre, run ${i + 1}` : 'Each kilometre'} splits={o.splits} />)}
+      {split.map((o, i) => <Splits key={o.id} title={split.length > 1 ? `Each kilometre, ${WORDS[kind].one} ${i + 1}` : 'Each kilometre'} splits={o.splits} />)}
       {top || climb ? (
         <Card style={{ marginTop: space.l, paddingVertical: space.xs }}>
           {top ? <Row title="Top speed" detail="Held for at least four seconds" value={kmh(top)} last={!climb} /> : null}

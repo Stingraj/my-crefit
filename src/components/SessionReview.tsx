@@ -11,7 +11,7 @@ import { describeDay } from '@/domain/dates';
 import { trainedDays } from '@/domain/today';
 import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
 import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
-import type { Kind } from '@/domain/track';
+import { KINDS } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
@@ -27,7 +27,6 @@ import { Facts } from './workout';
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
 /** Coming back to a session later is not the moment to celebrate again. */
 const MOMENT = 20_000;
-const KINDS: readonly Kind[] = ['run', 'skate'];
 
 /** What one finished session changed, worked out from its saved sets. */
 export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
@@ -85,7 +84,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
-      {fresh && profile ? <Section title="Your week"><WeekCard days={trainedDays(sets)} today={today} goal={profile.days_per_week} /></Section> : null}
+      {fresh && profile ? <Section title="Your week"><WeekCard days={trainedDays(sets, library)} today={today} goal={profile.days_per_week} /></Section> : null}
       {run ? <RunCharts outings={run.trip.outings} /> : null}
       <Section title="What you did" card>
         {review.map((r, i) => {

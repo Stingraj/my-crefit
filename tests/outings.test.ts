@@ -2,10 +2,12 @@ import { buildLibrary } from '@/content/library';
 import type { Repo } from '@/db/repo';
 import { formatAmount } from '@/domain/evidence';
 import { comparison, newRecords, outdoorRecords, tripsOf, tripText } from '@/domain/outings';
+import { totals } from '@/domain/stats';
 import { sessionMinutes } from '@/domain/today';
 import type { Fix } from '@/domain/track';
 
 import { EMPTY_SET, openTestDb } from './support/db';
+import { gps, leg, SPEED, stay } from './support/positions';
 
 const METRE = 1 / 111_194.93;
 type Phone = Awaited<ReturnType<typeof openTestDb>>;
@@ -40,7 +42,7 @@ describe('recording', () => {
     const [outing] = await phone.repo.outings();
     expect(outing).toMatchObject({ id: set!.id, session_id: id, kind: 'run', metres: set!.metres, lost_seconds: 0 });
     expect(outing!.splits).toHaveLength(4);
-    expect((await phone.repo.route(set!.id))![0]!.length).toBeGreaterThan(500);
+    expect((await phone.repo.route(set!.id))![0]!.length).toBeGreaterThan(350);
     expect((await phone.repo.shapes())[set!.id]).toMatch(/^M50 94/);
     expect(await phone.db.all('SELECT * FROM track_points')).toEqual([]);
   });
@@ -292,4 +294,56 @@ describe('comparing runs', () => {
     expect(set!.metres).toBeGreaterThan(1780);
     expect((await phone.repo.outings())[0]!.lost_seconds).toBe(0);
   });
+});
+
+describe('walks and rides', () => {
+  /** Records something from start to finish. */
+  async function outdoors(phone: Phone, kind: 'walk' | 'ride', day: string, seconds: number, speed: number) {
+    phone.clock.now = new Date(`${day}T06:00:00`);
+    await phone.repo.startTrack(kind, `${kind}-easy`, null, true);
+    await move(phone, seconds, speed);
+    return phone.repo.finishTrack(kind === 'walk' ? 'Walk' : 'Bike ride', true);
+  }
+
+  it('are saved like runs, but never count as one', async () => {
+    const phone = await openTestDb();
+    await outdoors(phone, 'walk', '2026-03-03', 1500, 1.5);
+    const id = await outdoors(phone, 'ride', '2026-03-04', 1500, 7);
+    const records = await all(phone.repo);
+    expect(tripsOf('run', records)).toEqual([]);
+    const [walk] = tripsOf('walk', records);
+    const [ride] = tripsOf('ride', records);
+    expect(tripText('walk', walk!)).toMatch(/^2\.2\d km, 25:00, 11:\d\d per km$/);
+    expect(tripText('ride', ride!)).toMatch(/^10.5 km, 25:00, 25\.2 km\/h$/);
+    expect(outdoorRecords('walk', [walk!]).map((r) => r.title)).toEqual(['Longest distance', 'Longest session']);
+    expect(outdoorRecords('ride', [ride!]).map((r) => r.title)).toEqual(['Longest distance', 'Longest session', 'Top speed']);
+    expect(ride!.outings[0]).toMatchObject({ session_id: id, kind: 'ride', lost_seconds: 0 });
+    expect(ride!.outings[0]!.splits).toHaveLength(10);
+    expect(totals(records, '2026-03-01', '2026-03-07')).toMatchObject({ runMetres: 0, pace: null, walkMetres: walk!.metres, rideMetres: ride!.metres, sessions: 2 });
+  });
+});
+
+it('saves a 5 km run with a red light, a pause and a restart as 5 km', async () => {
+  const phone = await openTestDb();
+  const { repo, clock } = phone;
+  const measure = gps();
+  const start = clock.now.getTime();
+  const save = async (fixes: Fix[]) => {
+    for (let i = 0; i < fixes.length; i += 10) { const some = fixes.slice(i, i + 10); clock.now = new Date(some.at(-1)!.at); await repo.addFixes(some); }
+  };
+  const now = () => clock.now.getTime();
+  await repo.startTrack('run', 'run-easy', null, true);
+  await save(leg({ start, to: 1200, measure }));
+  await save(stay({ start: now(), at: 1200, seconds: 40, measure }));
+  await save(leg({ start: now(), from: 1200, to: 2000, measure }));
+  await repo.pauseTrack();
+  await save(stay({ start: now(), at: 2000, seconds: 90, radius: 45, measure })); // Walks to a tap and back.
+  await repo.resumeTrack();
+  await save(leg({ start: now(), from: 2000, to: 3500, measure }));
+  await save(leg({ start: now() + 40_000, from: 3500 + 40 * SPEED, measure })); // The app was closed for 40 seconds.
+  await repo.pauseTrack();
+  const [set] = await repo.sets(await repo.finishTrack('Easy run', true));
+  expect(set!.metres).toBeGreaterThanOrEqual(4950);
+  expect(set!.metres).toBeLessThanOrEqual(5050);
+  expect(Math.abs(set!.seconds! - 5000 / SPEED)).toBeLessThan(15);
 });

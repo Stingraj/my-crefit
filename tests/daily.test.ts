@@ -152,9 +152,9 @@ describe('exercises and workouts', () => {
 
   it('counts poses as training, but not five minutes of breathing', () => {
     const breath = [set('yoga-seat', TODAY, { seconds: 60 }), set('yoga-nostrils', TODAY, { seconds: 120 }), set('yoga-rest', TODAY, { seconds: 120 })];
-    expect(trainedDays(breath)).toEqual([]);
+    expect(trainedDays(breath, STANDARD)).toEqual([]);
     expect(decide(history({ checks: [check], sets: breath })).kind).not.toBe('done');
-    expect(trainedDays([...breath, set('yoga-tree', TODAY, { seconds: 30 })])).toEqual([TODAY]);
+    expect(trainedDays([...breath, set('yoga-tree', TODAY, { seconds: 30 })], STANDARD)).toEqual([TODAY]);
   });
 
   it('keeps the time of a pose, however long it was held before', () => {

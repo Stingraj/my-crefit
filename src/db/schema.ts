@@ -73,11 +73,17 @@ export const ACTIVITY_SHARES = `
   CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
   `;
 
+/** Whether standing still stops the clock, and how many kilometres the voice has already said. */
+export const AUTO_PAUSE = `
+  ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;
+  `;
+
 /** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. `table.column` asks for a column. */
 type Migration = string | Record<string, string>;
 
 /** Test apps with Friends, with walks and with the shopping list numbered their versions the same way. Each phone gets what it is missing. */
-const LATEST: Migration = { sleep_logs: DAILY_COACH, shoes: RUNNING, activity_shares: ACTIVITY_SHARES };
+const LATEST: Migration = { sleep_logs: DAILY_COACH, shoes: RUNNING, activity_shares: ACTIVITY_SHARES, 'tracks.auto_pause': AUTO_PAUSE };
 
 const MIGRATIONS: Migration[] = [
   `

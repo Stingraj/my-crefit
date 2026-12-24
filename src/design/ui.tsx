@@ -175,6 +175,23 @@ export function Row({ title, detail, value, onPress, left, right, last }: { titl
   );
 }
 
+/** A line of a list with a switch. */
+export function Toggle({ title, detail, value, onChange, last }: { title: string; detail?: string; value: boolean; onChange: (value: boolean) => void; last?: boolean }) {
+  const theme = useTheme();
+  const still = useReducedMotion();
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: still ? (value ? 20 : 0) : withTiming(value ? 20 : 0, { duration: 160 }) }] }), [value, still]);
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={title} accessibilityHint={detail} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { bump('tick'); onChange(!value); }}
+      style={[styles.row, !last && { borderBottomWidth: line.hair, borderBottomColor: theme.track }]}>
+      <View style={styles.flex}>
+        <Text kind="strong">{title}</Text>
+        {detail ? <Text kind="small" tone="soft">{detail}</Text> : null}
+      </View>
+      <View style={[styles.switch, { backgroundColor: value ? theme.accent : theme.field }]}><Animated.View style={[styles.knob, { backgroundColor: theme.onAccent }, slide]} /></View>
+    </Pressable>
+  );
+}
+
 /** Pick one or several answers. */
 export function Choice<T extends string | number>({ options, selected, onToggle, multi, columns = 1 }: {
   options: readonly { value: T; label: string; detail?: string }[]; selected: readonly T[]; onToggle: (value: T) => void; multi?: boolean; columns?: 1 | 2 | 3;
@@ -356,6 +373,8 @@ const styles = StyleSheet.create({
   number: { textAlign: 'center', width: '100%', padding: 0, minWidth: 60, borderWidth: 2, borderRadius: radius.m },
   field: { fontFamily: font.regular, fontSize: 17, minHeight: 56, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m, borderWidth: 2 },
   section: { marginTop: space.xxl },
+  switch: { width: 52, height: 32, borderRadius: radius.pill, padding: 3 },
+  knob: { width: 26, height: 26, borderRadius: radius.pill },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m, marginBottom: space.s, minHeight: 32 },
   speech: { borderRadius: radius.m, borderWidth: line.hair, padding: space.l },
   tail: { position: 'absolute', width: 16, height: 16, transform: [{ rotate: '45deg' }] },
