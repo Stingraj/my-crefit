@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { useRepo } from '@/db';
 import { space } from '@/design/tokens';
-import { Button, Row, Section, Text } from '@/design/ui';
+import { Button, Card, Row, Section, Text } from '@/design/ui';
 import { dayLabel, type Day } from '@/domain/dates';
 import { addVideo, recoverVideo, VIDEOS_WORK, type VideoResult } from '@/lib/videos';
 
@@ -23,9 +23,9 @@ export function Videos({ stepId, today }: { stepId: string; today: Day }) {
   const message = state && state !== 'busy' ? MESSAGES[state] : null;
   return (
     <Section title="Videos">
-      {videos?.length ? videos.map((v, i) => (
+      {videos?.length ? <Card style={{ paddingVertical: space.xs }}>{videos.map((v, i) => (
         <Row key={v.id} title={dayLabel(v.day, today)} detail={new Date(v.created_at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} last={i === videos.length - 1} onPress={() => router.push(`/video/${v.id}`)} />
-      )) : <Text tone="soft">Film a few tries and compare them later. Videos stay on this phone. They are never uploaded.</Text>}
+      ))}</Card> : <Text tone="soft">Film a few tries and compare them later. Videos stay on this phone. They are never uploaded.</Text>}
       <View style={{ flexDirection: 'row', gap: space.s, marginTop: space.m }}>
         <Button kind="quiet" style={{ flex: 1 }} title="Film now" busy={state === 'busy'} onPress={() => void add('camera')} />
         <Button kind="quiet" style={{ flex: 1 }} title="Choose a video" disabled={state === 'busy'} onPress={() => void add('library')} />

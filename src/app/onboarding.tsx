@@ -1,15 +1,24 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
-import { Athlete } from '@/athlete/Athlete';
 import { EMPTY_ANSWERS, QUESTIONS, type Answers } from '@/components/questions';
 import { getRepo } from '@/db';
-import { space } from '@/design/tokens';
-import { Button, Screen, Stroke, Text } from '@/design/ui';
+import { useTheme } from '@/design/theme';
+import { gutter, space } from '@/design/tokens';
+import { Button, Screen, Speech, Stroke, Text } from '@/design/ui';
+import { Mo, type Mood, type MoveName } from '@/mo/Mo';
 import { useAccount } from '@/sync/account';
 
+/** What Mo does next to each question. */
+const ACTS: Record<string, { move: MoveName; mood: Mood }> = {
+  name: { move: 'wave', mood: 'joy' }, goals: { move: 'point', mood: 'happy' }, experience: { move: 'think', mood: 'happy' }, time: { move: 'idle', mood: 'happy' },
+  equipment: { move: 'curl', mood: 'focus' }, food: { move: 'eat', mood: 'joy' }, body: { move: 'flex', mood: 'proud' }, safety: { move: 'idle', mood: 'worried' },
+};
+
 export default function Onboarding() {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
   const account = useAccount();
   const [step, setStep] = useState(-1);
   const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS);
@@ -24,11 +33,15 @@ export default function Onboarding() {
           {account.available ? <Button kind="text" title={account.email ? `Signed in as ${account.email}` : 'I already have an account'} onPress={() => router.push('/account')} /> : null}
         </>
       }>
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.xl }}>
-          <Athlete move="ollie" height={300} label="A figure drawn in one line, jumping with a skateboard" />
-          <View style={{ gap: space.s }}>
-            <Text kind="title" center>MOTION</Text>
-            <Text center>Train your body. Master your skills.</Text>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Speech><Text kind="heading" center>Hi, I’m Mo. Let’s move.</Text></Speech>
+          <View style={{ alignItems: 'center', justifyContent: 'flex-end', marginHorizontal: -gutter, alignSelf: 'stretch', height: 360, overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', bottom: -150, width: Math.min(width, 460), aspectRatio: 1, borderRadius: 400, backgroundColor: theme.sun }} />
+            <Mo move="wave" mood="joy" width={Math.min(width, 380)} height={350} label="Mo, an orange 3D character, waving. Tap to play" />
+          </View>
+          <View style={{ gap: space.s, marginTop: space.xl }}>
+            <Text kind="title" center>Your coach for training, food and sleep</Text>
+            <Text tone="soft" center>MOTION plans your day from what you really do. It works offline, and your records stay yours.</Text>
           </View>
         </View>
       </Screen>
@@ -37,12 +50,16 @@ export default function Onboarding() {
 
   const question = QUESTIONS[step]!;
   const last = step === QUESTIONS.length - 1;
+  const act = ACTS[question.id]!;
   const next = async () => {
     if (!last) { setStep(step + 1); return; }
     setSaving(true);
     setFailed(false);
     try {
-      await (await getRepo()).saveProfile({ ...answers, name: answers.name.trim(), onboarded_at: new Date().toISOString() });
+      const { kg, ...profile } = answers;
+      const repo = await getRepo();
+      if (kg) await repo.saveWeight(kg);
+      await repo.saveProfile({ ...profile, name: answers.name.trim(), onboarded_at: new Date().toISOString() });
     } catch {
       setSaving(false);
       setFailed(true);
@@ -57,9 +74,12 @@ export default function Onboarding() {
           <Button title={last ? 'Finish setup' : 'Continue'} busy={saving} disabled={question.ready ? !question.ready(answers) : false} onPress={() => void next()} />
         </>
       }>
-      <View style={{ marginBottom: space.xl, gap: space.m }}>
-        {question.help ? <Text tone="soft">{question.help}</Text> : null}
+      <View style={{ marginBottom: space.l, gap: space.m }}>
         <Stroke value={(step + 1) / QUESTIONS.length} label={`Question ${step + 1} of ${QUESTIONS.length}`} />
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Mo move={act.move} mood={act.mood} width={104} height={120} />
+          {question.help ? <Speech tail="left" style={{ flex: 1 }}><Text>{question.help}</Text></Speech> : null}
+        </View>
       </View>
       {question.view(answers, (change) => setAnswers((a) => ({ ...a, ...change })))}
     </Screen>

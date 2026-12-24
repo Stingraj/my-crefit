@@ -3,27 +3,28 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Athlete } from '@/athlete/Athlete';
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { Hero } from '@/components/Hero';
 import { PARTS } from '@/components/questions';
 import { SessionReview } from '@/components/SessionReview';
 import { Waiting } from '@/components/State';
 import { Awake, Stopwatch } from '@/components/Stopwatch';
 import type { Exercise, Library } from '@/content/library';
 import { getRepo, useRepo, type PlanItem, type Session, type TrainingSet } from '@/db';
-import { space } from '@/design/tokens';
-import { Button, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
+import { radius, space } from '@/design/tokens';
+import { Button, Card, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
-import { amountOf, EMPTY_SET, setText } from '@/domain/evidence';
+import { amountOf, beats, bestOf, EMPTY_SET, formatBest, setText } from '@/domain/evidence';
 import { outdoorKind } from '@/domain/outings';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
-import { readLibrary } from '@/lib/history';
+import { useSession } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
+import type { Mood, MoveName } from '@/mo/Mo';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), sessions: await repo.sessions(), outings: await repo.outings(), library: await readLibrary(repo) }), id);
+  const { data, error, retry } = useSession(id);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
   if (data.session.finished_at) return <SessionReview {...data} session={data.session} />;
@@ -56,6 +57,12 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const last = index === session.plan.length - 1;
   const total = session.plan.reduce((n, p) => n + needed(p), 0);
   const count = session.plan.reduce((n, p) => n + Math.min(needed(p), setsFor(sets, p).length), 0);
+  const old = bestOf(step, before);
+  const now = bestOf(step, done);
+  const record = now && (!old || beats(now, old)) ? `${old ? 'New record' : 'Your first record'}: ${formatBest(step, now)}` : old ? `Record to beat: ${formatBest(step, old)}` : 'No record yet. Your first set makes one.';
+  // He cheers for a moment after every set.
+  const [cheer, setCheer] = useState(false);
+  useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2200); return () => clearTimeout(t); }, [cheer]);
   useEffect(() => () => { void Speech.stop(); }, [index]);
 
   const save = async (values: Numbers) => {
@@ -64,6 +71,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     await work;
     counted.current = null;
     tap('success');
+    setCheer(true);
     setRested(null);
     if (item.rest && done.length + 1 < needed(item)) setRestUntil(Date.now() + item.rest * 1000);
   };
@@ -101,9 +109,13 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
 
   const enough = done.length >= needed(item);
   const outdoor = outdoorKind(step);
+  const shown: MoveName = cheer ? 'cheer' : restUntil ? 'idle' : step.move;
+  const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : 'focus';
   return (
     <Screen
-      right={<View style={styles.actions}><IconButton icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} /><IconButton icon="close" label="Close session" onPress={() => void close()} /></View>}
+      onBack={() => void close()}
+      top={<Hero move={shown} mood={mood} height={210} label={step.own ? undefined : `Mo showing: ${step.title}`} />}
+      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
@@ -111,42 +123,45 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
         </>
       }>
       <Awake />
-      <Stroke value={count / total} label={`${count} of ${total} sets done`} />
-      <View style={{ alignItems: 'center', marginTop: space.m }}><Athlete move={step.move} height={150} label={step.own ? undefined : `The athlete showing: ${step.title}`} /></View>
-      <Text kind="title" style={{ marginTop: space.m }}>{step.title}</Text>
-      <Text tone="soft">{targetText(step, item)}</Text>
+      <View style={styles.parts} accessible accessibilityRole="progressbar" accessibilityLabel={`${count} of ${total} sets done`} accessibilityValue={{ min: 0, max: total, now: count }}>
+        {session.plan.map((p) => <View key={p.step_id} style={{ flex: needed(p) }}><Stroke height={8} value={setsFor(sets, p).length / needed(p)} /></View>)}
+      </View>
+      <Text kind="label" tone="soft" style={{ marginTop: space.m }}>Exercise {index + 1} of {session.plan.length}</Text>
+      <Text kind="title">{step.title}</Text>
+      <Text>{targetText(step, item)}</Text>
+      <Text tone="soft">{record}</Text>
       {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}
 
-      <View style={styles.work}>
+      <Card style={styles.work}>
         {outdoor && !enough ? (
           <View style={{ marginBottom: space.xl, gap: space.m }}>
-            <Button title="Record it with GPS" onPress={() => void leave(() => router.push(`/track?kind=${outdoor}&step=${step.id}&session=${session.id}`))()} />
+            <Button title="Record it with GPS" icon={outdoor} onPress={() => void leave(() => router.push(`/track?kind=${outdoor}&step=${step.id}&session=${session.id}`))()} />
             <Text tone="soft" center>Or type it in afterwards:</Text>
           </View>
         ) : null}
         {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={(seconds) => { setRested(seconds); setRestUntil(null); }} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor && !enough} onSave={save} />}
-      </View>
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={enough || !!outdoor} onSave={save} />}
+      </Card>
 
       {done.length ? (
-        <Section title="Saved" action={<Button kind="text" title={single(step) ? 'Remove last run' : 'Remove last set'} onPress={() => void getRepo().then((r) => r.deleteSet(done.at(-1)!.id))} />}>
+        <Section title="Saved" card action={<Button kind="text" title={single(step) ? 'Remove last run' : 'Remove last set'} onPress={() => void getRepo().then((r) => r.deleteSet(done.at(-1)!.id))} />}>
           {done.map((set, i) => <Row key={set.id} title={step.perSide ? `Set ${Math.floor(i / 2) + 1}, ${i % 2 ? 'right' : 'left'} side` : `${single(step) ? 'Run' : 'Set'} ${i + 1}`} value={setText(step, set)} last={i === done.length - 1} />)}
         </Section>
       ) : null}
 
       {step.setup || step.cues.length ? (
-        <Section title="How to do it">
+        <Section title="How to do it"><Card>
           {step.setup ? <Text>{step.setup}</Text> : null}
           {step.cues.length ? <View style={{ gap: space.s, marginTop: space.m }}>{step.cues.map((cue) => <Text key={cue} kind="strong">{cue}</Text>)}</View> : null}
           {step.mistake ? <Text style={{ marginTop: space.m }}>Most common mistake: {small(step.mistake)}</Text> : null}
           {step.caution ? <Text style={{ marginTop: space.m }} tone="error">{step.caution}</Text> : null}
-        </Section>
+        </Card></Section>
       ) : null}
       <Section title="Adjust it">
         {step.easier ? <Text>Easier: {small(step.easier)}</Text> : null}
         {step.harder ? <Text style={{ marginTop: space.s }}>Harder: {small(step.harder)}</Text> : null}
-        <Button kind="quiet" style={{ marginTop: space.l }} title="Add an exercise" onPress={() => void leave(() => setAdding(true))()} />
-        <Button kind="danger" title="Something hurts" onPress={() => { setRestUntil(null); setHurting(true); }} />
+        <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title="Add an exercise" onPress={() => void leave(() => setAdding(true))()} />
+        <Button kind="danger" style={{ marginTop: space.s }} title="Something hurts" onPress={() => { setRestUntil(null); setHurting(true); }} />
       </Section>
     </Screen>
   );
@@ -257,8 +272,8 @@ function Hurting({ step, onBack, onDone }: { step: Exercise; onBack: () => void;
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', flex: 1, justifyContent: 'flex-end' },
-  work: { marginTop: space.xl },
+  parts: { flexDirection: 'row', gap: 4, marginTop: space.l },
+  work: { marginTop: space.l, borderRadius: radius.l, paddingVertical: space.xl },
   pair: { flexDirection: 'row', gap: space.s },
 });
 

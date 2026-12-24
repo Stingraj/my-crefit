@@ -1,15 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { Hero } from '@/components/Hero';
 import { Figure } from '@/components/Outdoor';
 import { Notice, Waiting } from '@/components/State';
 import type { Exercise, Library } from '@/content/library';
 import { getRepo, useRepo, type Track } from '@/db';
 import { useTheme } from '@/design/theme';
-import { gutter, space } from '@/design/tokens';
+import { gutter, radius, space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, IconButton, Screen, Section, Stroke, tap, Text } from '@/design/ui';
 import { access, ask, watch, type Access, type Spot } from '@/device/tracking';
 import { clock } from '@/domain/dates';
@@ -40,6 +41,8 @@ function Ready({ kind, library, ladderStep, fixed, session }: { kind: Kind; libr
   const [spot, setSpot] = useState<Spot | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
   const { one } = WORDS[kind];
   const choices = fixed ? [library.find(fixed)!] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
   const [step, setStep] = useState(choices[0]!.id);
@@ -63,23 +66,22 @@ function Ready({ kind, library, ladderStep, fixed, session }: { kind: Kind; libr
   const good = spot?.accuracy != null && spot.accuracy <= 20;
 
   return (
-    <Screen onBack={goBack} title={`Start a ${one}`}
+    <Screen onBack={goBack}
+      top={state === 'ok' ? <View style={[styles.preview, { height: Math.min(width * 0.8, 340), backgroundColor: theme.fill }]}><RouteMap legs={[]} here={spot} label="Map of where you are" /></View> : <Hero move={kind} mood="happy" height={220} />}
       footer={(
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">GPS didn’t start, so nothing is being recorded. Try again.</Text> : null}
-          {state === 'ok' ? <Button title={`Start ${one}`} busy={busy} onPress={() => void start()} /> : state === 'ask' ? <Button title="Allow location" busy={busy} onPress={() => void allow()} /> : null}
+          {state === 'ok' ? <Button icon="play" title={`Start ${one}`} busy={busy} onPress={() => void start()} /> : state === 'ask' ? <Button title="Allow location" busy={busy} onPress={() => void allow()} /> : null}
           {state && state !== 'ok' ? <Button kind="text" title="Type it in by hand" onPress={() => (session ? goBack() : router.replace('/log'))} /> : null}
         </>
       )}>
+      <Text kind="title" style={{ marginTop: space.xl, marginBottom: space.s }}>Start a {one}</Text>
       {state === 'ok' ? (
-        <>
-          <View style={styles.preview}><RouteMap legs={[]} here={spot} label="Map of where you are" /></View>
-          <Text style={{ marginTop: space.m }} accessibilityLiveRegion="polite">
-            {!spot ? 'Finding GPS. This works best outside, with a clear view of the sky.'
-              : good ? `GPS is ready, accurate to ${Math.round(spot.accuracy!)} metres.`
-                : `GPS is only accurate to ${Math.round(spot.accuracy ?? 0)} metres so far. Wait a moment outside, or the start may be missing.`}
-          </Text>
-        </>
+        <Text accessibilityLiveRegion="polite">
+          {!spot ? 'Finding GPS. This works best outside, with a clear view of the sky.'
+            : good ? `GPS is ready, accurate to ${Math.round(spot.accuracy!)} metres.`
+              : `GPS is only accurate to ${Math.round(spot.accuracy ?? 0)} metres so far. Wait a moment outside, or the start may be missing.`}
+        </Text>
       ) : null}
       {state === 'ask' ? (
         <View style={{ gap: space.m }}>
@@ -169,10 +171,10 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <View style={styles.map}>
         <RouteMap legs={drawn} here={last} label={`Map of your ${one} so far`}>
-          <View style={[styles.back, { top: insets.top + space.s, backgroundColor: theme.background }]}><IconButton icon="back" label="Go back. Recording goes on" onPress={goBack} /></View>
+          <View style={[styles.back, { top: insets.top + space.xs }]}><IconButton filled icon="back" label="Go back. Recording goes on" onPress={goBack} /></View>
         </RouteMap>
       </View>
-      <ScrollView style={styles.panel} contentContainerStyle={styles.inside} showsVerticalScrollIndicator={false}>
+      <ScrollView style={[styles.panel, { backgroundColor: theme.background }]} contentContainerStyle={styles.inside} showsVerticalScrollIndicator={false}>
         {notice ? <Text kind="label" center tone={track.stopped_at && !on ? 'error' : 'soft'} accessibilityLiveRegion="polite">{notice}</Text> : null}
         <View accessible accessibilityLabel={`${(trace.metres / 1000).toFixed(2)} kilometres`}>
           <Text kind="count" center adjustsFontSizeToFit numberOfLines={1}>{(trace.metres / 1000).toFixed(2)}</Text>
@@ -203,8 +205,8 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
               <Text tone="soft" accessibilityLiveRegion="polite">{tries ? `${tries.successes} of ${tries.attempts} clean` : 'No tries yet'}</Text>
             </View>
             <View style={styles.pair}>
-              <Button kind="quiet" style={{ flex: 1 }} title="Missed" onPress={() => void getRepo().then((r) => r.addTry(tried.id, false))} />
-              <Button kind="quiet" style={{ flex: 1 }} title="Clean" onPress={() => void getRepo().then((r) => r.addTry(tried.id, true))} />
+              <Button kind="quiet" style={{ flex: 1 }} icon="close" title="Missed" onPress={() => void getRepo().then((r) => r.addTry(tried.id, false))} />
+              <Button kind="quiet" style={{ flex: 1 }} icon="check" title="Clean" onPress={() => void getRepo().then((r) => r.addTry(tried.id, true))} />
             </View>
             {tries ? <Button kind="text" title="Undo the last try" onPress={() => void getRepo().then((r) => r.undoTry(tried.id))} /> : null}
           </View>
@@ -212,7 +214,7 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
         {problem ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">{problem}</Text> : null}
-        {on ? <Button title="Pause" busy={busy} onPress={() => void attempt(pauseRecording, 'This didn’t work. Try again.')} /> : (
+        {on ? <Button icon="pause" title="Pause" busy={busy} onPress={() => void attempt(pauseRecording, 'This didn’t work. Try again.')} /> : (
           <>
             <View style={styles.pair}>
               <Button kind="quiet" style={{ flex: 1 }} title="Resume" busy={busy} onPress={() => void attempt(resumeRecording, 'GPS didn’t start again. Check that location is on, then try again.')} />
@@ -228,11 +230,12 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
 
 const column = { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: gutter } as const;
 const styles = StyleSheet.create({
-  preview: { height: 260, borderRadius: 16, overflow: 'hidden' },
+  preview: { overflow: 'hidden', borderBottomLeftRadius: 40, borderBottomRightRadius: 40 },
   map: { flex: 1, minHeight: 150 },
-  back: { position: 'absolute', left: space.m, borderRadius: 24 },
-  panel: { flexGrow: 0, flexShrink: 1 },
-  inside: { ...column, paddingTop: space.l, paddingBottom: space.s, gap: space.l },
+  back: { position: 'absolute', left: gutter },
+  // The panel lies over the lower edge of the map like a sheet.
+  panel: { flexGrow: 0, flexShrink: 1, marginTop: -radius.l, borderTopLeftRadius: radius.l, borderTopRightRadius: radius.l },
+  inside: { ...column, paddingTop: space.xl, paddingBottom: space.s, gap: space.l },
   figures: { flexDirection: 'row', gap: space.m },
   trick: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },
   trickName: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 44 },

@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { getRepo, useRepo, type Note } from '@/db';
 import { useTheme } from '@/design/theme';
 import { line, space } from '@/design/tokens';
-import { Button, Field, Section, tap, Text } from '@/design/ui';
+import { Button, Card, Field, Section, tap, Text } from '@/design/ui';
 import { dayLabel, type Day } from '@/domain/dates';
 
 /** Short practice notes for one exercise. Tap a note to change it. */
@@ -29,18 +29,18 @@ export function Notes({ stepId, today }: { stepId: string; today: Day }) {
     </View>
   ) : null;
 
-  const row = (note: Note) => (
+  const row = (note: Note, last: boolean) => (
     <Pressable key={note.id} accessibilityRole="button" accessibilityLabel={`Note from ${dayLabel(note.day, today)}: ${note.body}`} accessibilityHint="Change this note" onPress={() => { tap(); setOpen({ id: note.id, body: note.body }); }}
-      style={({ pressed }) => [{ paddingVertical: space.m, borderBottomWidth: line.hair, borderBottomColor: theme.track }, pressed && { opacity: 0.6 }]}>
+      style={({ pressed }) => [{ paddingVertical: space.m, borderBottomWidth: last ? 0 : line.hair, borderBottomColor: theme.track }, pressed && { opacity: 0.6 }]}>
       <Text kind="small" tone="soft">{dayLabel(note.day, today)}</Text>
       <Text>{note.body}</Text>
     </Pressable>
   );
   return (
     <Section title="Notes">
-      {notes?.map((note) => (open?.id === note.id ? <View key={note.id}>{editor}</View> : row(note)))}
+      {notes?.length ? <Card style={{ paddingVertical: space.xs }}>{notes.map((note, i) => (open?.id === note.id ? <View key={note.id}>{editor}</View> : row(note, i === notes.length - 1)))}</Card> : null}
       {open && !open.id ? editor : null}
-      {open ? null : <Button kind="quiet" style={{ marginTop: space.m }} title="Write a note" onPress={() => setOpen({ id: null, body: '' })} />}
+      {open ? null : <Button kind="quiet" icon="edit" style={{ marginTop: space.m }} title="Write a note" onPress={() => setOpen({ id: null, body: '' })} />}
     </Section>
   );
 }

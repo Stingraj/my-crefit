@@ -5,6 +5,8 @@ import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
 import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
+import type { Card } from '@/domain/chat';
+import type { Night, Quality } from '@/domain/sleep';
 
 import { SYNCED, type SyncedTable } from './schema';
 import type { Db, Row, Value } from './types';
@@ -12,16 +14,26 @@ import type { Db, Row, Value } from './types';
 export type Goal = 'strength' | 'skills' | 'running' | 'mobility' | 'consistency';
 export type Diet = 'vegetarian' | 'vegan' | 'eggs' | 'non_vegetarian';
 export type Experience = 'new' | 'some' | 'regular';
+export type FoodGoal = 'lose' | 'maintain' | 'gain';
+export type Sex = 'female' | 'male';
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export type Profile = {
   id: string; name: string; goals: Goal[]; experience: Experience; minutes_per_day: number; days_per_week: number;
   equipment: Equipment[]; diet: Diet; food_budget_inr: number | null; pain_areas: BodyPart[]; medical_flag: boolean;
   water_target_ml: number; skill_names: Partial<Record<LadderId, string>>; onboarded_at: string | null; updated_at: string;
+  height_cm: number | null; birth_year: number | null; sex: Sex | null; food_goal: FoodGoal;
+  coach_name: string; sleep_goal_min: number; wake_time: string;
 };
 
 export type PlanItem = { step_id: string; sets: number; amount: number; rest: number };
 export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; started_at: string; finished_at: string | null; feeling: string | null };
 export type TrainingSet = SetEntry & { id: string; session_id: string; position: number };
+/** `kcal` and the nutrients are for all servings together. */
+export type Meal = { id: string; day: Day; meal: MealSlot; food_id: string | null; name: string; servings: number; kcal: number; protein: number; carbs: number; fat: number; created_at: string };
+export type Weight = { id: string; day: Day; kg: number };
+export type WaterDay = { day: Day; ml: number };
+export type ChatMessage = { id: string; role: 'user' | 'coach'; body: string; card: Card | null; source: 'rules' | 'ai'; created_at: string };
 export type Workout = { id: string; title: string; plan: PlanItem[] };
 export type Note = { id: string; step_id: string; day: Day; body: string };
 export type Video = { id: string; step_id: string; day: Day; file: string; created_at: string };
@@ -436,6 +448,74 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async undoWater() {
       const [last] = await db.all<{ id: string }>('SELECT id FROM water_logs WHERE deleted_at IS NULL AND day = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', [toDay(now())]);
       if (last) await update('water_logs', last.id, { deleted_at: now().toISOString() });
+      changed();
+    },
+
+    async waterDays(): Promise<WaterDay[]> {
+      return db.all<WaterDay>('SELECT day, SUM(ml) AS ml FROM water_logs WHERE deleted_at IS NULL GROUP BY day ORDER BY day');
+    },
+
+    /** Nights, newest first. Two phones can both save the same night, and then the later entry counts. */
+    async nights(): Promise<Night[]> {
+      const rows = await live<Night & { updated_at: string }>('sleep_logs', 'ORDER BY day DESC, updated_at DESC');
+      return rows.filter((row, i) => row.day !== rows[i - 1]?.day).map(({ day, bed_time, wake_time, quality }) => ({ day, bed_time, wake_time, quality }));
+    },
+    async saveNight(night: { day: Day; bed_time: string; wake_time: string; quality: Quality }) {
+      const [old] = await db.all<{ id: string }>('SELECT id FROM sleep_logs WHERE deleted_at IS NULL AND day = ? ORDER BY updated_at DESC LIMIT 1', [night.day]);
+      if (old) await update('sleep_logs', old.id, night);
+      else await insert('sleep_logs', night);
+      changed();
+    },
+    async deleteNight(day: Day) {
+      const at = now().toISOString();
+      await db.run('UPDATE sleep_logs SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE day = ? AND deleted_at IS NULL', [at, at, day]);
+      changed();
+    },
+
+    /** Meals, oldest first. */
+    async meals(): Promise<Meal[]> {
+      return live<Meal>('meal_logs', 'ORDER BY day, created_at');
+    },
+    async addMeal(meal: Omit<Meal, 'id' | 'day' | 'created_at'> & { day?: Day }): Promise<string> {
+      const id = await insert('meal_logs', { ...meal, day: meal.day ?? toDay(now()) });
+      changed();
+      return id;
+    },
+    async deleteMeal(id: string) {
+      await update('meal_logs', id, { deleted_at: now().toISOString() });
+      changed();
+    },
+
+    /** Weight, oldest first, one per day. */
+    async weights(): Promise<Weight[]> {
+      const rows = await live<Weight>('weight_logs', 'ORDER BY day, updated_at');
+      return rows.filter((row, i) => row.day !== rows[i + 1]?.day);
+    },
+    async saveWeight(kg: number) {
+      const day = toDay(now());
+      const [old] = await db.all<{ id: string }>('SELECT id FROM weight_logs WHERE deleted_at IS NULL AND day = ? ORDER BY updated_at DESC LIMIT 1', [day]);
+      if (old) await update('weight_logs', old.id, { kg });
+      else await insert('weight_logs', { day, kg });
+      changed();
+    },
+    async deleteWeight(day: Day) {
+      const at = now().toISOString();
+      await db.run('UPDATE weight_logs SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE day = ? AND deleted_at IS NULL', [at, at, day]);
+      changed();
+    },
+
+    /** The last part of the conversation, oldest first. */
+    async chat(limit = 80): Promise<ChatMessage[]> {
+      return (await live<ChatMessage>('chat_messages', 'ORDER BY created_at DESC, rowid DESC LIMIT ?', [limit])).reverse();
+    },
+    async addChat(message: Omit<ChatMessage, 'id' | 'created_at'>): Promise<string> {
+      const id = await insert('chat_messages', message);
+      changed();
+      return id;
+    },
+    async clearChat() {
+      const at = now().toISOString();
+      await db.run("UPDATE chat_messages SET deleted_at = ?, updated_at = ?, body = '', card = 'null', dirty = 1 WHERE deleted_at IS NULL", [at, at]);
       changed();
     },
 

@@ -40,7 +40,7 @@ export async function begin(kind: Kind) {
     ...(Platform.OS === 'android' && { deferredUpdatesInterval: 10_000 }),
     activityType: kind === 'run' ? Location.ActivityType.Fitness : Location.ActivityType.OtherNavigation,
     pausesUpdatesAutomatically: false, showsBackgroundLocationIndicator: true,
-    foregroundService: { notificationTitle: `MOTION is recording your ${kind}`, notificationBody: 'Open the app to pause or finish.', notificationColor: '#1A2148', killServiceOnDestroy: false },
+    foregroundService: { notificationTitle: `MOTION is recording your ${kind}`, notificationBody: 'Open the app to pause or finish.', notificationColor: '#FF5A1F', killServiceOnDestroy: false },
   });
 }
 

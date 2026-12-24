@@ -1,4 +1,4 @@
-import type { MoveName } from '@/athlete/moves';
+import type { MoveName } from '@/mo/moves';
 import type { BodyPart, LadderId, LevelIndex } from '@/content/path';
 
 /**

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
+import { DAILY_COACH, OUTINGS } from '@/db/schema';
 import { bestOf, qualifyingDays } from '@/domain/evidence';
 import { sessionMinutes, sessionReview } from '@/domain/today';
 
@@ -32,6 +33,113 @@ describe('storage on the phone', () => {
     expect(await again.repo.sessions()).toHaveLength(1);
     again.close();
     rmSync(dir, { recursive: true });
+  });
+
+  it('opens a phone from the first version and keeps every row', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 1);
+    const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
+    await old.db.exec(`
+      INSERT INTO profiles (id, created_at, updated_at, deleted_at, dirty, name, days_per_week) VALUES ('p', ${row}, 'Asha', 4);
+      INSERT INTO training_sessions (id, created_at, updated_at, deleted_at, dirty, day, title, started_at, finished_at) VALUES ('s', ${row}, '2026-03-01', 'Push', '2026-03-01T09:00:00.000Z', '2026-03-01T09:30:00.000Z');
+      INSERT INTO training_sets (id, created_at, updated_at, deleted_at, dirty, session_id, step_id, position, day, reps) VALUES ('t', ${row}, 's', 'push-2', 0, '2026-03-01', 14);`);
+    old.close();
+
+    const { repo, close } = await openTestDb(file);
+    expect(await repo.profile()).toMatchObject({ name: 'Asha', days_per_week: 4, coach_name: 'Mo', food_goal: 'maintain', height_cm: null, sleep_goal_min: 480, wake_time: '07:00' });
+    expect(await repo.sessions()).toHaveLength(1);
+    expect(await repo.sets()).toMatchObject([{ id: 't', reps: 14, weight_kg: null, rest_seconds: null }]);
+    await repo.saveNight({ day: '2026-03-04', bed_time: '23:00', wake_time: '06:30', quality: 3 });
+    expect(await repo.nights()).toHaveLength(1);
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('opens a phone that already has the exercise library, and keeps its workouts and notes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 2);
+    const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
+    await old.db.exec(`
+      INSERT INTO workouts (id, created_at, updated_at, deleted_at, dirty, title, plan) VALUES ('w', ${row}, 'Legs at home', '[{"step_id":"cal-lunge","sets":3,"amount":10,"rest":90}]');
+      INSERT INTO notes (id, created_at, updated_at, deleted_at, dirty, step_id, day, body) VALUES ('n', ${row}, 'str-row', '2026-03-01', 'Keep the back still');
+      INSERT INTO training_sessions (id, created_at, updated_at, deleted_at, dirty, day, title, started_at, finished_at) VALUES ('s', ${row}, '2026-03-01', 'Pull', '2026-03-01T09:00:00.000Z', '2026-03-01T09:30:00.000Z');
+      INSERT INTO training_sets (id, created_at, updated_at, deleted_at, dirty, session_id, step_id, position, day, reps, weight_kg, rest_seconds) VALUES ('t', ${row}, 's', 'str-row', 0, '2026-03-01', 8, 12.5, 70);`);
+    old.close();
+
+    const { repo, close } = await openTestDb(file);
+    expect(await repo.workouts()).toMatchObject([{ title: 'Legs at home', plan: [{ step_id: 'cal-lunge' }] }]);
+    expect(await repo.notes('str-row')).toMatchObject([{ body: 'Keep the back still' }]);
+    expect(await repo.sets()).toMatchObject([{ reps: 8, weight_kg: 12.5, rest_seconds: 70 }]);
+    await repo.saveWeight(70);
+    expect(await repo.weights()).toHaveLength(1);
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  // Two test apps used version 3 for different things. Both have to end up with everything.
+  it.each([['runs', OUTINGS], ['the daily coach', DAILY_COACH]])('opens a phone whose third version only had %s', async (_, third) => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 2);
+    await old.db.exec(third);
+    const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
+    await old.db.exec(`
+      PRAGMA user_version = 3;
+      INSERT INTO profiles (id, created_at, updated_at, deleted_at, dirty, name) VALUES ('p', ${row}, 'Asha');
+      INSERT INTO training_sessions (id, created_at, updated_at, deleted_at, dirty, day, title, started_at, finished_at) VALUES ('s', ${row}, '2026-03-01', 'Run', '2026-03-01T09:00:00.000Z', '2026-03-01T09:30:00.000Z');`);
+    if (third === OUTINGS) await old.db.exec(`INSERT INTO outings (id, created_at, updated_at, deleted_at, dirty, session_id, kind, metres, seconds) VALUES ('o', ${row}, 's', 'run', 5000, 1500)`);
+    else await old.db.exec(`INSERT INTO weight_logs (id, created_at, updated_at, deleted_at, dirty, day, kg) VALUES ('w', ${row}, '2026-03-01', 62)`);
+    old.close();
+
+    const fresh = await openTestDb();
+    const { db, repo, close } = await openTestDb(file);
+    const tables = 'SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name';
+    expect(await db.all(tables)).toEqual(await fresh.db.all(tables));
+    expect(await repo.profile()).toMatchObject({ name: 'Asha', coach_name: 'Mo' });
+    expect(await repo.outings()).toHaveLength(third === OUTINGS ? 1 : 0);
+    expect(await repo.weights()).toHaveLength(third === OUTINGS ? 0 : 1);
+    expect(await repo.track()).toBeNull();
+    fresh.close();
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('keeps one entry for each night and each weighing', async () => {
+    const { repo, db, clock } = await openTestDb();
+    await repo.saveNight({ day: '2026-03-03', bed_time: '22:30', wake_time: '06:30', quality: 4 });
+    await repo.saveNight({ day: '2026-03-04', bed_time: '23:00', wake_time: '06:30', quality: 3 });
+    clock.now = new Date(clock.now.getTime() + 1000);
+    await repo.saveNight({ day: '2026-03-04', bed_time: '00:30', wake_time: '07:00', quality: 2 });
+    expect(await repo.nights()).toEqual([
+      { day: '2026-03-04', bed_time: '00:30', wake_time: '07:00', quality: 2 }, { day: '2026-03-03', bed_time: '22:30', wake_time: '06:30', quality: 4 },
+    ]);
+    expect(await db.all('SELECT id FROM sleep_logs')).toHaveLength(2);
+    await repo.deleteNight('2026-03-04');
+    expect((await repo.nights()).map((n) => n.day)).toEqual(['2026-03-03']);
+    await repo.saveWeight(70); await repo.saveWeight(69.5);
+    expect(await repo.weights()).toMatchObject([{ day: '2026-03-04', kg: 69.5 }]);
+  });
+
+  it('keeps the nutrients of a meal with the meal', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.addMeal({ meal: 'lunch', food_id: 'dal-rice', name: 'Dal and rice', servings: 1.5, kcal: 630, protein: 21, carbs: 105, fat: 12 });
+    await repo.addMeal({ day: '2026-03-03', meal: 'snack', food_id: null, name: 'Something', servings: 1, kcal: 100, protein: 0, carbs: 0, fat: 0 });
+    expect(await repo.meals()).toMatchObject([{ day: '2026-03-03' }, { day: '2026-03-04', name: 'Dal and rice', servings: 1.5, kcal: 630 }]);
+    await repo.deleteMeal(id);
+    expect(await repo.meals()).toHaveLength(1);
+  });
+
+  it('keeps the chat in order, and clearing it removes the words too', async () => {
+    const { repo, db, clock } = await openTestDb();
+    await repo.addChat({ role: 'user', body: 'My knee hurts', card: null, source: 'rules' });
+    clock.now = new Date(clock.now.getTime() + 1000);
+    await repo.addChat({ role: 'coach', body: 'Rest it.', card: { kind: 'sleep' }, source: 'rules' });
+    expect(await repo.chat()).toMatchObject([{ role: 'user', card: null }, { role: 'coach', card: { kind: 'sleep' } }]);
+    await repo.clearChat();
+    expect(await repo.chat()).toEqual([]);
+    expect(JSON.stringify(await db.all('SELECT * FROM chat_messages'))).not.toContain('knee');
   });
 
   it('edits one profile and never makes a second', async () => {

@@ -27,9 +27,9 @@ export function RouteLine({ legs, here, label, children }: RouteMapProps) {
       onLayout={({ nativeEvent: { layout } }) => setSize({ width: layout.width, height: layout.height })}>
       {scale ? (
         <Svg width={size.width} height={size.height}>
-          <Path d={d} stroke={theme.ink} strokeWidth={line.thick - 1} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-          {start ? <Circle cx={start[0]} cy={start[1]} r={5} fill={theme.fill} stroke={theme.ink} strokeWidth={line.thin + 1} /> : null}
-          {dot ? <Circle cx={dot[0]} cy={dot[1]} r={9} fill={theme.accent} stroke={theme.ink} strokeWidth={line.thin + 1} /> : null}
+          <Path d={d} stroke={theme.accent} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          {start ? <Circle cx={start[0]} cy={start[1]} r={6} fill={theme.fill} stroke={theme.accent} strokeWidth={line.thin + 1} /> : null}
+          {dot ? <Circle cx={dot[0]} cy={dot[1]} r={9} fill={theme.ink} stroke={theme.card} strokeWidth={line.thin + 1} /> : null}
         </Svg>
       ) : null}
       {children}

@@ -1,25 +1,27 @@
 import { router } from 'expo-router';
-import { View } from 'react-native';
 
-import { Athlete } from '@/athlete/Athlete';
 import type { Library } from '@/content/library';
 import { getRepo, useRepo, type Outing, type Session, type TrainingSet } from '@/db';
+import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
-import { Button, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
-import { newRecords, tripsOf, WORDS } from '@/domain/outings';
+import { distanceText, newRecords, tripsOf, WORDS } from '@/domain/outings';
 import { sessionMinutes, sessionReview } from '@/domain/today';
 import type { Kind } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
-import { OutdoorReview } from './Outdoor';
+import { Hero, Thumb } from './Hero';
+import { OutdoorReview, RouteTop } from './Outdoor';
+import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
 const KINDS: readonly Kind[] = ['run', 'skate'];
 
 /** What one finished session changed, worked out from its saved sets. */
 export function SessionReview({ session, sets, library, sessions, outings }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[] }) {
+  const theme = useTheme();
   const today = useToday();
   const { data: shapes } = useRepo((repo) => repo.shapes());
   const fresh = session.day === today;
@@ -35,6 +37,7 @@ export function SessionReview({ session, sets, library, sessions, outings }: { s
   const only = outdoor.length === 1 ? WORDS[outdoor[0]!.kind] : null;
   const saved = !fresh ? session.title : only && review.every((r) => library.find(r.id)?.category === only.category) ? `${only.title} saved` : 'Session saved';
   const minutes = sessionMinutes(session, sets);
+  const count = sets.filter((s) => s.session_id === session.id).length;
 
   const remove = async () => {
     if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them.', 'Delete')) return;
@@ -47,21 +50,30 @@ export function SessionReview({ session, sets, library, sessions, outings }: { s
     const repo = await getRepo();
     for (const id of routes) await repo.deleteRoutes(id);
   };
-  const mapped = routes.some((id) => shapes?.[id]);
+  // The way someone went is the picture of the day. Without it, Mo is.
+  const mapped = outdoor.find(({ trip }) => trip.recording && shapes?.[trip.recording]);
+  const best = records + faster.length > 0;
 
   return (
-    <Screen onBack={goBack} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}>
-      {mapped ? null : <View style={{ alignItems: 'center' }}><Athlete move={fresh ? 'celebrate' : 'stand'} height={180} /></View>}
-      <Text kind="title" style={{ marginTop: mapped ? 0 : space.l }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>
-      <Text tone="soft">{fresh || records || faster.length ? `${session.title}, ` : ''}{describeDay(session.day, today)}, {minutes} {minutes === 1 ? 'minute' : 'minutes'}</Text>
-      {outdoor.map((o) => <View key={o.kind} style={{ marginTop: space.l }}><OutdoorReview {...o} /></View>)}
-      <View style={{ marginTop: space.l }}>{review.map((r, i) => <Row key={r.id} title={r.title} detail={r.detail} last={i === review.length - 1} onPress={library.find(r.id) ? () => router.push(`/exercise/${r.id}`) : undefined} />)}</View>
+    <Screen onBack={goBack} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
+      top={mapped ? <RouteTop id={mapped.trip.recording!} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
+        : <Hero move={fresh ? (best ? 'flex' : 'cheer') : 'idle'} mood={fresh ? (best ? 'proud' : 'joy') : 'happy'} height={230} />}>
+      <Text kind="title" style={{ marginTop: space.xl }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>
+      <Text tone="soft" style={{ marginBottom: space.l }}>{fresh || best ? `${session.title}, ` : ''}{describeDay(session.day, today)}</Text>
+      {outdoor.length ? outdoor.map((o) => <OutdoorReview key={o.kind} {...o} />)
+        : <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Sets', value: String(count) }, { label: 'New bests', value: String(records) }]} />}
+      <Section title="What you did" card>
+        {review.map((r, i) => {
+          const step = library.find(r.id);
+          return <Row key={r.id} title={r.title} detail={r.detail} left={step ? <Thumb move={step.move} /> : undefined} right={r.record ? <Icon name="trophy" color={theme.hue.train.text} /> : undefined} last={i === review.length - 1} onPress={step ? () => router.push(`/exercise/${r.id}`) : undefined} />;
+        })}
+      </Section>
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
-      <Button kind="quiet" style={{ marginTop: space.xl }} title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
-      {mapped ? <Button kind="danger" title="Delete only the route" onPress={() => void removeRoute()} /> : null}
-      <Button kind="danger" title="Delete this session" onPress={() => void remove()} />
+      <Button kind="quiet" style={{ marginTop: space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
+      {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title="Delete only the route" onPress={() => void removeRoute()} /> : null}
+      <Button kind="danger" style={{ marginTop: mapped ? 0 : space.s }} title="Delete this session" onPress={() => void remove()} />
     </Screen>
   );
 }

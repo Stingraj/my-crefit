@@ -2,16 +2,16 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Athlete } from '@/athlete/Athlete';
 import { Waiting } from '@/components/State';
 import { LEVELS, type LadderId } from '@/content/path';
 import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
-import { line, space } from '@/design/tokens';
+import { line, radius, space } from '@/design/tokens';
 import { Button, Field, goBack, Screen, tap, Text } from '@/design/ui';
 import { stageOf, type StepState } from '@/domain/evidence';
 import { allProgress } from '@/domain/today';
 import { useHistory } from '@/lib/history';
+import { MoPicture } from '@/mo/Mo';
 
 export default function LadderScreen() {
   const { id } = useLocalSearchParams<{ id: LadderId }>();
@@ -56,15 +56,17 @@ export default function LadderScreen() {
               style={({ pressed }) => [styles.step, pressed && { opacity: 0.6 }]}>
               <View style={styles.rail}>
                 <View style={[styles.wire, { backgroundColor: i === 0 ? 'transparent' : passed || state === 'current' ? theme.ink : theme.track }]} />
-                <View style={[styles.node, { borderColor: passed || state === 'current' ? theme.ink : theme.track, backgroundColor: state === 'done' ? theme.accent : state === 'current' ? theme.background : passed ? theme.ink : theme.background }]} />
+                <View style={[styles.node, { borderColor: state === 'current' ? theme.accent : passed ? theme.ink : theme.track, backgroundColor: state === 'done' ? theme.accent : state === 'current' ? theme.card : passed ? theme.ink : theme.background }]} />
                 <View style={[styles.wire, { flex: 1, backgroundColor: i === 4 ? 'transparent' : passed ? theme.ink : theme.track }]} />
               </View>
-              <View style={[styles.body, state === 'current' && { minHeight: 104 }]}>
+              <View style={[styles.body, state === 'current' && [styles.card, { backgroundColor: theme.card, borderColor: theme.accent }]]}>
+                <View style={{ flex: 1 }}>
                 <Text kind="small" tone="soft">{LEVELS[i]}</Text>
                 <Text kind={state === 'current' ? 'heading' : 'strong'} tone={state === 'ahead' ? 'soft' : 'ink'}>{step.title}</Text>
                 {text ? <Text kind="small" tone="soft">{text}</Text> : null}
+                </View>
+                <View style={[styles.thumb, { backgroundColor: state === 'ahead' ? theme.track : theme.sun }]}><MoPicture move={step.move} size={state === 'current' ? 84 : 52} style={state === 'ahead' ? { opacity: 0.45 } : undefined} /></View>
               </View>
-              {state === 'current' ? <Athlete move={step.move} height={130} /> : null}
             </Pressable>
           );
         })}
@@ -77,7 +79,9 @@ export default function LadderScreen() {
 const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: space.l },
   rail: { width: 22, alignItems: 'center' },
-  wire: { width: line.thick, height: 18 },
+  wire: { width: line.thick, height: 24 },
   node: { width: 22, height: 22, borderRadius: 11, borderWidth: 5 },
-  body: { flex: 1, paddingTop: 6, paddingBottom: space.xl },
+  body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m },
+  card: { borderWidth: 2, borderRadius: radius.l, padding: space.m, marginVertical: space.s },
+  thumb: { borderRadius: radius.m, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

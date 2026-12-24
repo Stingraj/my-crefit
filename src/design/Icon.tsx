@@ -1,0 +1,34 @@
+import Svg, { Path } from 'react-native-svg';
+
+import { useTheme } from './theme';
+
+const ICONS = {
+  back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', close: 'M6 6l12 12M18 6L6 18', minus: 'M6 12h12', plus: 'M5 12h14M12 5v14', check: 'M5 12.5l4.5 4.5L19 7.5', down: 'M5 9l7 7 7-7', up: 'M5 15l7-7 7 7',
+  edit: 'M4 20l1-4.5L16 4.5a1.8 1.8 0 012.5 0l1 1a1.8 1.8 0 010 2.5L8.5 19 4 20zM14 6.5l3.5 3.5',
+  person: 'M4.5 20c1-4 4-5.5 7.5-5.5s6.5 1.5 7.5 5.5M12 11a3.8 3.8 0 100-7.6A3.8 3.8 0 0012 11z',
+  today: 'M4 11l8-7 8 7v8.5a.5.5 0 01-.5.5H15v-6H9v6H4.5a.5.5 0 01-.5-.5V11z',
+  train: 'M3.5 10v4M7 7v10M17 7v10M20.5 10v4M7 12h10',
+  food: 'M7 3v7a2.5 2.5 0 01-5 0V3M4.5 3v18M20 21V3c-3 1-4.5 4-4.5 8.5V14H20',
+  progress: 'M5 20v-7M12 20V5M19 20v-10',
+  speaker: 'M4 10v4h3.5L12 18V6L7.5 10H4zM15.5 9.5a4 4 0 010 5M18 7a7.5 7.5 0 010 10',
+  play: 'M8 5.5v13l10.5-6.5L8 5.5z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3.5 2',
+  moon: 'M20 14.5A8.5 8.5 0 119.5 4a6.8 6.8 0 0010.5 10.5z', drop: 'M12 3.5c3.5 4 6 7 6 10.3a6 6 0 01-12 0c0-3.3 2.5-6.3 6-10.3z',
+  flame: 'M12 21a6.5 6.5 0 006.5-6.5c0-4-3-5.5-3.5-9-2 .8-3.5 2.5-3.8 5C10 10 9.7 9 9.7 8 7 9.7 5.5 12 5.5 14.5A6.5 6.5 0 0012 21z',
+  trophy: 'M8 4h8v6a4 4 0 01-8 0V4zM8 6H4.5c0 3 1.2 4.8 3.7 5M16 6h3.5c0 3-1.2 4.8-3.7 5M12 14v3.5M8.5 20.5h7M10 17.5h4',
+  scale: 'M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1zM8 9.5a5.5 5.5 0 018 0M12 11.5l1.5-3',
+  send: 'M4 12L20 4.5 14 20l-3-6.5L4 12z', search: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20', bolt: 'M13 3L5.5 13.5H12L11 21l7.5-10.5H12L13 3z',
+  trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13', sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4',
+  skate: 'M3 9c1 2 2.3 2.7 4.3 2.7h9.4c2 0 3.3-.7 4.3-2.7M7.5 18a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6zM16.5 18a1.8 1.8 0 100-3.6 1.8 1.8 0 000 3.6z', pause: 'M8.5 6v12M15.5 6v12',
+  run: 'M14.5 5.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM8 21l3-5-2.5-3 2-5L7 9.5 5.5 13M10.5 8l3.5 1 2 3h3M11 16l3.5 2 .5 4', swap: 'M5 8h13l-3.5-3.5M19 16H6l3.5 3.5', refresh: 'M19.5 9A8 8 0 105 16.5M19.5 4v5h-5',
+} as const;
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 24, color, width = 2, filled }: { name: IconName; size?: number; color?: string; width?: number; filled?: boolean }) {
+  const theme = useTheme();
+  const ink = color ?? theme.ink;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <Path d={ICONS[name]} stroke={ink} fill={filled ? ink : 'none'} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}

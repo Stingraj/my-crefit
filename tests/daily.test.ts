@@ -1,0 +1,197 @@
+import { fitsDiet, FOODS } from '@/content/foods';
+import { kindOf, STANDARD } from '@/content/library';
+import { WORKOUTS } from '@/content/workouts';
+import type { Diet, Meal, Profile, TrainingSet } from '@/db/repo';
+import { series } from '@/domain/charts';
+import { addUp, asMeal, mealIdeas, missingForTarget, targetOf, trainingFood } from '@/domain/food';
+import { bedtimeFor, cyclesOf, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night } from '@/domain/sleep';
+import { decide, type History } from '@/domain/today';
+import { buildWorkout, planKcal, targetFor } from '@/domain/workouts';
+import { MOVES } from '@/mo/moves';
+
+import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
+
+const TODAY = '2026-03-06'; // a Friday
+const find = (id: string) => STANDARD.find(id)!;
+const night = (day: string, bed_time: string, wake_time: string, quality: Night['quality'] = 3): Night => ({ day, bed_time, wake_time, quality });
+const history = (h: Partial<History> = {}): History => ({ ...EMPTY_HISTORY, today: TODAY, ...h });
+const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
+const check = { id: 'c', day: '2026-03-01', finished_at: '2026-03-01T09:00:00.000Z', results: [{ test: 'push_ups' as const, value: 12, pain: false }, { test: 'plank' as const, value: 40, pain: false }] };
+
+describe('sleep', () => {
+  it('counts nights before and after midnight', () => {
+    expect(sleepMinutes('23:00', '06:30')).toBe(450);
+    expect(sleepMinutes('00:30', '07:00')).toBe(390);
+    expect(sayLength(390)).toBe('6 h 30 min');
+    expect(sayTime('22:45')).toBe('10:45 pm');
+    expect(sayTime('00:05')).toBe('12:05 am');
+    expect(cyclesOf(450)).toBe(5);
+    expect(cyclesOf(0)).toBe(0);
+  });
+
+  it('sets how hard today may be', () => {
+    expect(readiness(null)).toBe('normal');
+    expect(readiness(night(TODAY, '01:00', '06:59', 4))).toBe('light'); // under six hours
+    expect(readiness(night(TODAY, '01:00', '07:00', 4))).toBe('normal');
+    expect(readiness(night(TODAY, '22:00', '07:00', 1))).toBe('light'); // long, but bad
+    expect(readiness(night(TODAY, '23:00', '06:00', 3))).toBe('strong');
+    expect(readiness(night(TODAY, '22:00', '07:00', 2))).toBe('normal');
+  });
+
+  it('finds a bedtime and keeps late nights close together', () => {
+    expect(bedtimeFor('07:00', 480)).toBe('22:45');
+    expect(bedtimeFor('05:00', 420)).toBe('21:45');
+    const week = sleepWeek([night('2026-03-06', '00:30', '07:30'), night('2026-03-05', '23:30', '06:30'), night('2026-03-04', '00:00', '07:00'), night('2026-02-01', '12:00', '13:00')], TODAY, 420);
+    expect(week).toMatchObject({ average: 420, met: 3 });
+    expect(week.spread).toBeLessThan(30);
+    expect(sleepWeek([], TODAY, 480)).toMatchObject({ average: null, spread: null });
+  });
+
+  it('makes the coach’s plan lighter after a short night, and says why', () => {
+    const normal = decide(history({ checks: [check] }));
+    const short = decide(history({ checks: [check], nights: [night(TODAY, '02:00', '06:00', 2)] }));
+    expect(normal.intensity).toBe('normal');
+    expect(short.intensity).toBe('light');
+    expect(short.plan.map((p) => p.step_id)).toEqual(normal.plan.map((p) => p.step_id));
+    short.plan.forEach((p, i) => expect(p.sets).toBe(Math.max(1, normal.plan[i]!.sets - 1)));
+    expect(short.reasons.join(' ')).toContain('4 h of sleep');
+    expect(short.facts.map((f) => f.from)).toContain('Your sleep, last night');
+    // Yesterday's night says nothing about today.
+    expect(decide(history({ checks: [check], nights: [night('2026-03-05', '02:00', '06:00', 1)] }))).toEqual(normal);
+  });
+});
+
+describe('exercises and workouts', () => {
+  it('has a complete, unique description for each exercise, and Mo can do all of them', () => {
+    expect(new Set(STANDARD.all.map((e) => e.title)).size).toBe(STANDARD.all.length);
+    for (const e of STANDARD.all) {
+      expect(MOVES).toHaveProperty(e.move);
+      for (const text of [e.setup, ...e.cues, e.mistake, e.easier, e.harder]) expect(text!.length).toBeGreaterThan(8);
+    }
+  });
+
+  it('builds each workout for a beginner without equipment, with real exercises', () => {
+    const h = history({ profile: { ...SAVED_PROFILE, equipment: [], experience: 'new' } });
+    for (const def of WORKOUTS) {
+      for (const slot of def.slots) for (const id of ['exercise' in slot ? slot.exercise : null, slot.or]) if (id) expect(STANDARD.find(id)).not.toBeNull();
+      const { plan, minutes, left } = buildWorkout(def, h);
+      expect(plan.length + left.length).toBeGreaterThan(0);
+      for (const item of plan) { const step = find(item.step_id); expect(step.needs).toBeUndefined(); expect(item.sets).toBeGreaterThan(0); expect(item.amount).toBeGreaterThan(0); }
+      if (def.id !== 'dumbbells') expect(plan.length).toBeGreaterThan(0);
+      expect(minutes).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it('leaves out what hurts and says so', () => {
+    const h = history({ profile: { ...SAVED_PROFILE, pain_areas: ['knee', 'wrist'] } });
+    for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(find(item.step_id).loads).not.toEqual(expect.arrayContaining(['knee']));
+    const legs = buildWorkout(WORKOUTS.find((w) => w.id === 'leg-day')!, h);
+    expect(legs.left).toContainEqual({ title: 'Lunge', why: 'loads your knee' });
+  });
+
+  it('keeps to light work with a health limit', () => {
+    const h = history({ profile: { ...SAVED_PROFILE, medical_flag: true, equipment: ['weights', 'bar'] } });
+    for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(kindOf(find(item.step_id))).toMatch(/core|mobility/);
+  });
+
+  it('takes a set off after a bad night, but not from gentle workouts', () => {
+    const tired = history({ nights: [night(TODAY, '03:00', '07:00', 1)] });
+    const full = WORKOUTS.find((w) => w.id === 'core-burner')!, calm = WORKOUTS.find((w) => w.id === 'wind-down')!;
+    const sets = (h: History, w: typeof full) => buildWorkout(w, h).plan.reduce((n, p) => n + p.sets, 0);
+    expect(sets(tired, full)).toBeLessThan(sets(history(), full));
+    expect(sets(tired, calm)).toBe(sets(history(), calm));
+  });
+
+  it('raises targets with your records, inside a limit', () => {
+    const lunge = find('cal-lunge');
+    const at = (reps: number) => targetFor(lunge, history({ sets: [set('cal-lunge', '2026-03-01', { reps })] }));
+    expect(targetFor(lunge, history())).toBe(10);
+    expect(at(8)).toBe(10);
+    expect(at(20)).toBe(16);
+    expect(at(100)).toBe(20);
+    expect(targetFor(find('push-2'), history({ sets: [set('push-2', '2026-03-01', { reps: 40 })] }))).toBe(12); // ladder goals stay
+  });
+
+  it('estimates energy only with a weight', () => {
+    const plan = [{ step_id: 'cal-jumping-jack', sets: 3, amount: 40, rest: 20 }];
+    expect(planKcal(plan, null, STANDARD)).toBeNull();
+    expect(planKcal(plan, 70, STANDARD)).toBe(25);
+  });
+});
+
+describe('food', () => {
+  const me: Profile = { ...SAVED_PROFILE, height_cm: 170, birth_year: 1996, sex: 'male', days_per_week: 4 };
+
+  it('has honest numbers: energy matches the nutrients', () => {
+    expect(new Set(FOODS.map((x) => x.id)).size).toBe(FOODS.length);
+    for (const x of FOODS) expect({ id: x.id, off: Math.abs(x.protein * 4 + x.carbs * 4 + x.fat * 9 - x.kcal) <= Math.max(15, x.kcal * 0.1) }).toEqual({ id: x.id, off: true });
+  });
+
+  it('works out a target, or says what is missing', () => {
+    expect(targetOf(SAVED_PROFILE, null, TODAY)).toBeNull();
+    expect(missingForTarget(SAVED_PROFILE, null)).toEqual(['height', 'weight', 'year of birth']);
+    const target = targetOf(me, 65, TODAY)!;
+    expect(target.rest).toBe(1568); // 650 + 1062.5 - 150 + 5
+    expect(target.kcal).toBe(2290);
+    expect(target.protein).toBe(104);
+    expect(Math.abs(target.protein * 4 + target.carbs * 4 + target.fat * 9 - target.kcal)).toBeLessThan(10);
+  });
+
+  it('never plans too little', () => {
+    const lose = { ...me, food_goal: 'lose' as const };
+    expect(targetOf(lose, 80, TODAY)!.kcal).toBeLessThan(targetOf(me, 80, TODAY)!.kcal);
+    for (const kg of [45, 60, 90, 140]) for (const sex of ['male', 'female', null] as const) { const t = targetOf({ ...lose, sex, days_per_week: 1 }, kg, TODAY)!; expect(t.kcal).toBeGreaterThanOrEqual(t.rest - 5); }
+    const teen = { ...lose, birth_year: 2010 };
+    expect(targetOf(teen, 65, TODAY)).toMatchObject({ kcal: targetOf({ ...teen, food_goal: 'maintain' }, 65, TODAY)!.kcal, note: expect.stringContaining('before 18') });
+    expect(targetOf(lose, 48, TODAY)!.note).toContain('already low');
+  });
+
+  it('suggests meals inside diet and budget', () => {
+    for (const diet of ['vegan', 'vegetarian', 'eggs', 'non_vegetarian'] as Diet[]) for (const food_budget_inr of [60, 120, 250, null]) for (const turn of [0, 1, 2]) {
+      const day = mealIdeas({ diet, food_budget_inr }, { kcal: 2200, protein: 100 }, TODAY, turn);
+      expect(day.ideas.length).toBeGreaterThan(0);
+      expect(day.price).toBe(day.ideas.reduce((n, i) => n + i.food.price, 0));
+      expect(day.price).toBeLessThanOrEqual(food_budget_inr ?? Infinity);
+      for (const { food, slot } of day.ideas) { expect(fitsDiet(food, diet)).toBe(true); expect(food.slots).toContain(slot); }
+    }
+    expect(mealIdeas(me, null, TODAY)).toEqual(mealIdeas(me, null, TODAY)); // the same all day
+  });
+
+  it('says so when the budget is too small', () => {
+    expect(mealIdeas({ diet: 'vegan', food_budget_inr: 5 }, null, TODAY)).toMatchObject({ ideas: [], price: 0, note: expect.stringContaining('₹5') });
+    const small = mealIdeas({ diet: 'vegan', food_budget_inr: 35 }, null, TODAY);
+    expect(small.price).toBeLessThanOrEqual(35);
+    expect(small.note).toContain('left some out');
+  });
+
+  it('has food for before and after training in each diet', () => {
+    for (const diet of ['vegan', 'vegetarian', 'eggs', 'non_vegetarian'] as Diet[]) for (const kind of ['before', 'after'] as const) expect(trainingFood({ diet }, TODAY, kind)).toHaveLength(3);
+  });
+
+  it('adds up servings', () => {
+    const rice = FOODS.find((x) => x.id === 'dal-rice')!;
+    expect(asMeal(rice, 'lunch', 1.5)).toMatchObject({ kcal: 630, protein: 22.5, servings: 1.5 });
+    expect(addUp([asMeal(rice, 'lunch'), asMeal(rice, 'dinner')])).toMatchObject({ kcal: 840, protein: 30 });
+  });
+});
+
+describe('charts', () => {
+  it('covers the week, thirty days and twelve months', () => {
+    const spans = (period: 'week' | 'month' | 'year', back = 0) => { const all = series('training', history(), period, back); return [all.length, all[0]!.from, all.at(-1)!.to]; };
+    expect(spans('week')).toEqual([7, '2026-03-02', '2026-03-08']);
+    expect(spans('week', 1)).toEqual([7, '2026-02-23', '2026-03-01']);
+    expect(spans('month')).toEqual([31, '2026-03-01', '2026-03-31']);
+    expect(spans('month', 1)).toEqual([28, '2026-02-01', '2026-02-28']);
+    expect(spans('year')).toEqual([12, '2026-01-01', '2026-12-31']);
+  });
+
+  it('keeps "nothing saved" apart from zero, and averages only logged days', () => {
+    const meal = (day: string, kcal: number): Meal => ({ id: day + kcal, day, meal: 'lunch', food_id: null, name: 'x', servings: 1, kcal, protein: 10, carbs: 0, fat: 0, created_at: '' });
+    const h = history({ nights: [night('2026-03-05', '23:00', '06:30')], meals: [meal('2026-03-04', 400), meal('2026-03-04', 600), meal('2026-03-05', 500)], weights: [{ id: 'w', day: '2026-03-03', kg: 70 }] });
+    expect(series('sleep', h, 'week').map((p) => p.value)).toEqual([null, null, null, 7.5, null, null, null]);
+    expect(series('energy', h, 'week').map((p) => p.value)).toEqual([null, null, 1000, 500, null, null, null]);
+    expect(series('energy', h, 'year')[2]!.value).toBe(750);
+    expect(series('training', h, 'week').map((p) => p.value)).toEqual([0, 0, 0, 0, 0, null, null]);
+    expect(series('weight', h, 'year')[2]!.value).toBe(70);
+  });
+});

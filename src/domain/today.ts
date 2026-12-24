@@ -1,15 +1,22 @@
 import type { Exercise, Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
-import type { BodyCheck, PlanItem, Profile, Session, TrainingSet } from '@/db/repo';
+import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, placements, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
+import { QUALITIES, readiness, sayLength, sleepMinutes, type Intensity, type Night } from './sleep';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
 
-export type History = { profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day };
+export type History = {
+  profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day;
+  /** Newest first. */
+  nights: Night[];
+  /** These three are oldest first. */
+  meals: Meal[]; weights: Weight[]; water: WaterDay[];
+};
 
 export type Advice = {
   kind: 'check' | 'train' | 'rest' | 'done';
@@ -22,6 +29,8 @@ export type Advice = {
   focus: LadderId | null;
   plan: PlanItem[];
   minutes: number;
+  /** Set by last night's sleep. */
+  intensity: Intensity;
 };
 
 const HARD: LadderId[] = ['push', 'pull', 'legs', 'engine', 'handstand', 'skateboard'];
@@ -72,6 +81,7 @@ export function describePlan(step: Exercise, item: PlanItem): string {
 }
 
 export function planItem(step: Exercise): PlanItem {
+  if (step.rest !== undefined) return { step_id: step.id, sets: step.rule.sets, amount: step.rule.amount, rest: step.rest };
   const long = step.measure === 'distance' || (step.measure === 'hold' && step.rule.amount >= 600);
   return { step_id: step.id, sets: step.rule.sets, amount: step.rule.amount, rest: long && step.rule.sets === 1 ? 0 : step.measure === 'attempts' ? 0 : step.measure === 'hold' ? 60 : 90 };
 }
@@ -81,7 +91,9 @@ export function decide(h: History): Advice {
   const check = h.checks[0];
   const days = trainedDays(h.sets);
   const progress = allProgress(h);
-  const nothing = { plan: [], minutes: 0, focus: null, facts: [], reasons: [] } as const;
+  const night = h.nights.find((n) => n.day === today);
+  const intensity = readiness(night);
+  const nothing = { plan: [], minutes: 0, focus: null, facts: [], reasons: [], intensity } as const;
 
   if (days.includes(today)) {
     const session = h.sessions.find((s) => s.day === today);
@@ -165,6 +177,14 @@ export function decide(h: History): Advice {
 
   const facts: Fact[] = [];
   const reasons: string[] = [];
+  if (night && !restDay) {
+    const slept = `${sayLength(sleepMinutes(night.bed_time, night.wake_time))} of sleep, and it felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}`;
+    facts.push({ text: capital(slept), from: 'Your sleep, last night' });
+    if (intensity === 'light') {
+      for (const item of plan) if (item.sets > 1) { minutes -= itemMinutes({ ...item, sets: 1 }, h.library); item.sets--; }
+      reasons.push(`You had ${slept}. I took one set off each exercise, because tired muscles learn less and get hurt more easily.`);
+    } else if (intensity === 'strong') reasons.push(`You had ${slept}. That makes today a good day to go for a record.`);
+  }
   const level = place.find((p) => p.area === (main.ladder.id as Area));
   const name = NOUNS[main.ladder.id] ?? (profile.skill_names[main.ladder.id] ?? main.ladder.title).toLowerCase();
   const best = bestOf(main.step, h.sets);
@@ -200,7 +220,7 @@ export function decide(h: History): Advice {
   const age = daysBetween(check.day, today);
   if (age >= 28) reasons.push(`Your Body Check is ${age} days old. Repeat it soon so your levels stay true.`);
 
-  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => ladderName(h, h.library.find(p.step_id)!.ladder!)))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
+  return { kind: restDay ? 'rest' : 'train', title: restDay ? 'Light day' : [...new Set(plan.map((p) => ladderName(h, h.library.find(p.step_id)!.ladder!)))].join(', ').replace(/, ([^,]*)$/, ' and $1'), message, reasons, facts, intensity, focus: main.ladder.id, plan, minutes: Math.max(5, Math.round(minutes / 5) * 5) };
 }
 
 /** How long a session took. A run typed in afterwards counts with its own time, not the time it took to type. */

@@ -4,7 +4,8 @@ import { View } from 'react-native';
 
 import { Notice } from '@/components/State';
 import { openDb } from '@/db/client';
-import { notifyChange, useLive } from '@/db/live';
+import { notifyChange } from '@/db/changes';
+import { useLive } from '@/db/live';
 import { space } from '@/design/tokens';
 import { Button, Row, Text } from '@/design/ui';
 

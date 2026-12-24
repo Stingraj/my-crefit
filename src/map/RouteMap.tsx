@@ -56,17 +56,17 @@ export function RouteMap(props: RouteMapProps) {
           ? <Camera initialViewState={{ center: [here.longitude, here.latitude], zoom: 16 }} {...(!moved && { center: [here.longitude, here.latitude] as [number, number], zoom: 16, duration: 900, easing: 'linear' as const })} />
           : <Camera initialViewState={{ bounds: bounds(), padding: { top: 36, right: 36, bottom: 36, left: 36 } }} />}
         <GeoJSONSource id="route" data={route}>
-          <Layer id="route-edge" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': theme.background, 'line-width': line.thick + 4 }} />
-          <Layer id="route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': theme.ink, 'line-width': line.thick - 1 }} />
+          <Layer id="route-edge" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': theme.card, 'line-width': 10 }} />
+          <Layer id="route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }} paint={{ 'line-color': theme.accent, 'line-width': 6 }} />
         </GeoJSONSource>
         <GeoJSONSource id="head" data={{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: head } }}>
-          <Layer id="head-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': theme.accent, 'circle-stroke-color': theme.ink, 'circle-stroke-width': line.thin + 1 }} />
+          <Layer id="head-dot" type="circle" paint={{ 'circle-radius': 8, 'circle-color': theme.ink, 'circle-stroke-color': theme.card, 'circle-stroke-width': line.thin + 1 }} />
         </GeoJSONSource>
       </Map>
       <Pressable accessibilityRole="link" accessibilityLabel={`Map data: ${CREDIT}`} hitSlop={10} onPress={() => void Linking.openURL(CREDIT_PAGE)} style={[styles.credit, { backgroundColor: theme.background }]}>
         <Text kind="small" tone="soft" style={styles.creditText}>{CREDIT}</Text>
       </Pressable>
-      {moved ? <Button kind="quiet" title="Follow me" style={styles.follow} onPress={() => setMoved(false)} /> : null}
+      {moved ? <Button kind="quiet" small title="Follow me" style={styles.follow} onPress={() => setMoved(false)} /> : null}
       {children}
     </View>
   );
@@ -76,5 +76,5 @@ const styles = StyleSheet.create({
   frame: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   credit: { position: 'absolute', left: space.s, bottom: space.s, paddingHorizontal: space.xs, borderRadius: 4, opacity: 0.9 },
   creditText: { fontSize: 11, lineHeight: 15 },
-  follow: { position: 'absolute', right: space.s, bottom: space.s, minHeight: 48, paddingHorizontal: space.l, paddingVertical: space.s },
+  follow: { position: 'absolute', right: space.s, bottom: space.s },
 });

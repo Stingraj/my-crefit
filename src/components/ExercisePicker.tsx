@@ -7,6 +7,8 @@ import { space } from '@/design/tokens';
 import { Field, Row, Screen, Section, Text } from '@/design/ui';
 import { useBackButton } from '@/lib/leave';
 
+import { Thumb } from './Hero';
+
 /** Finds one exercise by name or by category. Takes over the screen until something is chosen. */
 export function ExercisePicker({ library, hide = [], only, title, onPick, onClose }: { library: Library; hide?: readonly string[]; only?: (exercise: Exercise) => boolean; title: string; onPick: (exercise: Exercise) => void; onClose: () => void }) {
   const [search, setSearch] = useState('');
@@ -19,11 +21,11 @@ export function ExercisePicker({ library, hide = [], only, title, onPick, onClos
       {list.length ? CATEGORIES.map((category) => {
         const some = list.filter((e) => e.category === category.id);
         return some.length ? (
-          <Section key={category.id} title={category.title}>
-            {some.map((e, i) => <Row key={e.id} title={e.title} detail={e.own ? 'Made by you' : LEVELS[e.level]} last={i === some.length - 1} onPress={() => onPick(e)} />)}
+          <Section key={category.id} title={category.title} card>
+            {some.map((e, i) => <Row key={e.id} left={<Thumb move={e.move} />} title={e.title} detail={e.own ? 'Made by you' : LEVELS[e.level]} last={i === some.length - 1} onPress={() => onPick(e)} />)}
           </Section>
         ) : null;
-      }) : <Text tone="soft" style={{ marginTop: space.xl }}>Nothing is called “{search.trim()}”. You can create it yourself: open Train, choose a category, then “Create an exercise”.</Text>}
+      }) : <Text tone="soft" style={{ marginTop: space.xl }}>Nothing is called “{search.trim()}”. You can create it yourself: open Train, then Exercises, choose a category, then “Create an exercise”.</Text>}
     </Screen>
   );
 }

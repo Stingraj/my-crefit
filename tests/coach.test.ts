@@ -5,15 +5,17 @@ import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
 import { decide, neglected, nextPractice, sessionMinutes, sessionReview, type History } from '@/domain/today';
 
-import { EMPTY_SET, PROFILE } from './support/db';
+import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
 const TODAY = '2026-03-06'; // a Friday
-const profile: Profile = { id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, ...PROFILE };
+const profile: Profile = SAVED_PROFILE;
 const check = (values: Partial<Record<TestId, number>>, pain: TestId[] = [], day = '2026-03-01') =>
   ({ id: 'c', day, finished_at: `${day}T09:00:00.000Z`, results: TESTS.map((t) => ({ test: t.id, value: values[t.id] ?? null, pain: pain.includes(t.id) })) });
 const FIT = { overhead_squat: 1, overhead_reach: 1, forward_fold: 1, balance_left: 40, balance_right: 40, plank: 45, push_ups: 22, dead_hang: 20, pull_ups: 0, run_1km: 400, skills: 0 };
 const set = (step_id: string, day: string, values: Partial<TrainingSet>): TrainingSet => ({ ...EMPTY_SET, id: `${step_id}${day}${Math.random()}`, session_id: day, position: 0, step_id, day, ...values });
-const history = (h: Partial<History>): History => ({ profile, checks: [check(FIT)], sessions: [], sets: [], library: STANDARD, today: TODAY, ...h });
+const history = (h: Partial<History>): History => ({ ...EMPTY_HISTORY, checks: [check(FIT)], today: TODAY, ...h });
+
+const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null });
 
 describe('coach', () => {
   it('asks for a Body Check instead of guessing a level', () => {
@@ -79,7 +81,6 @@ describe('coach', () => {
   });
 
   it('reviews a session against earlier ones', () => {
-    const session = (id: string): Session => ({ id, day: id, title: 'Pull', plan: [], started_at: `${id}T09:00:00Z`, finished_at: `${id}T09:30:00Z`, feeling: null });
     const first = [set('pull-2', '2026-03-01', { reps: 4 })];
     const next = [...first, set('pull-2', '2026-03-04', { reps: 6 }), set('pull-2', '2026-03-04', { reps: 7 })];
     expect(sessionReview(session('2026-03-01'), first, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false }]);
@@ -102,5 +103,14 @@ describe('what to practise', () => {
     expect(nextPractice(push, [1, 2].map(() => set('push-2', TODAY, { reps: push.rule.amount })))).toBe('You did 2 sets of 12 reps in one day. Your target is 3 sets.');
     const trick = STANDARD.all.find((e) => e.measure === 'attempts')!;
     expect(nextPractice(trick, [set(trick.id, TODAY, { attempts: 10, successes: 0 })])).toContain('No clean one in your last 10 tries');
+  });
+
+  it('counts a heavier weight as a new best, even with fewer reps', () => {
+    const light = set('str-row', '2026-03-01', { reps: 12, weight_kg: 10 });
+    const heavy = set('str-row', '2026-03-04', { reps: 8, weight_kg: 12.5 });
+    expect(sessionReview(session('2026-03-04'), [light, heavy], STANDARD)).toEqual([{ id: 'str-row', title: 'Bent-over row', detail: 'New best: 12.5 kg for 8 reps, up from 10 kg for 12 reps', record: true }]);
+    expect(sessionReview(session('2026-03-04'), [heavy, { ...light, session_id: 'x' }, set('str-row', '2026-03-04', { reps: 20, weight_kg: 10 })], STANDARD)[0]!.detail).toContain('12.5 kg');
+    // A heavier try that went wrong doesn't hide the good ones.
+    expect(sessionReview(session('2026-03-01'), [light, set('str-row', '2026-03-01', { reps: 0, weight_kg: 20 })], STANDARD)[0]!.detail).toContain('10 kg for 12 reps');
   });
 });
