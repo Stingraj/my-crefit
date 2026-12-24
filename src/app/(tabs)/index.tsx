@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Awards } from '@/components/Awards';
 import { ChallengeCard } from '@/components/Challenge';
+import { IdeaToday } from '@/components/combo';
 import { DayCard } from '@/components/DayCard';
 import { LogSheet } from '@/components/LogSheet';
 import { RunCard } from '@/components/RunCard';
@@ -129,9 +130,10 @@ export default function Today() {
         )}
 
         {runFirst ? null : runCard}
-        {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} />
-          // An offer for the first weeks only. Later it is in Progress, so this screen stays short.
-          : days.length && days.length < 10 && !history.challenges.list.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card> : null}
+        {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} /> : null}
+        {/* One suggestion at a time, so this screen stays short, and none when it's time to rest. A challenge is only offered in the first weeks. Later it is in Progress. */}
+        {days.length && days.length < 10 && !history.challenges.list.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card>
+          : !open && !track && (advice.kind === 'check' || (advice.kind === 'train' && advice.intensity !== 'light')) ? <IdeaToday history={history} /> : null}
 
         <DayCard history={history} />
 

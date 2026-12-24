@@ -14,6 +14,7 @@ node e2e/phase3.js     # GPS runs and skates, and what can go wrong
 node e2e/record.js     # 5 km with a pause and a restart, the voice, walks and rides
 node e2e/run.js        # the page of a finished run: charts, a new name, the shared picture
 node e2e/running.js    # running plans, goals, badges, shoes, midnight and time zones
+node e2e/combos.js     # combining things, the record book, the whole body and Mo's answers about them
 node e2e/yoga.js       # yoga sessions, poses, and yoga when something hurts
 node e2e/challenges.js # long challenges, achievements and what Mo wears
 node e2e/safety.js     # pain, health and serious messages

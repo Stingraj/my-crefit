@@ -1,4 +1,4 @@
-import type { CategoryId, Exercise, Library } from '@/content/library';
+import { areasOf, STANDARD, type CategoryId, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, Kitchen, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
@@ -6,6 +6,7 @@ import { AREA_NAMES, currentLevels, ladderStarts, latestResults, weakLinks, type
 import type { ChallengeLog } from './challenge';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
+import type { OfficialRecord } from './officialRecords';
 import type { Challenge } from './rewards';
 import { runToday, type RunPlan } from './runPlan';
 import type { DistanceGoal, Shoe } from './running';
@@ -27,6 +28,8 @@ export type History = {
   running: Running;
   /** Challenges over several days. */
   challenges: ChallengeLog;
+  /** National and world records the user holds or wants to break. */
+  official: OfficialRecord[];
   /** Your own foods and prices, planned meals and shopping ticks. */
   kitchen: Kitchen;
 };
@@ -47,7 +50,7 @@ export type Advice = {
 };
 
 const HARD: LadderId[] = ['push', 'pull', 'legs', 'engine', 'handstand', 'skateboard'];
-const GOAL_LADDERS: Record<Profile['goals'][number], LadderId[]> = {
+export const GOAL_LADDERS: Record<Profile['goals'][number], LadderId[]> = {
   strength: ['push', 'pull', 'legs', 'core'], skills: ['handstand', 'skateboard', 'katana', 'balance'], running: ['engine', 'legs'],
   mobility: ['mobility', 'balance'], consistency: [],
 };
@@ -181,7 +184,7 @@ export function decide(h: History): Advice {
 
   const lastDay = (id: LadderId) => {
     // A bench press also counts as pushing, so the coach doesn't ask for push-ups the next day.
-    const trains = (stepId: string) => { const e = h.library.find(stepId); return e?.ladder === id || e?.area === id; };
+    const trains = (stepId: string) => { const e = h.library.find(stepId); return !!e && areasOf(e).includes(id); };
     return h.sets.filter((s) => trains(s.step_id)).reduce<Day | null>((best, s) => (!best || s.day > best ? s.day : best), null);
   };
   const wanted = new Set(profile.goals.flatMap((g) => GOAL_LADDERS[g]));

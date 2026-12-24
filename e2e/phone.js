@@ -47,6 +47,7 @@ async function run(walk) {
   try { await walk(browser); } catch (e) { problems.push(e.message.slice(0, 600)); }
   if (problems.length) for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await page.screenshot({ path: `${OUT}/stopped-${i}.png` }).catch(() => {});
   await browser.close();
+  if (!checks && !problems.length) problems.push('Nothing was checked. Look at PART and ONLY.');
   const unique = [...new Set(problems)];
   console.log(unique.length ? `\n${unique.length} problems:\n${unique.join('\n')}` : `\nAll ${checks} checks passed.`);
   process.exit(unique.length ? 1 : 0);
@@ -82,6 +83,8 @@ async function phone(browser, { celebrate = 'close', ...options } = {}) {
       } catch { return false; }
     },
     tab: (name) => seen(page.getByRole('tab', { name })).click(),
+    /** Train opens on Combos. */
+    workouts: async () => { await seen(page.getByRole('tab', { name: 'Train' })).click(); await seen(page.getByRole('radio', { name: 'Workouts', exact: true })).click(); },
   };
 }
 

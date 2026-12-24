@@ -1,6 +1,6 @@
 # Status
 
-Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.9.0: long challenges, achievements for everything you save, things Mo can wear, and reminders, on top of the rebuilt Today, training and finishing. Walks, rides, Friends, and food with a shopping list are part of the same app now.
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.10.0: combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -18,10 +18,15 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Safe running plans | A long run is never planned at more than a quarter above your longest single run of the last six weeks. After a break the plan starts lower, down to build-up weeks of 3 km. The 10 km plan needs a recent run of 3 km and the half marathon one of 5 km and an age of 16. Pain in the hip, knee, shin, calf, foot or ankle, a Body Check test that hurt there, or a health warning pauses the plan. No fast run beside the long run, and no leg training the day before or after it |
 | Running goals | A weekly distance goal, up to three challenges a month, and 21 badges worked out from your saved runs |
 | Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
+| Combos | Two to five things at the same time or one after another, such as skating while juggling. Fifteen ready ones with a lesson, and your own from any exercises. Each has steps that tick when your records show them, its own record and stage, and a new twist once it works. Mo shows many of them |
+| Combo ideas | One a day on Today, and more in Train and in the chat. They fit your equipment, level, goals and weak areas, leave out what hurts, and never put a swinging or heavy thing on a moving board, or anything on a bike ride. Nobody who hasn't skated yet gets an idea on a rolling board. Today shows one idea or the offer of a challenge, never both, and none on a rest day. If you build a dangerous pair yourself, such as a sword on a skateboard, the app advises against it and asks before saving |
+| Record book | National, world and other records you hold, held before or want to break. You type them in. A goal shows your best in training next to the mark, what to aim for next, what to do in the weeks before the attempt, and a checklist for the proof |
+| Whole body | Eight areas: what grows, what you keep, what is fading, from the last seven days of records. One tap makes a session from what is missing. Active minutes, also from walks and rides, next to the 150 a week of the World Health Organization. No score, nothing about looks |
+| Training questions | Mo answers ten common ones, such as warming up, rest, sets, getting stuck and the weeks before a competition, and names and links the study. All ten answers were compared with the summary of the study they name. Sharp or burning things, alcohol, traffic and riding without hands get a clear no |
 | Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load or stretch a sore place, or that need a doctor's okay with a health condition, are left out. Mo answers questions about pregnancy, eyes, bones, heart and cramps with a doctor, not with a pose |
 | Finishing | The end of a session shows its time, sets, new bests or first records, and what it means for your week. Nothing is praised that wasn't recorded |
-| Readability | About 500 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
-| Exercise library | Eleven categories. Every exercise has a lesson, a target and its own record. You can create your own |
+| Readability | About 550 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
+| Exercise library | Eleven categories, and combos. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
 | Past workouts | Type in a workout you did earlier. Correct or delete any session. Records, levels and streaks are worked out again each time |
@@ -58,7 +63,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | What | How |
 |---|---|
 | Mo on a real phone | He should move smoothly on Today and not make the phone hot. The browser test draws him without a graphics card, so it says nothing about speed |
-| AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records are then sent to Claude, but no places or routes. Numbers in an answer are checked against your records. Messages about emergencies, pain, illness and crash diets are answered on the phone and not sent. No list of words catches every such message |
+| AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records, also the record book, are then sent to Claude, but no places or routes. Numbers in an answer are checked against your records. Messages about emergencies, pain, illness and crash diets are answered on the phone and not sent. No list of words catches every such message |
 | Android app | Install the test build on a phone |
 | Reminders | Profile, then Reminders. Turn on one, allow notifications, and set the training time a few minutes ahead. It should come with the app closed, open the right screen when you tap it, and stay away on a day you already trained, on a rest day, and while you are recording. The rules are tested, but a browser can’t show reminders |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
@@ -120,6 +125,12 @@ The camera check does not count reps.
 - Warnings about pain and health are simple rules. They are not medical advice.
 - A run saved with only its time counts for the running plan, but adds no kilometres to goals, badges or shoes.
 - No yoga teacher or doctor has checked the poses. There is no place for neck pain in the profile yet, so Mo can't leave out poses for it.
+- Official records are only what you type in. MOTION can’t check them, and the checklist follows Guinness World Records. The rules of your organisation come first.
+- For combinations nobody has studied, the steps are careful rules of thumb. No coach has checked them. One day a week to keep balance, mobility and skills is also MOTION’s own rule.
+- The active minutes don’t know how hard you worked. The World Health Organization counts hard minutes double.
+- If two phones run different versions of the app, the older one doesn’t show the record book and can fail to open a combo. Update both before accounts go live. The combo itself is kept.
+- The server needs its new tables (`npx supabase db push`) before this version of the app goes out. Without them, sync stops at the record book.
+- How to build up for a heavy, long or fast record is general training advice, not from one study, and no coach has checked it.
 - Running plans don’t aim at a fixed race date.
 - The rules for running plans are careful general rules, not medical advice, and no coach or doctor has checked them. They only know the runs that are saved in the app.
 - A long run has to be one run. Two halves on the same day don’t count as one.

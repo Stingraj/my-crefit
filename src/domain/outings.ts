@@ -14,9 +14,13 @@ export const WORDS: Record<Kind, { title: string; one: string; many: string; cat
 };
 
 /** What GPS can record for an exercise: one long run, walk or ride, or a free skate. Sprints and intervals are too short for phone GPS. */
-export function outdoorKind(e: Pick<Exercise, 'category' | 'measure' | 'rule'>): Kind | null {
-  if (e.rule.sets !== 1 || (e.measure !== 'distance' && e.measure !== 'hold')) return null;
-  return KINDS.find((kind) => WORDS[kind].category === e.category) ?? null;
+export function outdoorKind(e: Pick<Exercise, 'category' | 'measure' | 'rule' | 'style' | 'areas' | 'parts'>): Kind | null {
+  return e.rule.sets !== 1 || (e.measure !== 'distance' && e.measure !== 'hold') ? null : wayOf(e);
+}
+/** Whether something is done running, walking, riding or skating. Joggling is a run too. */
+function wayOf(e: Pick<Exercise, 'category' | 'style' | 'areas' | 'parts'>): Kind | null {
+  if (e.category !== 'combos') return KINDS.find((kind) => WORDS[kind].category === e.category) ?? null;
+  return e.style !== 'together' ? null : e.areas?.includes('engine') ? 'run' : e.areas?.includes('skateboard') ? 'skate' : e.parts?.includes('walk-easy') ? 'walk' : null;
 }
 
 /** One session outdoors, whether GPS recorded it or it was typed in. */
@@ -39,9 +43,8 @@ export const isCorrected = (outing: Outing, set: Pick<TrainingSet, 'metres' | 's
 
 /** All runs, walks, rides or skates, newest first. */
 export function tripsOf(kind: Kind, { sessions, sets, library, outings }: Records): Trip[] {
-  const { category } = WORDS[kind];
   return sessions.flatMap((session): Trip[] => {
-    const mine = sets.filter((s) => s.session_id === session.id && library.find(s.step_id)?.category === category);
+    const mine = sets.filter((s) => { const e = s.session_id === session.id ? library.find(s.step_id) : null; return !!e && wayOf(e) === kind; });
     if (!mine.length) return [];
     const sum = (key: 'metres' | 'seconds' | 'attempts' | 'successes', of = mine) => of.reduce((n, s) => n + (s[key] ?? 0), 0);
     const timed = mine.filter((s) => s.metres && s.seconds);

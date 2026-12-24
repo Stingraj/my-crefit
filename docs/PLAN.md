@@ -20,6 +20,8 @@ Your last line added two things that were not in the main brief. I read them lik
 
 These three are the centre of the plan. The other features feed them.
 
+**Added on 24 December 2026: combining is the heart of the app.** MOTION is about putting things together, such as skating while juggling. So Train opens on **Combos**, Today has one idea a day, a **record book** keeps national and world records next to your own bests, and the coach looks after the **whole body**: what should grow, and what only needs enough to stay. How it works: [the design](superpowers/specs/2026-12-24-combos-records-body-design.md).
+
 ---
 
 ## 2. The heart of the app

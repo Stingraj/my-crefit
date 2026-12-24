@@ -14,6 +14,7 @@ import type { Recipe } from '@/content/foods';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
 import type { Card } from '@/domain/chat';
+import type { OfficialRecord } from '@/domain/officialRecords';
 import type { Night, Quality } from '@/domain/sleep';
 
 import { SYNCED, type SyncedTable } from './schema';
@@ -582,6 +583,17 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     saveExercise: (id: string | null, values: Omit<OwnExercise, 'id' | 'deleted_at'>) => save('exercises', id, values),
     async deleteExercise(id: string) {
       await remove('exercises', id);
+      changed();
+    },
+
+    /** National and world records the user holds or wants to break. Typed in by the user, never by the app. */
+    officialRecords: () => live<OfficialRecord>('official_records', 'ORDER BY created_at'),
+    saveOfficialRecord: ((id: string | null, values: Partial<Omit<OfficialRecord, 'id'>>) => save('official_records', id, values)) as {
+      (id: null, values: Omit<OfficialRecord, 'id'>): Promise<string>;
+      (id: string, values: Partial<Omit<OfficialRecord, 'id'>>): Promise<string>;
+    },
+    async deleteOfficialRecord(id: string) {
+      await remove('official_records', id);
       changed();
     },
 
