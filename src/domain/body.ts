@@ -70,7 +70,7 @@ export function bodyState(h: History): BodyRow[] {
     const state: BodyState = sore.areas.has(area) ? 'Resting' : !last ? 'Not started' : days >= grow ? 'Growing' : days >= keep ? 'Kept' : daysBetween(last, h.today) > FADES_AFTER ? 'Fading' : 'Due';
     const more = target - days, week = `${count(days, 'day')} in the last seven`;
     const text = state === 'Resting' ? 'It hurt in your Body Check, so it rests.' : state === 'Not started' ? 'Nothing recorded yet.'
-      : state === 'Growing' ? `${week}. That’s enough to improve.` : state === 'Kept' ? (more > 0 ? `${week}. ${count(more, 'more day')} to improve.` : `${week}. That’s enough to keep it.`)
+      : state === 'Growing' ? `${week}. That’s often enough to improve.` : state === 'Kept' ? (more > 0 ? `${week}. ${count(more, 'more day')} to improve.` : `${week}. That’s enough to keep it.`)
         : state === 'Fading' ? `Last trained ${describeDay(last!, h.today)}. Bring it back gently.` : days ? `${week}. One more keeps it.` : `Last trained ${describeDay(last!, h.today)}. One session keeps it.`;
     return { area, title: NAMES[area], state, goal, days, target, last, text };
   });
@@ -105,6 +105,7 @@ export function bodyPlan(h: History): Built {
     if (r.days >= r.target) return false;
     if (r.area === 'skill' && !r.goal && !r.last) return false; // Nobody has to learn a skill.
     if (r.area === 'engine' && planned) { left.push({ title: r.title, why: 'is in your running plan' }); return false; }
+    if (r.area === 'legs' && planned && (run!.due || run!.spare)) { left.push({ title: r.title, why: 'should rest for your running plan' }); return false; }
     if (HARD.includes(r.area) && r.last && daysBetween(r.last, h.today) <= 1) { left.push({ title: r.title, why: r.last === h.today ? 'was trained today' : 'was trained yesterday' }); return false; }
     return true;
   }).sort((a, b) => Number(b.goal) - Number(a.goal) || URGENT[b.state] - URGENT[a.state]);

@@ -45,7 +45,7 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
   const remove = async () => {
     if (!await confirm(`Delete ${workout!.title}?`, 'Sessions you already did with it stay in your history.', 'Delete')) return;
     await (await getRepo()).deleteWorkout(workout!.id);
-    router.dismissTo('/train');
+    router.dismissTo({ pathname: '/train', params: { view: 'workouts' } });
   };
 
   return (

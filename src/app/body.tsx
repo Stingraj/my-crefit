@@ -3,7 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { Hero } from '@/components/Hero';
 import { Waiting } from '@/components/State';
-import { MAINTAIN } from '@/content/expert';
+import { ASK_FIRST, MAINTAIN } from '@/content/expert';
 import { useTheme } from '@/design/theme';
 import { radius, space, type Theme } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Stroke, Text } from '@/design/ui';
@@ -59,7 +59,7 @@ export default function WholeBody() {
       </Section>
 
       <Section title="Keeping takes less than building">
-        <Text>{MAINTAIN.text}</Text>
+        <Text>{MAINTAIN.text}{history.profile.medical_flag ? ` ${ASK_FIRST}` : ''}</Text>
         <Button kind="text" title={`Read ${MAINTAIN.source}`} accessibilityHint="Opens a website" onPress={() => void Linking.openURL(MAINTAIN.url)} />
         <Text kind="small" tone="soft">For balance, mobility and skills there is no such clear number. One day a week to keep them and two to improve are MOTION’s own rule of thumb.</Text>
       </Section>

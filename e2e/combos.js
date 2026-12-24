@@ -67,6 +67,10 @@ async function combos(browser) {
   await p.tap('Another idea');
   for (let i = 0; i < 12 && !await count(p, 'Make this combo'); i++) { await p.tap('Another idea'); await p.page.waitForTimeout(150); }
   await p.tap('Make this combo'); ok((await value(p, 'Name')).length > 5 && !await button(p, 'Save combo').isDisabled(), 'an idea opens filled in and can be saved at once'); await p.tap('Go back'); ok(!p.asked.at(-1).startsWith('Leave'), 'and leaving it untouched asks nothing');
+
+  await p.tap('Make your own combo'); await p.tap('Add the first exercise'); await p.fill('Search', 'jugg'); await p.tap(/juggl/i); await p.tap('Add another'); await p.fill('Search', 'wall sit'); await p.tap(/^Wall sit/i); const before = await value(p, 'Name');
+  await p.tap('Save combo'); await p.see('How to get there'); await p.tap('Edit this combo'); await p.tap(/^Take out Wall sit/i); await p.tap('Add another'); await p.fill('Search', 'calf'); await p.tap(/^Calf raise/i);
+  const after = await value(p, 'Name'); ok(before !== after && /calf/i.test(after) && !/wall/i.test(await value(p, 'How do you do it?')), `new parts bring a new name and lesson (${before} → ${after})`);
 }
 /** Goals, the way to them, breaking them, and losing them again. */
 async function records(browser) {

@@ -1,5 +1,5 @@
-import { comboMove, FITS, READY, type Style } from '@/content/combos';
-import { areasOf, comboLevel, needsOf, type Exercise, type OwnExercise } from '@/content/library';
+import { comboMove, FITS, READY, type Fit, type Style } from '@/content/combos';
+import { areasOf, comboLevel, comboOf, needsOf, onBoard, STANDARD, type Exercise, type Library, type OwnExercise } from '@/content/library';
 import type { LadderId, LevelIndex, Rule } from '@/content/path';
 
 import { currentLevels, latestResults, weakLinks } from './bodyCheck';
@@ -8,17 +8,28 @@ import { describeRule, qualifyingDays, stageOf } from './evidence';
 import { allProgress, GOAL_LADDERS, type History } from './today';
 import { allowed } from './workouts';
 
-/** Why some exercises can't be done at the same time, or null. Exercises it doesn't know are up to you. */
-export function clash(parts: readonly string[]): string | null {
-  for (const [i, a] of parts.entries()) for (const b of parts.slice(i + 1)) {
-    const one = FITS[a], two = FITS[b];
-    if (!one || !two) continue;
-    if (one.busy === two.busy) return `Both need your ${one.busy} at the same time.`;
+/** What an exercise means for the one beside it. What moves, swings or is heavy can be seen from any exercise, also your own. */
+function fitOf(id: string, library: Library): Partial<Fit> {
+  const fit: Partial<Fit> = FITS[id] ?? {}, e = library.find(id);
+  return !e ? fit : {
+    ...fit, ...((fit.moving || onBoard(e) || e.category === 'running') && { moving: true }), ...((fit.swings || needsOf(e).includes('practice_sword') || (e.own && e.category === 'spins')) && { swings: true }),
+    ...((fit.heavy || e.weighted || needsOf(e).includes('weights')) && { heavy: true }),
+  };
+}
+
+/** Why some exercises can't be done at the same time, or null when nothing is known against it. */
+export function clash(parts: readonly string[], library: Library = STANDARD): string | null {
+  const fits = parts.map((id) => fitOf(id, library));
+  for (const [i, one] of fits.entries()) for (const two of fits.slice(i + 1)) {
+    if (one.busy && one.busy === two.busy) return `Both need your ${one.busy} at the same time.`;
     if ((one.swings && two.moving) || (two.swings && one.moving)) return 'Swinging something long on the move can hit you or someone else.';
     if ((one.heavy && two.moving) || (two.heavy && one.moving)) return 'With a weight in your hands you can’t catch yourself on the move.';
   }
   return null;
 }
+
+/** Why a combination is not for this person now, or null. Looks at all of it, because two halves can add up to too much. */
+export const whyNot = (style: Style, ids: readonly string[], h: Pick<History, 'profile' | 'checks' | 'library'>) => allowed(comboOf(style, ids.flatMap((id) => h.library.find(id) ?? [])), h);
 
 const PART_WORDS: [RegExp, string][] = [
   [/\bjuggl\w*/, 'bal-juggle'], [/\b(shadow ?)?box(ing)?\b(?! (jumps?|steps?|breath\w*))|\bpunch\w*/, 'cal-boxing'], [/\bstaffs?\b/, 'spin-staff'], [/\b(swords?|katana)\b/, 'katana-1'],
@@ -68,7 +79,7 @@ const isLong = (e: Exercise) => (e.measure === 'hold' && e.rule.amount >= 600) |
 function records(e: Exercise, sets: Known['sets']): boolean {
   return isLong(e) ? sets.some((s) => s.step_id === e.id && ((s.seconds ?? 0) >= 300 || (s.metres ?? 0) >= 1000)) : qualifyingDays(e, sets).length > 0;
 }
-function knows(e: Exercise, h: Known): boolean {
+export function knows(e: Exercise, h: Known): boolean {
   if (records(e, h.sets)) return true;
   if (!e.ladder) return false;
   const { ladder, current } = allProgress(h)[e.ladder];
@@ -96,14 +107,14 @@ function ranked(h: History): Idea[] {
 
   const found: { idea: Idea; score: number }[] = [];
   const offer = (title: string, style: Style, parts: Exercise[], ready: Exercise | null) => {
-    if (!parts.every(able) || (ready && !able(ready))) return;
     const ids = parts.map((p) => p.id);
+    if (!parts.every(able) || (ready ? !able(ready) : whyNot(style, ids, h))) return;
     if (mine.some((e) => e.style === style && sameParts(e.parts!, ids)) || found.some((f) => f.idea.style === style && sameParts(f.idea.parts, ids))) return;
     const level = comboLevel(style, parts);
     const good = parts.filter(does);
     if (level > CAP[profile.experience] && good.length < parts.length) return;
-    // Nobody's hands get busy on a moving board before they can skate.
-    if (style === 'together' && profile.experience !== 'regular' && parts.some((p) => needsOf(p).includes('skateboard') && !does(p))) return;
+    // Nobody's hands get busy on a moving board before their records show that they can skate.
+    if (style === 'together' && parts.some((p) => onBoard(p) && !does(p))) return;
     // With a health condition only light work is left, and two things at once are rarely light.
     if (profile.medical_flag && level > 1) return;
     const areas = [...new Set(parts.flatMap(areasOf))];
@@ -199,12 +210,15 @@ export function comboSteps(combo: Exercise, h: Known): ComboStep[] {
 }
 
 const TWISTS = ['Film one round without a cut. A video shows what you can’t feel.', 'Start with the other foot or the other hand.', 'Do it to music and stay on the beat.', 'Count backwards from fifty out loud while you do it.', 'Show it to someone. It’s harder when people watch.', 'Add a third thing to it, and save that as a new combo.'];
+/** Only for standing still with nothing heavy or long in your hands. */
 const STILL_TWISTS = ['Stand on a folded towel.', 'Do it in slow motion.', 'Do it barefoot on grass.'];
+
+const STILL = ['balance-1', 'yoga-tree', 'yoga-warrior-two', 'yoga-chair', 'bal-juggle', 'cal-boxing'];
 
 /** Something new to try once a combo works, a different one each day. */
 export function twist(combo: Exercise, h: Pick<History, 'sets' | 'library' | 'today'>): string | null {
   if (!combo.parts || !['Consistent', 'Mastered'].includes(stageOf(combo, h.sets))) return null;
-  const moving = combo.parts.some((id) => FITS[id]?.moving || h.library.find(id)?.category === 'skating');
-  const all = moving ? TWISTS : [...TWISTS, ...STILL_TWISTS];
+  const still = combo.parts.every((id) => STILL.includes(id));
+  const all = still ? [...TWISTS, ...STILL_TWISTS] : TWISTS;
   return all[Math.floor(mixUp(`${h.today}${combo.id}`) * all.length)]!;
 }

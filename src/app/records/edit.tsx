@@ -9,7 +9,7 @@ import { Waiting } from '@/components/State';
 import { getRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Card, Choice, Field, goBack, Row, Screen, Section, Text } from '@/design/ui';
-import { formatMark, parseMark, readDay, recordProblem, SCOPES, typedMark, unitOf, UNITS, type OfficialRecord } from '@/domain/officialRecords';
+import { comparable, formatMark, parseMark, readDay, recordProblem, SCOPES, typedMark, unitOf, UNITS, type OfficialRecord } from '@/domain/officialRecords';
 import type { History } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
@@ -107,7 +107,7 @@ function Form({ id, start, history }: { id: string | null; start: Start; history
       </Section>
 
       <Section title="What do you train for it?">
-        {step ? <Card style={{ paddingVertical: space.xs }}><Row left={<Thumb move={step.move} />} title={step.title} detail="Your best in training is compared with the mark" last /></Card> : <Text tone="soft">Choose an exercise or a combo, and I can compare your best with the mark.</Text>}
+        {step ? <Card style={{ paddingVertical: space.xs }}><Row left={<Thumb move={step.move} />} title={step.title} detail={comparable(draft, step) ? 'Your best in training is compared with the mark' : 'You can practise it from the record. It’s counted in another way, so your best isn’t compared.'} last /></Card> : <Text tone="soft">Choose an exercise or a combo, and I can compare your best with the mark.</Text>}
         <Button kind="quiet" small style={{ marginTop: space.m }} title={step ? 'Choose another one' : 'Choose an exercise or combo'} onPress={() => setPicking(true)} />
         {step ? <Button kind="text" title="Don’t link anything" onPress={() => set({ step_id: null })} /> : null}
       </Section>

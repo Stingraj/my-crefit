@@ -46,7 +46,7 @@ async function coach(browser) {
   await ask('I’m pregnant, can I do yoga?', /please ask one before you train/, 'a pregnancy goes to a doctor first');
   await ask('What should I eat before yoga?', /eat something small with quick energy/, 'a food question stays a food question');
   await p.workouts(); await p.tap('Yoga', 'radio'); await p.shot('118-yoga-dark', true);
-  await p.page.goto(`${URL}/train`); await p.tap('Yoga', 'radio'); await p.tap(/^First yoga/); await p.tap('Start workout'); await p.see(/^Exercise 1 of/);
+  await p.page.goto(`${URL}/train`); await p.tap('Workouts', 'radio'); await p.tap('Yoga', 'radio'); await p.tap(/^First yoga/); await p.tap('Start workout'); await p.see(/^Exercise 1 of/);
   await p.tap('Something hurts'); await p.tap('Knee', 'checkbox'); await p.tap(/^Save and skip/); await p.see(/^Exercise 1 of/);
   const seen = new Set();
   for (let guard = 0; guard < 12; guard++) {

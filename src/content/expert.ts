@@ -20,10 +20,10 @@ export const EXPERT: readonly Expert[] = [
   { id: 'taper', title: 'Before a competition', match: /\btaper\w*|\bpeak(ing)? for\b|\bbefore (a|the|my) (competition|contest|event|race|match|attempt|show)\b/, example: 'How do I taper before a competition?',
     answer: 'Start two weeks before. Do about half of your usual amount, but keep it just as hard and just as often. That gave the best results in a review of 27 studies with trained athletes.',
     source: 'Bosquet and others, 2007', url: 'https://pubmed.ncbi.nlm.nih.gov/17762369/' },
-  { id: 'plateau', title: 'When you’re stuck', match: /\b(plateau\w*|stuck|stagnat\w*|no progress|not (improving|progressing|getting (better|stronger))|stopped improving)\b/, example: 'I’m stuck and not getting stronger',
+  { id: 'plateau', title: 'When you’re stuck', match: /\b(plateau\w*|stuck(?! (on|under|in) (the|my))|stagnat\w*|no progress|not (improving|progressing|getting (better|stronger))|stopped improving)\b/, example: 'I’m stuck and not getting stronger',
     answer: 'Change one thing for three to four weeks. Add a set, because more weekly sets built more muscle in studies. Or take a harder version for fewer reps. Look at your sleep and food too. The number of weeks is my own rule of thumb.',
     source: 'Schoenfeld and others, 2016', url: 'https://pubmed.ncbi.nlm.nih.gov/27433992/' },
-  { id: 'sets', title: 'How many sets', match: /\bhow many (sets?|reps)\b|\b(sets?|volume) (per|a|each|every) week\b|\bbuild (more )?muscle\b|\bget (bigger|stronger)\b/, example: 'How many sets should I do?',
+  { id: 'sets', title: 'How many sets', match: /\bhow many (sets?|reps)\b|\b(sets?|volume) (per|a|each|every) week\b|\bbuild (more )?muscle\b|\bget (bigger|stronger)\b(?! (at|on|with)\b)/, example: 'How many sets should I do?',
     answer: 'More weekly sets build more muscle, up to a point nobody knows exactly. Start with about 5 hard sets a week for each muscle, spread over two days, and work up towards 10. Add sets only while you recover well.',
     source: 'Schoenfeld and others, 2016', url: 'https://pubmed.ncbi.nlm.nih.gov/27433992/' },
   { id: 'cardio', title: 'How much endurance', match: /\b(how much|how many|how often|enough|need)\b.*\b(cardio|endurance|days|exercise|moving|active)\b|\b(cardio|endurance)\b.*\b(enough|need)\b/, example: 'How much cardio do I need?',
@@ -33,9 +33,12 @@ export const EXPERT: readonly Expert[] = [
     answer: 'Learn each part until it’s safe, then practise them together early. In small studies with balance, people who trained both at once got better at doing both. The best order isn’t settled. Short, fresh practice and counting clean tries help you see progress.',
     source: 'Dual-task balance study, 2018', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5857582/' },
   { id: 'comeback', title: 'After a break', match: /\b(after|during|take|taking|had) (a |some |my |two |three )?(weeks? )?(long )?(break|holiday|vacation|time off|weeks? off)\b|\bcom(e|ing) back\b/, example: 'How do I train after a break?',
-    answer: 'You lose less than you fear. Studies kept strength for up to 32 weeks with one hard session a week. After a full break, start with about half of what you did, and add a little every session. The half is my own rule of thumb.',
+    answer: 'You lose less than you fear. In studies, younger adults kept their strength for up to 32 weeks with one hard session a week. After a full break, start with about half of what you did, and add a little every session. The half is my own rule of thumb.',
     source: 'Spiering and others, 2021', url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/' },
 ];
 
+/** For everyone who told the app about a health condition. */
+export const ASK_FIRST = 'With your health condition, stay with light work and ask your doctor before you do more.';
+
 /** How to keep what you have, for the whole-body answers. */
-export const MAINTAIN = { text: 'To keep strength, one hard session a week for each muscle is enough, even with one set per exercise. Endurance needs two. Do less, but keep it just as hard.', source: 'Spiering and others, 2021', url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/' };
+export const MAINTAIN = { text: 'In studies, younger adults kept their strength for up to 32 weeks with one hard session a week for each muscle, even with one set per exercise. Older people may need two sessions with two or three sets to keep their muscle. Endurance needs two, and that was shown for up to 15 weeks. So do less, but keep it just as hard.', source: 'Spiering and others, 2021', url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/' };

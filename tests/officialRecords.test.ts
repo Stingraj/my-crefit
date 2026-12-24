@@ -89,6 +89,21 @@ describe('the way to an attempt', () => {
   it('asks for half the amount at the same effort, not for easier work', () => {
     expect(attempt({ ...goal, day: '2026-03-20' }, history()).advice).toMatch(/half.*just as hard/i);
   });
+  it('never sends anyone to lift the maximum or run the whole distance several times a week', () => {
+    const advice = (change: Partial<OfficialRecord>) => attempt({ ...goal, step_id: null, day: '2026-06-20', ...change }, history()).advice;
+    for (const change of [{ unit: 'kg' as const, value: 200 }, { unit: 'metres' as const, value: 42_195 }, { unit: 'seconds' as const, value: 3 * 3600, lower_wins: true }, { unit: 'kmh' as const, value: 90 }]) expect([change, advice(change)]).toEqual([change, expect.not.stringMatching(/the full thing on two or three days/)]);
+    expect(advice({ unit: 'kg', value: 200 })).toMatch(/lighter/);
+    expect(advice({ unit: 'metres', value: 42_195 })).toMatch(/shorter/);
+    expect(advice({ unit: 'kmh', value: 90 })).toMatch(/slower/);
+    expect(advice({ unit: 'count', value: 100 })).toMatch(/two or three days a week/);
+  });
+  it('raises a weight in small steps', () => {
+    const lift: OfficialRecord = { ...goal, step_id: 'str-deadlift', unit: 'kg', value: 200 };
+    const next = (kg: number) => attempt(lift, history([set('str-deadlift', '2026-03-05', { reps: 1, weight_kg: kg })])).next!;
+    expect(next(180)).toBeGreaterThan(180);
+    expect(next(180)).toBeLessThanOrEqual(184);
+    expect(next(40)).toBeLessThanOrEqual(41);
+  });
   it('puts health first', () => {
     expect(attempt({ ...goal, day: '2026-03-20' }, history([], { pain_areas: ['ankle'] })).stop).toBe('This loads your foot or ankle. Let that settle first.');
     expect(attempt(goal, history([], { medical_flag: true })).stop).toMatch(/doctor/);

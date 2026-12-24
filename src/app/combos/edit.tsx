@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
+import { HealthNote } from '@/components/HealthNote';
 import { Hero, Thumb } from '@/components/Hero';
 import { cleanRule, RuleFields, START_RULE } from '@/components/RuleFields';
 import { Waiting } from '@/components/State';
 import type { Style } from '@/content/combos';
-import { ROLLING, type Exercise } from '@/content/library';
+import { comboOf, onBoard, ROLLING, type Exercise } from '@/content/library';
 import type { Measure, Rule } from '@/content/path';
 import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
@@ -41,12 +42,21 @@ export default function EditCombo() {
   return <Form history={history} old={old ?? null} first={old ? { style: old.style ?? 'row', parts: [...old.parts!] } : { style: style === 'row' ? 'row' : 'together', parts: known }} />;
 }
 
+/** What was changed by hand. The rest keeps following the parts, so the name and the lesson never describe other exercises. */
+function changed(old: Exercise, history: History): Own {
+  const plain = comboDraft(old.style ?? 'row', old.parts!, history), measure = old.measure === plain.measure ? undefined : old.measure;
+  return {
+    title: old.title === plain.title ? undefined : old.title, how: (old.setup ?? '') === plain.how ? undefined : old.setup ?? '', measure,
+    rule: !measure && JSON.stringify(cleanRule(old.rule, old.measure)) === JSON.stringify(cleanRule(plain.rule, plain.measure)) ? undefined : old.rule,
+  };
+}
+
 function Form({ history, old, first }: { history: History; old: Exercise | null; first: { style: Style; parts: string[] } }) {
   const theme = useTheme();
   const { library } = history;
   const [style, setStyle] = useState(first.style);
   const [parts, setParts] = useState(first.parts);
-  const [own, setOwn] = useState<Own>(old ? { title: old.title, how: old.setup, measure: old.measure, rule: old.rule } : {});
+  const [own, setOwn] = useState<Own>(() => (old ? changed(old, history) : {}));
   const [picking, setPicking] = useState(false);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   const back = useLeaveForm({ style, parts, own });
@@ -62,9 +72,10 @@ function Form({ history, old, first }: { history: History; old: Exercise | null;
   const rule = own.rule ?? (measure === draft.measure ? draft.rule : START_RULE[measure]);
   const title = own.title ?? (parts.length > 1 ? draft.title : '');
   const how = own.how ?? draft.how;
-  const problem = style === 'together' ? clash(parts) : null;
+  const problem = style === 'together' ? clash(parts, library) : null;
+  const chosen = parts.flatMap((p) => library.find(p) ?? []);
   const same = old ? undefined : library.all.find((e) => !e.deleted && e.style === style && e.parts && (style === 'row' ? e.parts.join() === parts.join() : sameParts(e.parts, parts)));
-  const rolls = style === 'together' && parts.some((p) => library.find(p)?.category === 'skating');
+  const rolls = style === 'together' && chosen.some(onBoard);
   const change = (next: Own) => setOwn({ ...own, ...next });
 
   const save = async () => {
@@ -116,6 +127,7 @@ function Form({ history, old, first }: { history: History; old: Exercise | null;
         {parts.length === 1 ? <Text kind="small" tone="soft" style={{ marginTop: space.s }}>A combo needs at least two.</Text> : null}
         {problem ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{problem} If you know a way, go ahead. Otherwise do them one after another.</Text></Card> : null}
         {rolls ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{ROLLING}</Text></Card> : null}
+        {chosen.length > 1 ? <HealthNote exercise={comboOf(style, chosen)} history={history} /> : null}
         {same && parts.length > 1 ? <Card style={{ marginTop: space.m, gap: space.s }}><Text>You already have this one: {same.title}.</Text><Button kind="quiet" small title="Open it" onPress={() => router.replace(`/exercise/${same.id}`)} /></Card> : null}
       </Section>
 

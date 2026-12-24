@@ -1,7 +1,8 @@
 import { FITS, READY } from '@/content/combos';
 import { areasOf, buildLibrary, inCategory, kindOf, needsOf, STANDARD, type OwnExercise } from '@/content/library';
 import type { Equipment } from '@/content/path';
-import { clash, comboDraft, comboSteps, ideas, ideaOfTheDay, twist, type Idea } from '@/domain/combos';
+import { TESTS } from '@/domain/bodyCheck';
+import { clash, comboDraft, comboSteps, ideas, ideaOfTheDay, twist, whyNot, type Idea } from '@/domain/combos';
 import { addDays } from '@/domain/dates';
 import { EMPTY_SET, stageOf, type SetEntry } from '@/domain/evidence';
 import { outdoorKind, tripsOf } from '@/domain/outings';
@@ -70,6 +71,10 @@ describe('a combo as an exercise', () => {
     expect(caution([warned.id, 'legs-1'], 'row')).toContain(warned.caution);
   });
 
+  it('warns on any board, also with a trick of your own', () => {
+    const trick: OwnExercise = { ...own, id: 'trick', title: 'My trick', category: 'skating', parts: [], style: null };
+    expect(buildLibrary([trick, { ...own, id: 'both', parts: ['trick', 'bal-juggle'], style: 'together' }]).find('both')!.caution).toMatch(/helmet/i);
+  });
   it('still opens when a part was removed or never arrived on this phone', () => {
     const part: OwnExercise = { ...own, id: 'own-2', title: 'My trick', category: 'skating', parts: [], style: null, loads: ['wrist'], deleted_at: '2026-03-01T00:00:00Z' };
     expect(buildLibrary([part, { ...own, parts: ['own-2', 'gone'] }]).find('own-1')).toMatchObject({ parts: ['own-2', 'gone'], loads: ['wrist'] });
@@ -122,6 +127,15 @@ describe('what fits together', () => {
     expect(clash(['balance-1', 'bal-juggle', 'cal-boxing'])).toBe('Both need your hands at the same time.');
     expect(clash(['own-1', 'bal-juggle'])).toBeNull();
   });
+  it('knows what rolls, swings or is heavy from the exercise itself, also from your own', () => {
+    for (const [a, b] of [['sk8-cruise', 'str-deadlift'], ['sk8-cruise', 'str-row'], ['sk8-kickturn', 'str-press'], ['skateboard-3', 'str-curl'], ['run-tempo', 'str-press']]) expect([a, b, clash([a!, b!])]).toEqual([a, b, expect.stringMatching(/weight/i)]);
+    for (const [a, b] of [['sk8-cruise', 'katana-2'], ['sk8-kickturn', 'katana-1'], ['sk8-drop-in', 'spin-staff']]) expect([a, b, clash([a!, b!])]).toEqual([a, b, expect.stringMatching(/on the move/)]);
+    const trick: OwnExercise = { ...own, id: 'trick', title: 'My trick', category: 'skating', parts: [], style: null }, lift: OwnExercise = { ...own, id: 'lift', title: 'My lift', category: 'strength', measure: 'reps', weighted: true, parts: [], style: null };
+    const mine = buildLibrary([trick, lift]);
+    expect(clash(['trick', 'lift'], mine)).toMatch(/weight/i);
+    expect(clash(['trick', 'bal-juggle'], mine)).toBeNull();
+    expect(clash(['balance-1', 'str-row'])).toBeNull();
+  });
   it('describes only exercises that exist', () => {
     for (const id of Object.keys(FITS)) expect([id, !!STANDARD.find(id)]).toEqual([id, true]);
   });
@@ -138,6 +152,15 @@ describe('ideas', () => {
         expect([idea.title, id, sorePlaces(h).why(e), tooHard(e, h.profile), needsOf(e).filter((x) => !h.profile.equipment.includes(x))]).toEqual([idea.title, id, null, false, []]);
       }
     }
+  });
+
+  it('looks at the whole combination, because two halves can work what hurt together', () => {
+    const hurt = (test: string) => person({}, { checks: [{ id: test, day: '2026-03-01', finished_at: '2026-03-01T09:00:00Z', results: [{ test, value: null, pain: true }] }] as History['checks'] });
+    for (const { id } of TESTS) {
+      const h = hurt(id);
+      for (const idea of ideas(h, 0, 200)) expect([id, idea.title, whyNot(idea.style, idea.parts, h)]).toEqual([id, idea.title, null]);
+    }
+    expect(whyNot('together', ['legs-1', 'str-press'], hurt('forward_fold'))).toMatch(/Body Check/);
   });
 
   it('has nothing to offer when everything hurts', () => {
@@ -171,7 +194,8 @@ describe('ideas', () => {
     expect(rolling(person({ experience: 'new' }))).toEqual([]);
     expect(rolling(person({ experience: 'some' }))).toEqual([]);
     expect(rolling(person({ experience: 'some' }, { sets: [set('sk8-cruise', '2026-03-01', { seconds: 900 })] })).length).toBeGreaterThan(0);
-    expect(rolling(person()).length).toBeGreaterThan(0);
+    // "Regular" only says how often someone trains, not that they can skate.
+    expect(rolling(person())).toEqual([]);
   });
 
   it('gives reasons that read well', () => {
@@ -236,6 +260,16 @@ describe('learning a combo', () => {
     const line = STANDARD.find('combo-ollie-line')!;
     const kick = ['2026-03-01', '2026-03-02', '2026-03-03'].map((day) => set('skateboard-4', day, { attempts: 10, successes: 4 }));
     expect(comboSteps(line, person({}, { sets: kick }))[0]).toMatchObject({ title: 'Ollie on its own', done: true });
+  });
+  it('never puts weights, runs or steps on a wobbly floor', () => {
+    const wobbly = /towel|barefoot/;
+    const said = (style: 'together' | 'row', parts: string[]) => {
+      const mine: OwnExercise = { ...own, id: 'mine', measure: 'attempts', parts, style }, library = buildLibrary([mine]);
+      const good = ['2026-03-01', '2026-03-02', '2026-03-03'].map((day) => set('mine', day, { attempts: 5, successes: 5 }));
+      return Array.from({ length: 60 }, (_, i) => twist(library.find('mine')!, { ...person({}, { sets: good, library }), today: addDays('2026-03-10', i) })!);
+    };
+    for (const [style, parts] of [['together', ['cal-step-up', 'str-press']], ['row', ['run-tempo', 'legs-1']], ['together', ['balance-1', 'str-press']], ['row', ['bal-rope', 'balance-1']]] as const) expect(said(style, [...parts]).filter((t) => wobbly.test(t))).toEqual([]);
+    expect(said('together', ['balance-1', 'bal-juggle']).some((t) => wobbly.test(t))).toBe(true);
   });
   it('has a new twist for a combo that works, and none for one that doesn’t yet', () => {
     expect(twist(combo, person())).toBeNull();

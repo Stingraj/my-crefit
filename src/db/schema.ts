@@ -67,8 +67,12 @@ export const RUNNING = `
   CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
   `;
 
-/** Exercises made of other exercises, and the national and world records a user typed in. */
+/**
+ * Exercises made of other exercises, and the national and world records a user typed in.
+ * The older app saved combos from another phone without their parts, so the next sync looks at everything once more.
+ */
 export const COMBOS = `
+  DELETE FROM settings WHERE key = 'cursors';
   ALTER TABLE exercises ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';
   ALTER TABLE exercises ADD COLUMN style TEXT;
   CREATE TABLE official_records (${synced}, title TEXT NOT NULL, scope TEXT NOT NULL, organisation TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, step_id TEXT,

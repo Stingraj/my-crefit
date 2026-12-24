@@ -91,6 +91,7 @@ function Broke({ record, today, save }: { record: OfficialRecord; today: string;
   if (!open) return <Button style={{ marginTop: space.xl }} icon="trophy" title="I broke it" onPress={() => setOpen(true)} />;
   const finish = async () => {
     const value = parseMark(record.unit, mark), when = readDay(day.day, day.month, day.year);
+    if (when && when !== 'wrong' && when > today) { setMessage('That day is still to come. Type the day you broke it.'); return; }
     const problem = recordProblem({ ...record, status: 'held', value, beat: null, day: when }, today) ?? (when ? null : 'Type the day you broke it.');
     if (problem || value === null || !when || when === 'wrong') { setMessage(problem); return; }
     const won = broke(record, value, when);

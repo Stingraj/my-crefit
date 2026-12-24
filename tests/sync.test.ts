@@ -1,5 +1,5 @@
 import { STANDARD } from '@/content/library';
-import { SYNCED_TABLES, type SyncedTable } from '@/db/schema';
+import { migrate, SYNCED_TABLES, type SyncedTable } from '@/db/schema';
 import { monthChallenges } from '@/domain/rewards';
 import { currentPlan } from '@/domain/runPlan';
 import { currentShoe, goalOn, shoeMetres } from '@/domain/running';
@@ -207,5 +207,28 @@ describe('sync', () => {
     Object.assign(row!, { flavour: 'lemon', ml: 300, updated_at: later, synced_at: '2026-03-04T13:00:00.000Z' });
     await a.sync();
     expect(await a.repo.water('2026-03-04')).toBe(300);
+  });
+
+  it('gives a combo its parts back on a phone that was updated later, also when its name was changed there', async () => {
+    for (const renamed of [false, true]) {
+      const server = fakeServer();
+      const a = await phone(server);
+      const id = await a.repo.saveExercise(null, { title: 'Skate, then squat', category: 'combos', measure: 'attempts', level: 1, rule: { sets: 1, tries: 5, amount: 3, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: [], how: 'One round.', parts: ['sk8-cruise', 'legs-1'], style: 'row' });
+      await a.sync();
+
+      // This phone still has the version before combos. It saved the row without the columns it didn't know, and moved on.
+      const b = await openTestDb(':memory:', 5);
+      const row = server.table('exercises').get(id)!, stamp = new Date(row.updated_at).toISOString();
+      const later = new Date(Date.parse(stamp) + 3_600_000).toISOString();
+      await b.db.run('INSERT INTO exercises (id, created_at, updated_at, title, category, measure, level, rule, is_skill, loads, how, dirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)',
+        [id, stamp, renamed ? later : stamp, renamed ? 'New name' : 'Skate, then squat', 'combos', 'attempts', 1, JSON.stringify(row.rule), '[]', 'One round.', renamed ? 1 : 0]);
+      await b.db.run("INSERT INTO settings (key, value) VALUES ('cursors', ?)", [JSON.stringify({ exercises: row.synced_at })]);
+
+      await migrate(b.db);
+      const [saved] = await b.db.all<{ value: string }>("SELECT value FROM settings WHERE key = 'cursors'");
+      await syncOnce(b.db, server.remote, saved ? JSON.parse(saved.value) as Cursors : {});
+      await a.sync();
+      for (const repo of [a.repo, b.repo]) expect(await repo.ownExercises()).toMatchObject([{ id, title: renamed ? 'New name' : 'Skate, then squat', parts: ['sk8-cruise', 'legs-1'], style: 'row' }]);
+    }
   });
 });

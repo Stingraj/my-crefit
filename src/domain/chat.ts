@@ -1,13 +1,13 @@
 import { FITS, type Style } from '@/content/combos';
-import { EXPERT, MAINTAIN } from '@/content/expert';
+import { ASK_FIRST, EXPERT, MAINTAIN } from '@/content/expert';
 import { FOOD_BY_ID } from '@/content/foods';
-import { STANDARD, type Exercise, type Library } from '@/content/library';
+import { onBoard, STANDARD, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type BodyPart } from '@/content/path';
 import { findWorkout } from '@/content/workouts';
 import type { MoveName } from '@/mo/moves';
 
 import { bodyPlan, bodyState, movingMinutes, type BodyState } from './body';
-import { clash, comboDraft, ideas, partsIn, sameParts, type Idea } from './combos';
+import { clash, comboDraft, ideas, knows, partsIn, sameParts, whyNot, type Idea } from './combos';
 import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
@@ -93,7 +93,7 @@ const EMERGENCY = [
   /\b(cant|cannot|can not|couldnt|hard to|hardly|trouble|difficulty|difficult to|struggl\w*|unable to|not able to|problem) (\w+ )?breath/, /\bshort(ness)? of breath|\bbreath?less|\bout of breath\b.*\b(rest|sitting|always)/,
   /\bsaans\b.*\b(nahi|nahin|phool\w*|ruk\w*|takleef|dikkat)\b|\boo?piri\b/, /\b(faint(ed|ing)?|dizz\w*|light ?headed|passed out|passing out|black(ed|ing) out|chakkar|behosh\w*|kallu tirug\w*)\b/,
   /\bnumb(ness)? (in|on)\b|\bheart (attack|racing)|\bstroke\b/,
-  /\bheart (\w+ )?(racing|pounding|fluttering)\b|\bheart (\w+ )?beat\w*( \w+){0,2} (fast|hard|irregular\w*)\b/, /\b(vision|eyesight|eyes|everything) (went|goes|going|turned|got) (black|dark|blurr?y)\b/,
+  /\bheart (\w+ )?(racing|pounding|fluttering)\b|\bheart (\w+ )?beat\w*( \w+){0,2} (fast|hard|irregular\w*)\b/, /\bheart (\w+ ){0,2}(skip\w*|miss\w*) (\w+ ){0,2}beats?\b|\bpalpitation\w*/, /\b(vision|eyesight|eyes|everything) (went|goes|going|turned|got) (black|dark|blurr?y)\b/,
 ];
 const SUPPORT = [
   /\bkill(ing)? my ?self|\bsui?ci?de?\b|\bsui?ci?dal\b|\bsuiside|\b(end|ending|take|taking) my (own )?life\b|\bend(ing)? it all\b/, /\b(dont|do not|cant|cannot|no longer) see (the |a |any )?(point|reason|purpose) (of|in|to|for) (live|living|life|going on|being here)\b/, /\b(want|wanna|wish|going)( to)?( \w+)? die\b|\bwish i (was|were) dead\b|\bbetter off dead\b/,
@@ -104,7 +104,20 @@ const SUPPORT = [
 ];
 const PAIN = [/\b(pain(ful|ing|s)?|hurts?|hurting|aches?|aching|injur\w*|swollen|swelling|sprain\w*|strain(ed)?|sore|soreness|dard|noppi|noppulu|fractur\w*|dislocat\w*|torn|shin splints?)\b/,
   /\bpulled (a |my )?(muscle|hamstring|back|calf|groin|quad)/, /\bsomething (popped|snapped|cracked)\b|\b(popped|snapped) (in )?my\b|\bslip(ped)? dis[ck]\b|\bsciatica\b|\bherniated\b/, /^(?!.*\b(period|menstrual)\b).*\bcramp\w*/, /\b(twist|broke|broken|tore)(ed)? (a |my )/];
-const ILL = [/\b(pre ?natal|ante ?natal|trimester|expecting (a|our|my) (baby|child)|garbha?vat\w*|garbhini\w*|hypertension|heart (patients|conditions|diseases|problems)|glaucoma|retinas?|retinal|osteop\w+|arthritis|hernia|vertigo)\b/,
+/** A lift named after a body part, such as a back squat, is not that body part. */
+const LIFT = '(?! (?:squats?|press\\w*|push\\w*|raises?|thrusts?|curls?|extensions?|rows?|flips?|levers?|circles?|hinges?|openers?|tucks?|bridges?|taps?|stands?|on track)\\b)';
+const SPOT = `(?:wrists?|shoulders?|elbows?|back|spine|neck|hips?|knees?|shins?|calf|calves|ankles?|foot|feet|heels?|achilles|hamstrings?|groin)\\b${LIFT}`;
+const LINK = '(?: (?:is|are|was|feels?|gets?|got|keeps?|goes|has|have|been|really|so|very|always|just|still|all|a|bit|pretty|full|of|\\w+ly)){0,4}';
+const WRONG = '(?:stuck(?! (?:on|under) the)|bad|mess\\w*|click\\w*|pop(?:s|ped|ping)?(?! the)|crack\\w*|grind\\w*|buckl\\w*|lock(?:s|ed|ing)?|unstable|killing|wonky|busted|tingl\\w*|gave (?:way|out)|giv(?:e|es|ing) (?:way|out)|went out|wont (?:bend|move)|cant (?:bend|move))';
+/** Something is wrong with a body part, in words other than pain. */
+const TROUBLE = [new RegExp(`\\bmy (?:\\w+ )?${SPOT}${LINK} ${WRONG}\\b`), new RegExp(`\\b(?:bad|messed up|busted|dodgy) (?:left |right |lower |upper )?${SPOT}`), new RegExp(`\\b${SPOT} (?:problems?|issues?|trouble)\\b`),
+  /\b(in|with|wearing|have|has|got) (a|an|my) (\w+ )?(cast|sling)\b(?! train)|\bcrutch(es)?\b/];
+/** A blow to the head can look harmless at first. */
+const HEAD = /\bconcuss\w*|\bhead injur\w*|\b(hit|bump\w*|bang\w*|smack\w*|knock\w*|crack\w*|landed on|fell on|fell onto) (\w+ )?(my|the) head\b|\b(hit|blow) (to|on) (my |the )?head\b|\b(got|was|been) knocked out\b|\bunconscious\b/;
+/** A broken record is good news and a broken board is bad luck. A broken leg on the way there is an injury. */
+const BROKE = /\b(?:broke|broken) (?:\w+ ){0,4}?(?:records?|prs?|pbs?|best|streak|routine|(?:skate)?board)\b/g;
+const BONES = /\b(legs?|arms?|hands?|fingers?|thumbs?|toes?|foot|feet|ankles?|wrists?|knees?|hips?|ribs?|nose|neck|back|bones?|collar ?bones?|shoulders?|elbows?|jaw|tooth|teeth|skull|face|shins?|heels?|tail ?bone|pelvis)\b/;
+const ILL = [/\bpace ?maker\b|\bdefibrillator\b|\bstents?\b|\bheart (failure|surgery|murmur)\b|\barr?h?ythmia\b/, /\b(pre ?natal|ante ?natal|trimester|expecting (a|our|my) (baby|child)|garbha?vat\w*|garbhini\w*|hypertension|heart (patients|conditions|diseases|problems)|glaucoma|retinas?|retinal|osteop\w+|arthritis|hernia|vertigo)\b/,
   /\b(fever|bukhar|jwaram|flu|covid|sick|unwell|vomit\w*|diarrh\w*|loose motions?|infection|dengue|malaria|typhoid|khansi|cough\w*)\b(?! of\b)/, /\b(im|am|feel|feeling|was|been|fell) ill\b|\bhave a cold\b/,
   /\b(pregnan\w*|postpartum|gave birth|c.?section|surgery|operation|operated|stitches|blood pressure|bp|heart (condition|disease|problem|patient)|diabet\w*|sugar patient|asthma\w*|epilep\w*|thyroid)\b/, /\b(medicines?|medication|tablets?|pain ?killers?|antibiotics?|ibuprofen|paracetamol|steroids?)\b/];
 
@@ -126,13 +139,19 @@ const NOT_YOGA = /\b(eat|eating|foods?|meals?|snacks?|breakfast|lunch|dinner|pro
 
 /** Wanting to avoid an injury is not having one. With a body part or any other word for pain, it stays a question about pain. */
 const PREVENT = /\b(prevent|avoid)(ing)? (getting )?(an? |any |sports? |training )?injur(y|ies|ed)\b/;
-const OFFICIAL = /\b(national|world|guinness|official|limca|india book|asia book) (book of )?records?\b|\brecord (attempts?|book)\b|\bguinness\b|\bbreak(ing)? (a|an|the|my|another) (\w+ ){0,3}record\b/;
-const BODY = /\b(whole|full|entire|complete) body\b|\ball over (the|my) body\b|\b(am i|is my \w+|are my \w+) balanced\b|\bmaintain\w*\b|\bkeep (my |the )?(body|strength|muscles?|fitness|shape|gains)\b|\bstay (in shape|fit|strong)\b|\bweakest\b|\bweak (areas?|spots?|points?|links?)\b/;
-const COMBINE = /\b(combin\w*|combos?|at the same time|creative|ideas?|something (new|else|different|fun|crazy)|surprise me|challenge me|new tricks?)\b/;
+const OFFICIAL = /\b(national|world|guinness|official|limca|india book|asia book) (book of )?records?\b|\brecord (attempts?|book)\b|\bguinness\b|\bbreak(ing)? (a|an|the|another) (\w+ ){0,3}record\b/;
+/** Food and sleep around an attempt are still about food and sleep. */
+const DAILY = /\b(eat|eating|foods?|meals?|breakfast|lunch|dinner|snacks?|protein|water|drink\w*|hydrat\w*|sleep|slept|bed ?time)\b/;
+/** It happened, so this is news and not a question. */
+const DID_IT = /\b(i|ive|we|weve|have|just) (\w+ ){0,2}(broke|broken|set|smashed)\b/;
+const BODY = /\b(whole|full|entire|complete) body\b|\ball over (the|my) body\b|\b(am i|is my \w+|are my \w+) balanced\b|\bmaintain\w* (\w+ ){0,3}(body|strength|muscles?|fitness|shape|gains|endurance|health|level|physique|everything|it|what)\b|\bmaintain\w*\W*$|\bmaintenance\b|\bkeep (my |the )?(body|strength|muscles?|fitness|shape|gains)\b|\bstay (in shape|fit|strong)\b|\bweakest\b|\bweak (areas?|spots?|points?|links?)\b/;
+const COMBINE = /\b(combin\w*|combos?|at the same time|creative|(?<!\bno )ideas?(?! (how|what|when|why|where|if)\b)|something (new|else|different|fun|crazy)|surprise me|challenge me|new tricks?)\b/;
 const JOINED = /\b(while|and|with|plus)\b|\+/;
 /** Two things named together, such as "skating while juggling", unless the question is how much of each was done. */
-const isPair = (t: string) => JOINED.test(t) && partsIn(t).length > 1 && !/\bhow (much|many|far|long|often)\b|\b(records?|best|today|plan)\b/.test(t);
-const expertIn = (t: string) => EXPERT.find((e) => e.match.test(t)) ?? null;
+const isPair = (t: string) => partsIn(t).length > 1 && (JOINED.test(t) || (/\b(on|in)\b/.test(t) && !clash(partsIn(t)))) && !/\bhow (much|many|far|long|often)\b|\b(records?|best|today|plan|yesterday)\b|\bi (did|ran|trained|finished|completed)\b/.test(t);
+/** How much you did yourself is in your records, not in a study. */
+const OWN_PAST = /\bhow (much|many|often|long)\b.*\b(did i|have i|i did|ive done)\b/;
+const expertIn = (t: string) => (OWN_PAST.test(t) ? null : EXPERT.find((e) => e.match.test(t)) ?? null);
 
 /** What a message is about. Safety is checked first, whatever else the message says. */
 export function topicOf(text: string, library: Library = STANDARD): Topic {
@@ -141,11 +160,12 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (SUPPORT.some(is)) return 'support';
   if (EMERGENCY.some(is)) return 'emergency';
   const prevents = is(PREVENT) && !PARTS.some(([r]) => is(r)), rest = prevents ? t.replace(PREVENT, ' ') : t;
-  if (PAIN.some((r) => r.test(rest))) return 'pain';
+  const hurt = rest.replace(BROKE, (all) => (BONES.test(all) ? all : ' '));
+  if ([...PAIN, ...TROUBLE, HEAD].some((r) => r.test(hurt))) return 'pain';
   if (ILL.some(is)) return 'ill';
   if (isCrash(t)) return 'crash';
   if (prevents) return 'tips';
-  if (is(OFFICIAL)) return 'official';
+  if (is(OFFICIAL) && !is(DAILY)) return 'official';
   if (is(YOGA) && !is(NOT_YOGA)) {
     const named = exerciseIn(text, { checks: [], sets: [], library });
     return named && (named.asana || (is(HOWTO) && !is(/\byoga (for|before|after|and|or)\b/))) ? 'howto' : 'yoga';
@@ -210,6 +230,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       return say('I’m glad you told me. This matters more than any workout, and you don’t have to handle it alone. Please talk to someone you trust today. In India you can call Tele-MANAS on 14416, free, day and night. If you’re in danger right now, call 112.', null, 'worried', 'sit');
 
     case 'pain': {
+      if (HEAD.test(text.toLowerCase())) return say('After a blow to the head, stop for today and don’t train again until a doctor says it’s fine. Call 112 or go to a hospital now if you feel sick, sleepy or confused, if your head hurts more and more, or if you were unconscious. Don’t stay alone for the first day.', null, 'worried', 'sit');
       const part = PARTS.find(([r]) => r.test(text.toLowerCase()))?.[1];
       const joint = part && JOINTS.includes(part);
       if (!joint && /\bsore(ness)?\b/i.test(text) && !/\b(pain|hurts?|injur|swollen|sharp|dard)/i.test(text)) {
@@ -234,15 +255,19 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const offer = (found: Idea[], first: string) => (found.length ? say(`${first}\n${found.map((i) => `• ${i.title}. ${i.why}`).join('\n')}`, card(found), 'joy', found[0]!.move)
         : say('With what hurts right now, I have no combination that is good for you. Let it settle first.', null, 'worried', 'sit'));
       if (parts.length > 1) {
-        const pair = parts.slice(0, 3), no = clash(pair), row = !!no || !pair.every((id) => FITS[id]);
+        const pair = parts.slice(0, 3), no = clash(pair, h.library), row = !!no || !pair.every((id) => FITS[id]);
         const ready = h.library.all.find((e) => e.parts && !e.deleted && e.style === (row ? 'row' : 'together') && sameParts(e.parts, pair));
         const steps = pair.map((id) => h.library.find(id)!);
         const blocked = [...(ready ? [ready] : []), ...steps].map((e) => ({ e, why: allowed(e, h) })).find((x) => x.why);
         if (blocked) return offer(ideas(h), `Not now: ${blocked.e.title.toLowerCase()} ${blocked.why}. Try one of these instead:`);
-        if (ready) return say([`${ready.title}. ${ready.setup ?? ''}`.trim(), ready.easier ? `Start the easy way: ${ready.easier.charAt(0).toLowerCase()}${ready.easier.slice(1)}` : '', ready.caution ?? ''].filter(Boolean).join('\n'), { kind: 'exercise', id: ready.id }, 'joy', ready.move);
-        const draft = comboDraft(row ? 'row' : 'together', pair, h);
+        const draft = comboDraft(row ? 'row' : 'together', pair, h), whole = ready ? null : whyNot(draft.style, pair, h);
+        if (whole) return offer(ideas(h), `Not now: ${draft.title.toLowerCase()} ${whole}. Try one of these instead:`);
+        // Hands get busy only once the records show that the board is safe ground.
+        const board = row ? [] : steps.filter((e) => onBoard(e) && !knows(e, h));
+        const first = board.length ? `First learn ${list(board.map((e) => e.title.toLowerCase()))} on its own, with nothing in your hands. ` : '';
+        if (ready) return say([`${first}${ready.title}. ${ready.setup ?? ''}`.trim(), ready.easier ? `Start the easy way: ${ready.easier.charAt(0).toLowerCase()}${ready.easier.slice(1)}` : '', ready.caution ?? ''].filter(Boolean).join('\n'), { kind: 'exercise', id: ready.id }, 'joy', ready.move);
         const care = !row && steps.some((e) => e.needs === 'skateboard') ? ' Wear a helmet and wrist guards, and choose flat, empty ground.' : '';
-        return say(no ? `Not at the same time. ${no} Do it in a row instead. ${draft.how}` : row ? `Do them in a row, without a break. ${draft.how}` : `${draft.title}: that has no page yet, so make it yours. ${draft.how} Get safe in each part on its own first.${care}`, card([{ id: null, ...draft }]), 'joy', draft.move);
+        return say(no ? `Not at the same time. ${no} Do it in a row instead. ${draft.how}` : row ? `Do them in a row, without a break. ${draft.how}` : `${first}${draft.title}: that has no page yet, so make it yours. ${draft.how}${first ? '' : ' Get safe in each part on its own first.'}${care}`, card([{ id: null, ...draft }]), 'joy', draft.move);
       }
       const named = parts[0] ?? exerciseIn(text, h)?.id ?? null;
       const mine = some(named);
@@ -251,6 +276,8 @@ export function reply(text: string, h: History, now: Date): ChatReply {
     }
 
     case 'official': {
+      const said = text.toLowerCase().replace(/[’']/g, '');
+      if (DID_IT.test(said) && !/\b(how|do i|can i|should i|want|will|going to)\b/.test(said)) return say('Congratulations! That deserves a place in your record book. Add it with the mark and the day. If it was a goal there, open it and tap “I broke it”.', { kind: 'records' }, 'proud', 'cheer');
       const goals = h.official.filter((r) => r.status === 'goal').map((r) => ({ r, a: attempt(r, h) }));
       // A day that has passed comes first, because I want to know how it went. Then the next one.
       const next = goals.sort((x, y) => Number(y.a.phase === 'after') - Number(x.a.phase === 'after') || (x.a.days ?? Infinity) - (y.a.days ?? Infinity))[0];
@@ -265,7 +292,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
 
     case 'body': {
       const rows = bodyState(h);
-      const keep = /\b(maintain|keep|stay)\w*/i.test(text) ? `${MAINTAIN.text} That’s from ${MAINTAIN.source}.` : '';
+      const keep = /\b(maintain|keep|stay)\w*/i.test(text) ? `${MAINTAIN.text} That’s from ${MAINTAIN.source}.${profile.medical_flag ? ` ${ASK_FIRST}` : ''}` : '';
       if (rows.every((r) => !r.last)) return say([keep, 'Nothing is recorded yet, so I can’t say what your body gets enough of. Do one session, and the picture starts to fill in.'].filter(Boolean).join('\n'), { kind: 'body' }, 'focus', 'point');
       const lines = (['Growing', 'Kept', 'Due', 'Fading', 'Not started', 'Resting'] as BodyState[]).flatMap((state) => { const names = rows.filter((r) => r.state === state).map((r) => r.title.toLowerCase()); return names.length ? [`• ${state}: ${list(names)}`] : []; });
       const { plan, minutes } = bodyPlan(h);
@@ -274,7 +301,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
 
     case 'tips': {
       const found = expertIn(` ${text.toLowerCase().replace(/[’']/g, '')} `) ?? EXPERT.find((e) => e.id === 'injuries')!;
-      return say(`${found.answer}${profile.medical_flag ? ' With your health condition, stay with light work and ask your doctor before you do more.' : ''}\nSource: ${found.source}.`, { kind: 'source', id: found.id }, 'focus', 'point');
+      return say(`${found.answer}${profile.medical_flag ? ` ${ASK_FIRST}` : ''}\nSource: ${found.source}.`, { kind: 'source', id: found.id }, 'focus', 'point');
     }
 
     case 'time': {

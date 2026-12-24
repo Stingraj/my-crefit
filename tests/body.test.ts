@@ -1,5 +1,6 @@
 import { bodyAreas, bodyPlan, bodyState, movingMinutes, type BodyRow } from '@/domain/body';
 import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
+import { runToday } from '@/domain/runPlan';
 import { planMinutes } from '@/domain/workouts';
 import type { History } from '@/domain/today';
 import type { TrainingSet } from '@/db/repo';
@@ -51,6 +52,10 @@ describe('growing, kept or fading', () => {
     expect(row(history([set('run-easy', '2026-03-19', { metres: 3000 })], { goals: ['strength'] }), 'engine')).toMatchObject({ goal: false, target: 2, state: 'Due' });
     expect(row(history([], { goals: ['skills'] }), 'skill')).toMatchObject({ goal: true, target: 2 });
   });
+  it('praises how often you trained, and does not claim that a single squat makes you stronger', () => {
+    const h = history(['2026-03-16', '2026-03-18', '2026-03-20'].map((d) => set('legs-1', d, { reps: 1 })));
+    expect(row(h, 'legs').text).toBe('3 days in the last seven. That’s often enough to improve.');
+  });
   it('lets a painful area rest instead of calling it weak', () => {
     const checks = [{ id: 'c', day: '2026-03-01', finished_at: '2026-03-01T08:00:00Z', results: [{ test: 'push_ups' as const, value: null, pain: true }] }];
     expect(row({ ...history([set('push-2', '2026-03-01')]), checks }, 'push').state).toBe('Resting');
@@ -86,6 +91,18 @@ describe('a session for what is missing', () => {
     expect(areas(done)).not.toContain('push');
     expect(areas(done)).not.toContain('legs');
     expect(areas(done)).toContain('core');
+  });
+  it('leaves the legs alone when the running plan needs them', () => {
+    const from = '2026-03-16'; // A Monday, with runs on Tuesday, Thursday and Sunday.
+    const plans = [{ id: 'plan', race: '10k' as const, started_on: from, schedule: [{ from, days: [1, 3, 6], long: 6 }], ended_on: null }];
+    const ran = ['2026-03-10', '2026-03-12', '2026-03-15'].map((d) => set('run-easy', d, { metres: 6000, seconds: 2400 }));
+    const on = (today: string) => ({ ...history(ran, { minutes_per_day: 120 }), today, running: { ...EMPTY_HISTORY.running, plans } });
+    expect(runToday(on('2026-03-21'))!.spare).toMatch(/tomorrow/);
+    for (const day of ['2026-03-21', '2026-03-22']) {
+      expect([day, areas(on(day))]).toEqual([day, expect.not.arrayContaining(['legs'])]);
+      expect([day, bodyPlan(on(day)).left.find((l) => l.title === 'Legs')?.why]).toEqual([day, 'should rest for your running plan']);
+    }
+    expect(areas(on('2026-03-18'))).toContain('legs');
   });
   it('asks for fewer sets, not easier ones, where you only keep it', () => {
     const h = history([], { goals: ['mobility'], minutes_per_day: 120 });

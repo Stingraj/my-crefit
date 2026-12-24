@@ -1,6 +1,6 @@
 # MOTION
 
-Train your body. Master your skills.
+Train your body. Master your skills. Combine them.
 
 MOTION is a training app for iPhone and Android. Mo, a small 3D tiger, is your coach. The app finds your level with a short Body Check, gives you one session for today, shows each exercise, records runs and skates with GPS, and moves you up a ladder from Foundation to Elite when your own records show you are ready. Food, water, sleep and weight are part of the same day.
 
@@ -73,7 +73,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm run typecheck` | Types | |
-| `npm test` | Levels, coach rules, running plans, food, sleep, chat, GPS maths, recording, dates, storage and sync | |
+| `npm test` | Levels, coach rules, combos, official records, the whole body, running plans, food, sleep, chat, GPS maths, recording, dates, storage and sync | |
 | `npm run test:zones` | The same tests with the clock in India, New York, Auckland and UTC | macOS or Linux |
 | `npm run test:db` | That one person can't read or change another's data | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
@@ -81,6 +81,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, a car ride, refused or withdrawn permission, deleting routes | The same |
 | `node e2e/run.js` | The page of one finished run without internet: route, charts, a new name, the shared picture without the places near its start and finish, deleting | The same |
 | `node e2e/running.js` | A running plan, a missed week or long run, a long break, build-up weeks, pain in the shin, midnight at the end of a month, a flight across time zones, goals, challenges, badges, shoes, and a planned run recorded with a simulated GPS signal. It sets the browser's clock itself | The same |
+| `node e2e/combos.js` | Combining things from an idea to a record, the record book, the whole body, Mo's answers about them, and a narrow phone in the dark. All without internet | The same |
 | `node e2e/yoga.js` | A yoga session from start to finish, the Yoga page, yoga in the chat, and yoga with a sore knee or calf | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
@@ -94,7 +95,7 @@ For `account.js`, `.env.local` points to the local Supabase; `npx supabase statu
 |---|---|
 | `src/app` | The screens. The file name is the address |
 | `src/domain` | The rules: levels, evidence, what to train today. No screen code, fully tested |
-| `src/content` | Ladders, exercises and lessons, ready workouts, running plans, and the food list |
+| `src/content` | Ladders, exercises and lessons, combos, ready workouts, training answers with their sources, running plans, and the food list |
 | `src/mo` | Mo: his body, his moves and the 3D stage. `node scripts/mo.js assets` makes his pictures in `assets/mo` again |
 | `src/design` | Colours, type, spacing and the shared controls |
 | `src/db` | Storage on the phone |

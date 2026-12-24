@@ -325,6 +325,9 @@ const ENTRIES: Entry[] = [
 /** Two things at the same time are harder than each of them alone. In a row, the hardest one decides. */
 export const comboLevel = (style: Style, parts: readonly Pick<Exercise, 'level'>[]) => Math.min(4, Math.max(0, ...parts.map((p) => p.level)) + (style === 'together' ? 1 : 0)) as LevelIndex;
 
+/** Anything on a skateboard, your own tricks too. */
+export const onBoard = (e: Pick<Exercise, 'category' | 'needs' | 'gear'>) => e.category === 'skating' || needsOf(e).includes('skateboard');
+
 /** For anything done on a rolling board with busy hands. */
 export const ROLLING = 'Wear a helmet and wrist guards, and choose flat, empty ground. If something drops, let it go and step off first.';
 
@@ -337,6 +340,11 @@ function fromParts(parts: readonly Exercise[], loads: readonly BodyPart[] = []):
     kind: HARD_FIRST.find((k) => kinds.includes(k)) ?? (kinds.includes('skill') ? 'skill' : kinds[0] ?? 'skill'), ...(parts.some((p) => p.doctorFirst) && { doctorFirst: true }),
   };
 }
+
+/** A combination as an exercise before anyone saves it, to see whether it is good for someone. */
+export const comboOf = (style: Style, parts: readonly Exercise[]): Exercise => ({
+  id: '', title: '', category: 'combos', move: 'idle', measure: 'attempts', rule: { sets: 1, tries: 5, amount: 3, days: 3 }, cues: [], skill: true, level: comboLevel(style, parts), style, parts: parts.map((p) => p.id), ...fromParts(parts),
+});
 
 const SINGLE: readonly Exercise[] = [
   ...LADDERS.flatMap((ladder) => ladder.steps.map((step, i): Exercise => ({ ...step, category: LADDER_CATEGORY[ladder.id], level: i as LevelIndex, skill: ladder.kind === 'skill', ladder: ladder.id, ...(step.needs === 'weights' && { weighted: true }) }))),
@@ -381,7 +389,7 @@ export function buildLibrary(own: readonly OwnExercise[] = [], goals: readonly S
   for (const o of own) {
     if (o.category !== 'combos') continue;
     const e = byId.get(o.id)!, style = o.style ?? 'row', parts = (o.parts ?? []).flatMap((id) => byId.get(id) ?? []);
-    const rolls = style === 'together' && parts.some((p) => needsOf(p).includes('skateboard'));
+    const rolls = style === 'together' && parts.some(onBoard);
     const warnings = [...new Set([...(rolls ? [ROLLING] : []), ...parts.flatMap((p) => (p.caution && !(rolls && p.caution === HELMET) ? [p.caution] : []))])];
     Object.assign(e, { parts: o.parts ?? [], style, move: comboMove(style, parts) }, warnings.length && { caution: warnings.join(' ') }, fromParts(parts, o.loads));
   }

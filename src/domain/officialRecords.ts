@@ -92,11 +92,11 @@ export function markOf(record: Pick<OfficialRecord, 'step_id' | 'unit' | 'lower_
 }
 
 const STEP: Record<Unit, number> = { count: 1, seconds: 1, metres: 10, kg: 0.5, kmh: 0.1 };
-/** About five percent more, but never far beyond the mark. */
+/** About five percent more, or two for a weight, but never far beyond the mark. */
 function nextMark(record: Pick<OfficialRecord, 'unit' | 'value'>, best: number): number | null {
   if (best > record.value) return null;
   const step = STEP[record.unit];
-  return Number(Math.min(Math.max(best + step, Math.ceil((best * 1.05) / step) * step), record.value + step).toFixed(3));
+  return Number(Math.min(Math.max(best + step, Math.ceil((best * (record.unit === 'kg' ? 1.02 : 1.05)) / step) * step), record.value + step).toFixed(3));
 }
 
 export type Phase = 'open' | 'build' | 'sharpen' | 'rest' | 'today' | 'after';
@@ -108,6 +108,18 @@ const ADVICE: Record<Phase, string> = {
   today: 'Today is the day. Warm up well, start the camera, then go.',
   after: 'The day has passed. How did it go?',
 };
+
+/** Going all out has a price for these, so the weeks before look different. General rules of training, not from one study. */
+const BUILD = {
+  heavy: 'Build up now. Train it two or three days a week with a weight that’s clearly lighter than the mark, and stop while you could still do two more. Try a very heavy one only every few weeks, with someone beside you.',
+  long: 'Build up slowly now. Do shorter parts of it on two to four days a week, and make one of them a little longer each week. Keep the full length for rare days.',
+  fast: 'Build up now. Practise slower than the mark and with full protection. Go all out once a week at most.',
+};
+const LONG = { metres: 5000, seconds: 1800 };
+const buildAdvice = ({ unit, value }: Pick<OfficialRecord, 'unit' | 'value'>) => (unit === 'kg' ? BUILD.heavy : unit === 'kmh' ? BUILD.fast : (unit === 'metres' || unit === 'seconds') && value >= LONG[unit] ? BUILD.long : ADVICE.build);
+
+/** Whether your best in training says anything about the mark. */
+export const comparable = (record: Pick<OfficialRecord, 'unit' | 'lower_wins'>, step: Exercise | null) => !!step && !record.lower_wins && (unitOf(step) === record.unit || (record.unit === 'kg' && !!step.weighted));
 
 export type Attempt = {
   best: { value: number; day: Day } | null;
@@ -127,15 +139,14 @@ export function attempt(record: OfficialRecord, h: Pick<History, 'sets' | 'libra
   const next = best && nextMark(record, best.value);
   const say = (value: number) => formatMark(record.unit, value);
   const step = record.step_id ? h.library.find(record.step_id) : null;
-  const comparable = !!step && !record.lower_wins && (unitOf(step) === record.unit || (record.unit === 'kg' && !!step.weighted));
-  const standing = !comparable ? null
+  const standing = !comparable(record, step) ? null
     : !best ? `You haven’t recorded this yet. Do it once, and I can show you the way to ${say(record.value)}.`
       : best.value > record.value ? `Your best in training is ${say(best.value)}. That’s past the mark of ${say(record.value)}, so plan an official attempt.`
         : best.value === record.value ? `Your best is ${say(best.value)}, the same as the mark. A little more, and it’s yours.`
           : `Your best is ${say(best.value)}. You need ${say(Number((record.value - best.value).toFixed(3)))} more to reach the mark. Next, aim for ${say(next!)}.`;
   const sore = step && sorePlaces(h).why(step);
   const stop = sore ? `This ${sore}. Let that settle first.` : h.profile.medical_flag ? 'You told me about a health condition. Ask your doctor before you go all out.' : null;
-  return { best, next, standing, phase, days, advice: ADVICE[phase], stop };
+  return { best, next, standing, phase, days, advice: phase === 'build' ? buildAdvice(record) : ADVICE[phase], stop };
 }
 
 /** What changes when a mark is beaten, or null when the result isn't better. */

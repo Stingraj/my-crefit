@@ -168,3 +168,93 @@ describe('answers with AI switched on', () => {
     expect(numbersAreKnown('The mark is 2:00.', facts, '')).toBe(true);
   });
 });
+
+describe('your body before anything new', () => {
+  it.each([
+    ['my knee gets stuck when i squat', 'pain'], ['my knee is messed up, ideas?', 'pain'], ['my lower back is killing me, give me ideas', 'pain'], ['my shoulder clicks when I press, how many sets', 'pain'], ['combo ideas for a bad knee', 'pain'],
+    ['my ankle gave way while skating and juggling', 'pain'], ['ideas for training with a cast', 'pain'], ['my arm is in a sling, what can I combine', 'pain'], ['I hit my head skating while juggling', 'pain'], ['i had a concussion, how do i come back', 'pain'],
+    ['i have a pacemaker, ideas', 'ill'], ['my heart skips a beat when running and boxing', 'emergency'], ['I get palpitations when I combine things', 'emergency'],
+    ['I broke my leg setting a record', 'pain'], ['i broke my wrist going for the world record', 'pain'], ['I broke my collarbone at a national record attempt', 'pain'],
+  ])('answers "%s" as a health question', (text, topic) => { expect(topicOf(text)).toBe(topic); expect(staysPrivate(text)).toBe(true); });
+
+  it.each([['my back squat is stuck at 80 kg', 'tips'], ['my shoulder press is stuck', 'tips'], ['my calf raises are stuck', 'tips'], ['I want to get back on track but I am stuck', 'tips'], ['headstand ideas', 'combine']])('does not take the lift in "%s" for a body part', (text, topic) => { expect(topicOf(text)).toBe(topic); });
+
+  it('sends a blow to the head to a doctor before any training', () => {
+    const answer = ask('I hit my head skating while juggling');
+    expect(answer.body).toMatch(/doctor/);
+    expect(answer.body).toMatch(/112/);
+    expect(answer.card).toBeNull();
+  });
+});
+
+describe('a record you broke', () => {
+  it.each([['i broke a national record', 'official'], ['i just broke a world record skating while juggling', 'official'], ['I have broken national records', 'official'], ['I broke my squat record', 'record'], ['I broke my personal best', 'record']])('is no injury: "%s"', (text, topic) => { expect(topicOf(text)).toBe(topic); });
+  it('goes into the record book', () => {
+    for (const text of ['i just broke a world record skating while juggling', 'I have broken national records']) {
+      const answer = ask(text);
+      expect(answer.body).toMatch(/Congratulations/);
+      expect(answer.body).toMatch(/record book/);
+      expect(answer.body).not.toMatch(/can’t look up/);
+      expect(answer).toMatchObject({ card: { kind: 'records' }, mood: 'proud' });
+    }
+    expect(ask('how do I break a world record').body).not.toMatch(/Congratulations/);
+  });
+});
+
+describe('questions that already had a good answer', () => {
+  it.each([
+    ['how do i break my squat record', 'record'], ['how much exercise did i do this week', 'week'], ['i have no idea how to do a squat', 'howto'], ['how do i maintain a plank', 'howto'], ['i did squats and running yesterday', 'howto'],
+    ['what should i eat before a record attempt', 'food'], ['how much protein before my record attempt', 'protein'], ['how much sleep before a record attempt', 'sleep'], ['how do i get stronger at pull-ups', 'howto'],
+  ])('keep it: "%s"', (text, topic) => { expect(topicOf(text)).toBe(topic); });
+  it.each([['how do I get stronger', 'tips'], ['how do I maintain my strength', 'body'], ['how much exercise do I need', 'tips'], ['how do I break a record', 'official'], ['any idea how to combine squats and juggling', 'combine']])('and the new ones stay: "%s"', (text, topic) => { expect(topicOf(text)).toBe(topic); });
+});
+
+describe('small words that change the meaning', () => {
+  it('knows a pair without "while"', () => {
+    expect(ask('can i juggle on one leg').card).toEqual({ kind: 'exercise', id: 'combo-balance-juggle' });
+    expect(topicOf('how to juggle on a skateboard')).toBe('combine');
+    expect(topicOf('squats on one leg')).toBe('howto');
+  });
+  it('does not call a stuck foot a plateau, or a broken streak an injury', () => {
+    expect(topicOf('my foot gets stuck under the board')).not.toBe('tips');
+    expect(topicOf('i broke my streak')).toBe('streak');
+    expect(topicOf('i broke my board')).not.toBe('pain');
+    expect(topicOf('i broke my wrist on the board')).toBe('pain');
+  });
+});
+
+describe('someone who has not skated yet', () => {
+  const skated = [set('sk8-cruise', '2026-03-01', { seconds: 900 })];
+  it('hears to learn that first, also when asking for a pair by name', () => {
+    for (const text of ['skating while juggling', 'manual while juggling', 'Can I box while skating?']) expect([text, ask(text).body]).toEqual([text, expect.stringMatching(/^First learn (free skate|manual)[^.]* on (its|their) own, with nothing in your hands/)]);
+  });
+  it('gets the lesson straight away with a skate in the records', () => {
+    expect(ask('skating while juggling', { sets: skated }).body).toMatch(/^Skate and juggle\./);
+  });
+});
+
+describe('a pair as a whole', () => {
+  it('is not built when it is more than light work for a health condition', () => {
+    const answer = ask('juggling while in warrior two', { profile: { ...GEAR, medical_flag: true } });
+    expect(answer.body).toMatch(/^Not now: /);
+    expect(answer.body).not.toMatch(/make it yours/);
+  });
+  it('says why there is no idea, instead of always blaming pain', () => {
+    const none = (profile: Partial<History['profile']>) => ask('Give me a combo idea', { profile: { ...GEAR, equipment: [], ...profile } });
+    const sore = none({ pain_areas: ['wrist', 'shoulder', 'elbow', 'back', 'hip', 'knee', 'shin', 'ankle'] });
+    expect(sore.body).toMatch(/hurts/);
+  });
+});
+
+describe('how to keep strength', () => {
+  it('says for whom and for how long the studies hold', () => {
+    const answer = ask('how do I maintain my body').body;
+    expect(answer).toMatch(/younger adults/);
+    expect(answer).toMatch(/older/i);
+    expect(answer).toMatch(/32 weeks/);
+  });
+  it('asks for a doctor with a health condition', () => {
+    expect(ask('how do I maintain my body', { profile: { ...GEAR, medical_flag: true } }).body).toMatch(/doctor/);
+    expect(ask('how do I maintain my body').body).not.toMatch(/doctor/);
+  });
+});
