@@ -5,8 +5,8 @@ export type CategoryId = 'calisthenics' | 'strength' | 'skating' | 'running' | '
 export const CATEGORIES: { id: CategoryId; title: string; summary: string; move: Step['move'] }[] = [
   { id: 'calisthenics', title: 'Calisthenics', summary: 'Strength with your own body.', move: 'pushup' },
   { id: 'strength', title: 'Strength', summary: 'Lifts with dumbbells, a barbell or anything heavy.', move: 'hinge' },
-  { id: 'skating', title: 'Skating', summary: 'Tricks, counted by clean landings.', move: 'ollie' },
-  { id: 'running', title: 'Running', summary: 'Type in the distance and time of a run.', move: 'run' },
+  { id: 'skating', title: 'Skating', summary: 'Sessions with GPS, and tricks counted by clean landings.', move: 'ollie' },
+  { id: 'running', title: 'Running', summary: 'Recorded with GPS, or typed in by hand.', move: 'run' },
   { id: 'mobility', title: 'Mobility', summary: 'Range you can control.', move: 'deepSquat' },
   { id: 'balance', title: 'Balance and coordination', summary: 'Steady feet and quick hands.', move: 'airplane' },
   { id: 'flexibility', title: 'Flexibility', summary: 'Longer stretches, held while you breathe.', move: 'seatedFold' },

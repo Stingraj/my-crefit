@@ -40,6 +40,11 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
+  const start = phone.clock.now.getTime();
+  await phone.repo.startTrack('run', 'run-easy');
+  await phone.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
+  phone.clock.now = new Date(start + 400_000);
+  await phone.repo.finishTrack('Easy run', true);
   const { cursors } = await syncOnce(phone.db, supabaseRemote(client), {});
   return { ...phone, session, cursors };
 }
@@ -55,7 +60,9 @@ describe('server access', () => {
     expect(await fresh.repo.profile()).toMatchObject({ name: 'Asha', equipment: ['bar'], medical_flag: false });
     expect(await fresh.repo.bodyChecks()).toEqual(await repo.bodyChecks());
     expect(await fresh.repo.session(session)).toEqual(await repo.session(session));
-    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }]);
+    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }, { step_id: 'run-easy', seconds: 400 }]);
+    expect(await fresh.repo.outings()).toEqual(await repo.outings());
+    expect(await fresh.repo.shapes()).toEqual({}); // Routes stay on the first phone.
     expect(await fresh.repo.water('2026-03-04')).toBe(250);
     const [trick] = await fresh.repo.ownExercises();
     expect(trick).toMatchObject({ title: 'Varial kickflip', is_skill: true, loads: ['ankle'], rule: { tries: 10, amount: 4 } });

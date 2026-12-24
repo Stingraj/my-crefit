@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
+import { Notice } from '@/components/State';
 import { openDb } from '@/db/client';
 import { notifyChange, useLive } from '@/db/live';
 import { space } from '@/design/tokens';
@@ -63,15 +64,6 @@ export function GpsCheck() {
       ) : state === 'running' ? <Text>Waiting for the first position. This works best outside.</Text> : null}
       {state === 'running' ? <Button title="Stop GPS check" onPress={() => void stop()} /> : <Button kind="quiet" title="Start GPS check" onPress={() => void start()} />}
       {points.length && state !== 'running' ? <Button kind="danger" title="Delete these positions" onPress={() => void clear()} /> : null}
-    </View>
-  );
-}
-
-export function Notice({ text }: { text: string }) {
-  return (
-    <View style={{ gap: space.xs }}>
-      <Text tone="error">{text}</Text>
-      <Button kind="text" title="Open settings" onPress={() => void Linking.openSettings()} />
     </View>
   );
 }

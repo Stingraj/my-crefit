@@ -1,5 +1,5 @@
 import * as Speech from 'expo-speech';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { space } from '@/design/tokens';
 import { Button, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
 import { amountOf, EMPTY_SET, setText } from '@/domain/evidence';
+import { outdoorKind } from '@/domain/outings';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { readLibrary } from '@/lib/history';
@@ -22,10 +23,10 @@ import { useBackButton } from '@/lib/leave';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), library: await readLibrary(repo) }), id);
+  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), sessions: await repo.sessions(), outings: await repo.outings(), library: await readLibrary(repo) }), id);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
-  if (data.session.finished_at) return <SessionReview session={data.session} sets={data.sets} library={data.library} />;
+  if (data.session.finished_at) return <SessionReview {...data} session={data.session} />;
   // An exercise made on another phone may not have arrived here yet.
   const plan = data.session.plan.filter((item) => data.library.find(item.step_id));
   if (!plan.length) return <Screen onBack={goBack} title={data.session.title}><Text>The exercises of this session aren’t on this phone yet. Connect to the internet and open it again.</Text></Screen>;
@@ -99,6 +100,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   if (hurting) return <Hurting step={step} onBack={() => setHurting(false)} onDone={() => void (last ? finish() : move())} />;
 
   const enough = done.length >= needed(item);
+  const outdoor = outdoorKind(step);
   return (
     <Screen
       right={<View style={styles.actions}><IconButton icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} /><IconButton icon="close" label="Close session" onPress={() => void close()} /></View>}
@@ -116,8 +118,14 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
       {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}
 
       <View style={styles.work}>
+        {outdoor && !enough ? (
+          <View style={{ marginBottom: space.xl, gap: space.m }}>
+            <Button title="Record it with GPS" onPress={() => void leave(() => router.push(`/track?kind=${outdoor}&step=${step.id}&session=${session.id}`))()} />
+            <Text tone="soft" center>Or type it in afterwards:</Text>
+          </View>
+        ) : null}
         {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={(seconds) => { setRested(seconds); setRestUntil(null); }} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} onSave={save} />}
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor && !enough} onSave={save} />}
       </View>
 
       {done.length ? (
@@ -153,7 +161,7 @@ function nextLabel(step: Exercise, done: number): string {
   if (step.measure === 'attempts') return 'Save these tries';
   return step.perSide ? `Save set ${Math.floor(done / 2) + 1}, ${done % 2 ? 'right' : 'left'} side` : `Save set ${done + 1}`;
 }
-function Entry({ step, item, previous, weight: startWeight, label, counted, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; label: string; counted: RefObject<Numbers | null>; onSave: (v: Numbers) => Promise<void> }) {
+function Entry({ step, item, previous, weight: startWeight, label, counted, quiet, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; onSave: (v: Numbers) => Promise<void> }) {
   const long = step.measure === 'distance' && item.amount >= 1000;
   const [value, setValue] = useState(() => (step.measure === 'hold' ? 0 : step.measure === 'attempts' ? 0 : previous ? amountOf(step, previous) : item.amount));
   const [tries, setTries] = useState({ clean: 0, missed: 0 });
@@ -202,7 +210,7 @@ function Entry({ step, item, previous, weight: startWeight, label, counted, onSa
         </>
       ) : null}
       {state === 'failed' ? <Text tone="error" kind="small" center accessibilityLiveRegion="assertive">This set wasn’t saved. Try again.</Text> : null}
-      <Button title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />
+      <Button kind={quiet ? 'quiet' : 'primary'} title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />
     </View>
   );
 }

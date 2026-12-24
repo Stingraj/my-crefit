@@ -3,13 +3,18 @@ import { View } from 'react-native';
 
 import { Athlete } from '@/athlete/Athlete';
 import { Waiting } from '@/components/State';
+import { Trips } from '@/components/Trips';
 import { CATEGORIES, type CategoryId } from '@/content/library';
 import { LEVELS } from '@/content/path';
 import { space } from '@/design/tokens';
 import { Button, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { dayLabel } from '@/domain/dates';
 import { bestOf, formatBest } from '@/domain/evidence';
-import { allProgress, ladderName } from '@/domain/today';
+import { outdoorRecords, tripsOf, WORDS } from '@/domain/outings';
+import { allProgress, ladderName, type History } from '@/domain/today';
+import type { Kind } from '@/domain/track';
 import { useHistory } from '@/lib/history';
+import { useOutings } from '@/lib/outings';
 
 export default function CategoryScreen() {
   const { id } = useLocalSearchParams<{ id: CategoryId }>();
@@ -29,6 +34,8 @@ export default function CategoryScreen() {
       <Text kind="title" style={{ marginTop: space.l }}>{category.title}</Text>
       <Text tone="soft">{category.summary}</Text>
 
+      {id === 'running' ? <Outdoors kind="run" history={history} /> : id === 'skating' ? <Outdoors kind="skate" history={history} /> : null}
+
       {ladders.length ? (
         <Section title="Your path">
           {ladders.map((ladder, i) => {
@@ -46,5 +53,31 @@ export default function CategoryScreen() {
         <Button kind="quiet" style={{ marginTop: space.l }} title={tricks ? 'Add your own trick' : 'Create an exercise'} onPress={() => router.push(tricks ? `/exercise/edit?category=${id}&skill=1` : `/exercise/edit?category=${id}`)} />
       </Section>
     </Screen>
+  );
+}
+
+const LATEST = 3;
+
+/** Starting with GPS, and what came out of it so far. */
+function Outdoors({ kind, history }: { kind: Kind; history: History }) {
+  const { data: saved } = useOutings();
+  const { one, many } = WORDS[kind];
+  const trips = saved ? tripsOf(kind, { ...history, outings: saved.outings }) : [];
+  const records = outdoorRecords(kind, trips);
+  return (
+    <>
+      <Button style={{ marginTop: space.l }} title={`Start a ${one}`} onPress={() => router.push(`/track?kind=${kind}`)} />
+      {records.length ? (
+        <Section title="Records">
+          {records.map((r, i) => <Row key={r.title} title={r.title} detail={dayLabel(r.day, history.today)} value={r.value} last={i === records.length - 1} onPress={() => router.push(`/session/${r.session}`)} />)}
+        </Section>
+      ) : null}
+      {trips.length ? (
+        <Section title={`Latest ${many}`}>
+          <Trips kind={kind} trips={trips.slice(0, LATEST)} shapes={saved?.shapes ?? {}} today={history.today} />
+          {trips.length > LATEST ? <Button kind="quiet" style={{ marginTop: space.s }} title={`See all ${trips.length} ${many}`} onPress={() => router.push(`/outings/${kind}`)} /> : null}
+        </Section>
+      ) : null}
+    </>
   );
 }
