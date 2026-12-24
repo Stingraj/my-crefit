@@ -47,6 +47,11 @@ export function sameStretchBefore(period: Period, today: Day): { from: Day; to: 
   return { from: before.from, to: day.endsWith('02-29') ? `${day.slice(0, 4)}-02-28` : day };
 }
 
+/** What to compare a period with. Older periods are complete, so they are compared with a complete one. */
+export function stretchBefore(period: Period, today: Day, back: number): { from: Day; to: Day } {
+  return back ? rangeOf(period, today, back + 1) : sameStretchBefore(period, today);
+}
+
 export type Totals = { sessions: number; days: number; minutes: number; sets: number; runMetres: number; pace: number | null; skates: number; tries: number; clean: number };
 type Records = { sessions: readonly Session[]; sets: readonly TrainingSet[]; library: Library };
 
