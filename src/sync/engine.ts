@@ -100,7 +100,7 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
       }
     };
     for (let skip = 0; ;) {
-      const rows = await db.all(`SELECT * FROM ${table} WHERE dirty = 1 ORDER BY created_at, id LIMIT ${PAGE} OFFSET ${skip}`);
+      const rows = await db.all(`SELECT * FROM ${table} WHERE dirty = 1 ORDER BY created_at, rowid LIMIT ${PAGE} OFFSET ${skip}`);
       if (!rows.length) break;
       const bad = await send(rows);
       await db.transaction(async (tx) => {

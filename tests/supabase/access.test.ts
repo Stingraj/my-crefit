@@ -127,6 +127,22 @@ describe('server access', () => {
     expect((await b.client.from('training_sessions').insert({ id: crypto.randomUUID(), created_at: at, updated_at: at, day: '2026-03-04', title: 'Run', started_at: at, shoe_id: shoe })).error?.code).toBe('23503');
   });
 
+  it('goes on past a row it refuses, and brings down more rows than fit on one page', async () => {
+    const a = await person();
+    const phone = await openTestDb();
+    await phone.repo.saveProfile({ ...PROFILE, minutes_per_day: 45 });
+    await phone.db.run('UPDATE profiles SET minutes_per_day = 37.5');
+    await phone.db.transaction(async (tx) => {
+      for (let i = 0; i < 1103; i++) await tx.run('INSERT INTO water_logs (id, created_at, updated_at, day, ml) VALUES (?, ?, ?, ?, ?)', [crypto.randomUUID(), '2026-03-04T09:00:00.000Z', '2026-03-04T09:00:00.000Z', '2026-03-04', i === 700 ? 9000 : 1]);
+    });
+    await phone.repo.saveWeight(70);
+    expect(await syncOnce(phone.db, supabaseRemote(a.client), {})).toMatchObject({ refused: 1, pushed: 1104 });
+    const other = await openTestDb();
+    await syncOnce(other.db, supabaseRemote(a.client), {});
+    expect(await other.repo.water('2026-03-04')).toBe(1102);
+    expect((await other.repo.profile())!.minutes_per_day).toBe(38);
+  });
+
   it('ignores an older copy that arrives late', async () => {
     const a = await person();
     await trainedPhone(a.client);
