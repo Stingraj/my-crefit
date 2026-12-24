@@ -33,7 +33,6 @@ Phase 2 of 7, and the first piece of Phase 3. 24 December 2026. Version 0.2.0.
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
 | GPS with a locked screen | Same page. "Recorded with the app hidden" must go up while the phone is locked |
-
 | Streets on the map | Profile, then "Open the sample run". Streets must lie exactly under the route. Then turn on flight mode and open it again: the route must still be there |
 | Sharing a run | On the same page, "Share as image", then "Share". Send it to yourself and check that the whole picture arrives |
 
@@ -63,7 +62,7 @@ The camera check does not count reps. The GPS check does not save a run.
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup.
-- Runs and their routes stay on the phone. They don't sync, but they are in the data export. To show streets, the map asks OpenFreeMap for the area around the route, so that service can see roughly where a run was. It doesn't get the route itself.
+- Runs and their routes stay on the phone. They don't sync, but they are in the data export. On Android they are left out of the phone's own backup. On iPhone they would be part of your iCloud backup. To show streets, the map asks OpenFreeMap for the area around the route, so that service can see roughly where a run was. It doesn't get the route itself.
 - The 200 m that a shared image leaves out are measured along the route. If you pass your home in the middle of a run, that part still shows. GPS also drifts while you stand still, and that drift counts as distance, so recording has to remove it before real runs are shared.
 - The map of a run can't be moved or zoomed.
 - Skate sessions count tries and time. Speed, distance and route come with GPS in Phase 3.

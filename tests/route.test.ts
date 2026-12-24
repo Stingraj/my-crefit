@@ -1,7 +1,7 @@
 import { SAMPLE_RUN } from '@/content/sampleRun';
 import { fitTitle } from '@/domain/fitTitle';
 import { fitRoute, linePath } from '@/domain/mapView';
-import { axis, distances, heightSeries, HIDDEN_METRES, paceSeries, splits, summary, trimEnds, type RoutePoint } from '@/domain/route';
+import { axis, distances, heightSeries, HIDDEN_METRES, paceLimit, paceSeries, splits, summary, trimEnds, type RoutePoint } from '@/domain/route';
 
 const METRES_PER_DEGREE = (Math.PI / 180) * 6_371_000;
 
@@ -66,6 +66,9 @@ describe('splits', () => {
     expect(splits(straight(1040))).toHaveLength(1);
     expect(splits(straight(1060))).toHaveLength(2);
     expect(splits(straight(0))).toEqual([]);
+    // The page says that such a run is too short for splits, so there must be none.
+    expect(splits(straight(80))).toEqual([]);
+    expect(splits(straight(100))).toHaveLength(1);
     expect(splits([])).toEqual([]);
   });
   it('marks the fastest full kilometre, and only when there are two', () => {
@@ -210,5 +213,34 @@ describe('the sample run', () => {
     const gaps = SAMPLE_RUN.points.slice(1).map((p, i) => p.t - SAMPLE_RUN.points[i]!.t);
     expect(Math.min(...gaps)).toBeGreaterThan(0);
     expect(Math.max(...gaps)).toBeLessThanOrEqual(5);
+  });
+});
+
+describe('the scale of the pace chart', () => {
+  const slowest = (points: RoutePoint[]) => Math.max(...paceSeries(points).map((p) => p.value));
+  /** The sample with a stop of so many seconds halfway, with or without points recorded while standing. */
+  const withStop = (seconds: number, recorded: boolean) => {
+    const { points } = SAMPLE_RUN, half = Math.floor(points.length / 2), at = points[half]!;
+    const standing = recorded ? Array.from({ length: seconds }, (_, i) => ({ ...at, t: at.t + i + 1 })) : [];
+    return [...points.slice(0, half + 1), ...standing, ...points.slice(half + 1).map((p) => ({ ...p, t: p.t + seconds }))];
+  };
+  const usual = slowest(SAMPLE_RUN.points);
+
+  it('shows all of a run without stops', () => {
+    expect(paceLimit(SAMPLE_RUN.points)).toBeCloseTo(usual, 5);
+  });
+  it.each([[45, true], [45, false], [300, true], [1800, true]])('stays the same with a stop of %i seconds (points while standing: %s)', (seconds, recorded) => {
+    const points = withStop(seconds, recorded);
+    expect(slowest(points)).toBeGreaterThan(usual * 1.4);
+    expect(paceLimit(points)).toBeGreaterThan(usual * 0.95);
+    expect(paceLimit(points)).toBeLessThan(usual * 1.05);
+  });
+  it('keeps a slow warm-up and walking on the chart', () => {
+    const walking = straight(3000).map((p, i) => ({ ...p, t: i <= 60 ? i * 8 : 480 + (i - 60) * 3 }));
+    expect(paceLimit(walking)).toBeCloseTo(800, 0);
+  });
+  it('still shows half of a run that is mostly standing', () => {
+    const crawl = straight(1000).map((p) => ({ ...p, t: p.t * 10 }));
+    expect(paceLimit(crawl)).toBeCloseTo(3000, 0);
   });
 });

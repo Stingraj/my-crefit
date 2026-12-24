@@ -34,7 +34,7 @@
       "output": "single"
     },
     "plugins": [
-      ["expo-router", { "sitemap": false }],
+      ["expo-router", { "sitemap": false, "asyncRoutes": { "web": false } }],
       "expo-sqlite",
       "expo-font",
       "expo-localization",

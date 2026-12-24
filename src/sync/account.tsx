@@ -6,6 +6,7 @@ import { getRepo } from '@/db';
 import { openDb } from '@/db/client';
 import { notifyChange, onChange } from '@/db/live';
 import { getSetting, loadSettings, setSetting } from '@/db/settings';
+import { removeSharedFiles } from '@/lib/shareFile';
 import { removeAllVideoFiles } from '@/lib/videos';
 
 import { syncOnce, unsyncedRows, type Cursors } from './engine';
@@ -110,6 +111,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const appearance = getSetting('appearance', 'system');
       const db = await openDb();
       await removeAllVideoFiles();
+      removeSharedFiles();
       await (await getRepo()).wipe();
       await loadSettings(db);
       await setSetting('appearance', appearance, db);

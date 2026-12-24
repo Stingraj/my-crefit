@@ -11,9 +11,10 @@ import { space } from '@/design/tokens';
 import { Button, goBack, Screen, Section, Text } from '@/design/ui';
 import { clock, dayLabel } from '@/domain/dates';
 import { formatPace } from '@/domain/evidence';
-import { heightSeries, paceSeries, splits, summary } from '@/domain/route';
+import { heightSeries, paceLimit, paceSeries, splits, summary } from '@/domain/route';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
+import { removeSharedFiles } from '@/lib/shareFile';
 
 export default function RunScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -35,7 +36,7 @@ function RunPage({ run }: { run: Run }) {
   const remove = async () => {
     if (!await confirm('Delete this run?', 'Its route, splits and charts are deleted from this phone for good.', 'Delete')) return;
     setFailed(false);
-    try { await (await getRepo()).deleteRun(run.id); goBack(); } catch { setFailed(true); }
+    try { removeSharedFiles(); await (await getRepo()).deleteRun(run.id); goBack(); } catch { setFailed(true); }
   };
 
   return (
@@ -54,7 +55,7 @@ function RunPage({ run }: { run: Run }) {
       {total.pace === null ? <Text tone="soft" style={styles.map}>This run is too short for splits and charts.</Text> : (
         <>
           <Section title="Pace">
-            <DistanceChart id="pace" series={pace} sizes={[5, 10, 15, 30, 60]} format={formatPace} tick={clock} invert limit={total.pace * 1.5}
+            <DistanceChart id="pace" series={pace} sizes={[5, 10, 15, 30, 60]} format={formatPace} tick={clock} invert limit={paceLimit(points)}
               headline={formatPace(total.pace)} detail="Average. Higher is faster. Tap to read a point."
               summary={`Pace along the route, between ${clock(Math.min(...pace.map((p) => p.value)))} and ${formatPace(Math.max(...pace.map((p) => p.value)))}`} />
           </Section>

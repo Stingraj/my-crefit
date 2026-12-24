@@ -70,6 +70,23 @@ export function paceSeries(points: readonly RoutePoint[]): Sample[] {
   });
 }
 
+/** Slower than this is standing, not walking. In metres per second. */
+const STANDING = 0.6;
+
+/** The slowest pace the chart has to show. Time spent standing is left out, so a stop doesn't flatten the running. */
+export function paceLimit(points: readonly RoutePoint[]): number {
+  let t = 0;
+  const moving = points.map((p, i) => {
+    const before = points[i - 1];
+    if (before && metresBetween(before, p) >= (p.t - before.t) * STANDING) t += p.t - before.t;
+    return { ...p, t };
+  });
+  const slowest = Math.max(0, ...paceSeries(moving).map((s) => s.value));
+  // GPS that jumps around can look like standing all the time. Half of the run always stays on the chart.
+  const all = paceSeries(points).map((s) => s.value).sort((a, b) => a - b);
+  return Math.max(slowest, all[all.length >> 1] ?? 0);
+}
+
 /** Height above the sea, averaged over 100 m. Empty when the phone recorded no heights. */
 export function heightSeries(points: readonly RoutePoint[]): Sample[] {
   const along = distances(points);
@@ -107,10 +124,11 @@ export function summary(points: readonly RoutePoint[]): { metres: number; second
 
 export type Split = { metres: number; seconds: number; pace: number; climb: number | null; fastest: boolean };
 
-/** One row for each kilometre and one for the rest, unless the rest is under 50 m. */
+/** One row for each kilometre and one for the rest, unless the rest is under 50 m. A run too short for a pace has none. */
 export function splits(points: readonly RoutePoint[]): Split[] {
   const along = distances(points);
   const total = along.at(-1) ?? 0;
+  if (total < SHORTEST) return [];
   const time = reader(along, points.map((p) => p.t));
   const heights = heightSeries(points);
   const height = reader(heights.map((h) => h.metres), heights.map((h) => h.value));
