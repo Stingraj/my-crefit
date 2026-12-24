@@ -1,5 +1,6 @@
+import { notifyChange } from './changes';
 import { newId, openDb } from './client';
-import { notifyChange, useLive } from './live';
+import { useLive } from './live';
 import { createRepo, type Repo } from './repo';
 
 /** The repository on the phone's own database. */

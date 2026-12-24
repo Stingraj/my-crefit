@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { openDb } from '@/db/client';
-import { notifyChange, useLive } from '@/db/live';
+import { notifyChange } from '@/db/changes';
+import { useLive } from '@/db/live';
 import { space } from '@/design/tokens';
 import { Button, Row, Text } from '@/design/ui';
 

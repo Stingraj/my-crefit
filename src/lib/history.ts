@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { buildLibrary } from '@/content/library';
+import { buildLibrary, STANDARD } from '@/content/library';
 import { useRepo, type Repo } from '@/db';
+import { shareRead } from '@/db/changes';
 import { toDay } from '@/domain/dates';
 import type { History } from '@/domain/today';
 
@@ -19,20 +20,33 @@ export function useToday(): string {
 }
 
 /** Built-in exercises together with the user's own exercises and targets. */
-export async function readLibrary(repo: Repo) {
+export const readLibrary = shareRead(async (repo: Repo) => {
   const [own, goals] = await Promise.all([repo.ownExercises(), repo.skillGoals()]);
   return buildLibrary(own, goals);
-}
+});
+
+const readRecords = shareRead(async (repo: Repo): Promise<Omit<History, 'today'> | null> => {
+  const profile = await repo.profile();
+  if (!profile) return null;
+  const [checks, sessions, sets, library, nights, meals, weights, water] = await Promise.all([
+    repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(),
+  ]);
+  return { profile, checks, sessions, sets, library, nights, meals, weights, water };
+});
 
 /** Everything the coach and the progress screens calculate from. */
 export function useHistory() {
   const today = useToday();
   return useRepo(async (repo): Promise<History | null> => {
-    const profile = await repo.profile();
-    if (!profile) return null;
-    const [checks, sessions, sets, library, nights, meals, weights, water] = await Promise.all([
-      repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(),
-    ]);
-    return { profile, checks, sessions, sets, library, nights, meals, weights, water, today };
+    const records = await readRecords(repo);
+    return records && { ...records, today };
   }, today);
+}
+
+/** One session with everything that was recorded, for training and for its review. */
+export function useSession(id: string) {
+  return useRepo(async (repo) => {
+    const [session, records] = await Promise.all([repo.session(id), readRecords(repo)]);
+    return { session, sets: records?.sets ?? [], library: records?.library ?? STANDARD };
+  }, id);
 }

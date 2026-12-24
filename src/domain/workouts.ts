@@ -52,7 +52,7 @@ export function buildWorkout(def: WorkoutDef, h: History): Built {
     if (!pick) { left.push({ title: first.title, why: allowed(first, h)! }); continue; }
     if (plan.some((p) => p.step_id === pick.id) && !def.slots.every((s) => 'exercise' in s)) continue;
     const base = planItem(pick);
-    plan.push({ ...base, sets: def.sets && pick.measure !== 'distance' ? Math.min(def.sets, base.sets) : base.sets, amount: targetFor(pick, h) });
+    plan.push({ ...base, sets: def.sets && pick.measure !== 'distance' ? Math.min(def.sets, base.sets) : base.sets, amount: targetFor(pick, h), rest: Math.min(base.rest, def.rest ?? base.rest) });
   }
   const intensity = readiness(h.nights.find((n) => n.day === h.today));
   if (intensity === 'light' && def.effort !== 'Easy') plan = lighten(plan);

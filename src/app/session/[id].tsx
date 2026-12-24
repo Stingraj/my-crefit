@@ -17,13 +17,13 @@ import { clock } from '@/domain/dates';
 import { amountOf, beats, bestOf, EMPTY_SET, formatBest, setText } from '@/domain/evidence';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
-import { readLibrary } from '@/lib/history';
+import { useSession } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
 import type { Mood, MoveName } from '@/mo/Mo';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), library: await readLibrary(repo) }), id);
+  const { data, error, retry } = useSession(id);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
   if (data.session.finished_at) return <SessionReview session={data.session} sets={data.sets} library={data.library} />;

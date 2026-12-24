@@ -2,7 +2,8 @@
  * Training and skills in phone-sized browser windows: past workouts, corrections, own tricks,
  * own targets, workouts with weights, notes and trends. After the first screen everything runs offline.
  * Start the app first (`npm run web`), then: node e2e/phase2.js [folder for screenshots]
- * The three parts use separate phones and run at the same time.
+ * The three parts use separate phones and run one after the other, because drawing Mo without a graphics card is slow.
+ * PART=records, PART=skills or PART=workouts runs only one.
  */
 const { URL, ok, run, phone, onboard } = require('./phone');
 
@@ -98,14 +99,14 @@ async function workouts(browser) {
   await p.tap('Add an exercise'); await p.fill('Search', 'plank'); await p.tap(/plank/i);
   await p.tap('Add an exercise'); await p.fill('Search', 'bench press'); await p.tap(/^Bench press/);
   await p.tap('Move Bench press up'); await p.fill('Bench press, sets', 2); await p.shot('71-builder'); await p.tap('Save workout');
-  ok(await p.see(/^2 sets of/), 'a workout can be built'); await p.shot('72-workout');
+  ok(await p.see(/^2 × /), 'a workout can be built'); await p.shot('72-workout');
   await p.tap('Start workout');
-  await p.fill('kilograms', 40); await p.shot('73-lift'); await p.tap(/^Save set 1/); await p.page.waitForTimeout(2200); await p.tap('Skip the rest');
+  await p.fill('kilograms', 40); await p.shot('73-lift'); await p.tap(/^Save set 1/); await p.see('Rest. Then: set 2'); await p.page.waitForTimeout(2200); await p.tap('Skip the rest');
   ok(await value(p, 'kilograms') === '40', 'the weight stays for the next set');
   await p.fill('kilograms', 42.5); await p.tap(/^Save set 2/); await p.tap('Next exercise');
   await p.tap('Add an exercise'); await p.fill('Search', 'burpee'); await p.tap(/^Burpee/); ok(await p.see('Target: 3 sets of 10 reps'), 'an exercise can be added while training');
   await p.tap(/^Save set 1/); await p.tap('Finish session'); ok(await p.see('How did it feel?'), 'the session ends with a review');
-  await p.tap(/^Bench press/); ok(await p.see(/42.5 kg for/), 'the heaviest set is the record'); ok(await p.see(/Rest about [2-9] seconds/), 'rest between sets is recorded'); await p.shot('74-lift-record');
+  await p.tap(/^Bench press/); ok(await p.see(/42.5 kg for/), 'the heaviest set is the record'); ok(await p.see(/Rest about ([2-9]|1\d) seconds/), 'rest between sets is recorded'); await p.shot('74-lift-record');
   await p.tap('Go back'); await p.tap('Done');
 
   await p.context.setOffline(false);
@@ -116,4 +117,4 @@ async function workouts(browser) {
 }
 
 const parts = { records, skills, workouts };
-run((browser) => Promise.all((process.env.PART ? [parts[process.env.PART]] : Object.values(parts)).map((part) => part(browser))));
+run(async (browser) => { for (const part of process.env.PART ? [parts[process.env.PART]] : Object.values(parts)) await part(browser); });

@@ -240,6 +240,7 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, label,
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
   // Holds half-typed text such as "1." until it is a number again.
   const [draft, setDraft] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
   const nudge = (by: number) => { setDraft(null); onChange(clamp(value + by)); };
   const key = (icon: 'minus' | 'plus') => (
     <Press label={`${icon === 'plus' ? 'More' : 'Less'} ${label}`} onPress={() => nudge(icon === 'plus' ? step : -step)} face={theme.card} edge={theme.edge} border={theme.edge} inner={styles.nudge}><Icon name={icon} width={2.8} /></Press>
@@ -251,8 +252,8 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, label,
         <TextInput
           accessibilityLabel={label} value={draft ?? String(value)} keyboardType="decimal-pad" selectTextOnFocus
           onChangeText={(text) => { const clean = text.replace(',', '.').replace(/[^0-9.]/g, ''); setDraft(clean); const n = Number(clean); if (Number.isFinite(n)) onChange(clamp(n)); }}
-          onBlur={() => setDraft(null)}
-          style={[big ? type.count : type.big, styles.number, { color: theme.ink }]}
+          onFocus={() => setFocused(true)} onBlur={() => { setDraft(null); setFocused(false); }}
+          style={[big ? type.count : type.big, styles.number, noOutline, { color: theme.ink, borderColor: focused ? theme.accent : 'transparent' }]}
         />
         {unit ? <Text kind="label" tone="soft" center>{unit}</Text> : null}
       </View>
@@ -339,7 +340,7 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },
   stepperValue: { flex: 1, alignItems: 'center' },
   nudge: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
-  number: { textAlign: 'center', width: '100%', padding: 0, minWidth: 60 },
+  number: { textAlign: 'center', width: '100%', padding: 0, minWidth: 60, borderWidth: 2, borderRadius: radius.m },
   field: { fontFamily: font.regular, fontSize: 17, minHeight: 56, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m, borderWidth: 2 },
   section: { marginTop: space.xxl },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m, marginBottom: space.s, minHeight: 32 },

@@ -4,7 +4,7 @@ import { AppState, Platform } from 'react-native';
 
 import { getRepo } from '@/db';
 import { openDb } from '@/db/client';
-import { notifyChange, onChange } from '@/db/live';
+import { notifyChange, onChange } from '@/db/changes';
 import { getSetting, loadSettings, setSetting } from '@/db/settings';
 import { removeAllVideoFiles } from '@/lib/videos';
 

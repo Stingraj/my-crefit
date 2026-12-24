@@ -118,7 +118,7 @@ export default function Progress() {
 }
 
 const km = (metres: number) => `${Number((metres / 1000).toFixed(1))} km`;
-const time = (minutes: number) => (minutes < 60 ? `${Math.round(minutes)} min` : `${Number((minutes / 60).toFixed(1))} hours`);
+const time = (minutes: number) => { const hours = Number((minutes / 60).toFixed(1)); return minutes < 60 ? `${Math.round(minutes)} min` : `${hours} ${hours === 1 ? 'hour' : 'hours'}`; };
 const rate = ({ tries, clean }: Totals) => (tries ? `${clean} of ${tries}` : 'none');
 
 /** The numbers behind the training chart, next to the same stretch before, and what got better. */
