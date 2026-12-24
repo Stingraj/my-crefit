@@ -32,13 +32,24 @@ export function monthChallenges(challenges: readonly Challenge[], day: Day): Cha
   return (['distance', 'runs', 'longest'] as const).flatMap((kind) => mine.get(kind) ?? []);
 }
 
-/** About 10% more than last month, or a gentle start. */
+/** Safe steps for a single run: a quarter more than the longest of the last six weeks, or a first 3 km. */
+const LONGEST_STEP = 1.25;
+
+/** About 10% more than last month for the days that are left, on top of what is done already. A gentle start without last month. */
 export function suggestTarget(kind: ChallengeKind, runs: readonly Run[], today: Day): number {
-  const before = monthOf(addDays(monthOf(today), -1));
+  const month = monthOf(today);
+  const before = monthOf(addDays(month, -1));
   const last = reached(kind, runs, before, monthEnd(before));
-  if (kind === 'runs') return last ? Math.max(last + 1, Math.round(last * 1.1)) : 8;
-  if (kind === 'distance') return last ? Math.max(Math.floor(last / 1000) + 1, Math.round(last / 1000 * 1.1)) * 1000 : 15_000;
-  return last ? Math.max(Math.floor(last / 500) + 1, Math.round(last / 500 * 1.1)) * 500 : 3000;
+  const done = reached(kind, runs, month, today);
+  if (kind === 'longest') {
+    const lately = Math.max(3000, reached(kind, runs, addDays(today, -41), today) * LONGEST_STEP);
+    const more = last ? Math.max(last + 500, last * 1.1) : 3000;
+    return Math.max(Math.min(Math.round(more / 500), Math.floor(lately / 500)), Math.floor(done / 500) + 1) * 500;
+  }
+  const end = monthEnd(today);
+  const left = (daysBetween(today, end) + 1) / (daysBetween(month, end) + 1);
+  if (kind === 'runs') return done + Math.max(1, Math.round((last ? Math.max(last + 1, last * 1.1) : 8) * left));
+  return Math.max(Math.floor(done / 1000) + 1, Math.round((done + (last ? Math.max(last + 1000, last * 1.1) : 10_000) * left) / 1000)) * 1000;
 }
 
 export type Badge = { id: string; group: 'Distance in one run' | 'Kilometres in total' | 'Weekly goals' | 'Plans' | 'Monthly challenges'; title: string; how: string;

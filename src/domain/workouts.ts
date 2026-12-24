@@ -4,7 +4,8 @@ import type { PlanItem } from '@/db/repo';
 
 import { bestOf } from './evidence';
 import { readiness, type Intensity } from './sleep';
-import { allProgress, itemMinutes, lighten, nextRun, planItem, runItem, sorePlaces, type History } from './today';
+import { sorePlaces } from './sore';
+import { allProgress, itemMinutes, lighten, nextRun, planItem, runItem, type History } from './today';
 
 const HARD_KINDS: Kind[] = ['push', 'pull', 'legs', 'cardio'];
 const START = { new: 0.7, some: 1, regular: 1.2 } as const;

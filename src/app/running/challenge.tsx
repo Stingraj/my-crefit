@@ -56,7 +56,7 @@ function Form({ history, wanted }: { history: History; wanted?: ChallengeKind })
         <Stepper key={kind} big={count} label={count ? 'runs' : 'kilometres'} unit={count ? 'runs' : kind === 'distance' ? 'kilometres in total' : 'kilometres in one run'} step={kind === 'longest' ? 0.5 : 1} max={count ? 62 : 1000}
           value={count ? target : target / 1000} onChange={(n) => setTarget(count ? Math.round(n) : Math.round(n * 1000))} />
       </View>
-      <Text tone="soft">The suggestion is a little more than last month. Runs you already did this month count, and it ends at midnight on {shortDate(monthEnd(today))}.</Text>
+      <Text tone="soft">The suggestion looks at last month, your latest runs and the days that are left. Runs you already did this month count, and it ends at midnight on {shortDate(monthEnd(today))}.</Text>
       {old ? <Button kind="danger" style={{ marginTop: space.l }} title="Remove this challenge" onPress={() => void act(async () => (await getRepo()).deleteChallenge(old.id))} /> : null}
     </Screen>
   );

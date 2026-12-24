@@ -9,6 +9,7 @@ import { Choice, Row, Section, Text } from '@/design/ui';
 import { weekOf } from '@/domain/dates';
 import { newBadges } from '@/domain/rewards';
 import { currentPlan, planState } from '@/domain/runPlan';
+import { weekName } from '@/domain/runText';
 import { distanceIn, formatKm, goalOn, runsOf, shoeMetres } from '@/domain/running';
 import type { Running } from '@/domain/today';
 
@@ -37,7 +38,7 @@ export function RunReview({ session, sets, library, sessions, running, today }: 
       ) : null}
       {state || goal ? (
         <Section title="Your running week" card>
-          {state ? <Row title={state.status === 'finished' ? 'Plan finished' : `Week ${state.week} of ${state.weeks}`} value={`${state.runs.filter((r) => r.doneOn).length} of ${state.runs.length} runs done`} last={!goal} onPress={() => router.push('/running')} /> : null}
+          {state ? <Row title={state.status === 'finished' ? 'Plan finished' : weekName(state)} value={`${state.runs.filter((r) => r.doneOn).length} of ${state.runs.length} runs done`} last={!goal} onPress={() => router.push('/running')} /> : null}
           {goal ? <Row title="Weekly goal" value={`${formatKm(metres).replace(' km', '')} of ${formatKm(goal)}`} last /> : null}
         </Section>
       ) : null}

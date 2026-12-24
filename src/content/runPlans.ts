@@ -7,7 +7,9 @@ export type Workout = {
 };
 /** `others` is in order of importance: with fewer running days, the last ones are left out. */
 export type PlanWeek = { long: Workout; others: readonly [Workout, Workout, Workout] };
-export type RacePlan = { id: RaceId; title: string; metres: number; minDays: number; start: string; weeks: readonly PlanWeek[] };
+export type RacePlan = { id: RaceId; title: string; metres: number; minDays: number; start: string;
+  /** The single run somebody needs from the last six weeks before this plan can begin. */
+  ready: number; minAge: number; weeks: readonly PlanWeek[] };
 
 export const MAX_RUN_DAYS = 4;
 
@@ -32,7 +34,7 @@ const turns = (run: number, walk: number, short: number, longer: number): PlanWe
 /** Every fourth week or so is easier. Harder runs come second, so they stay when you run three days. */
 export const RACES: Record<RaceId, RacePlan> = {
   '5k': {
-    id: '5k', title: 'First 5 km', metres: 5000, minDays: 2, start: 'You start with short runs and walking in between.',
+    id: '5k', title: 'First 5 km', metres: 5000, minDays: 2, ready: 0, minAge: 0, start: 'You start with short runs and walking in between.',
     weeks: [
       turns(1, 2, 6, 8),
       turns(2, 2, 5, 7),
@@ -45,7 +47,7 @@ export const RACES: Record<RaceId, RacePlan> = {
     ],
   },
   '10k': {
-    id: '10k', title: 'First 10 km', metres: 10_000, minDays: 2, start: 'For when you can already run 5 km.',
+    id: '10k', title: 'First 10 km', metres: 10_000, minDays: 2, ready: 3000, minAge: 0, start: 'For when you can already run 3 km or more.',
     weeks: [
       { long: long(5), others: [easy(3), easy(3), easy(2.5)] },
       { long: long(6), others: [easy(3), tempo(3), easy(3)] },
@@ -59,7 +61,7 @@ export const RACES: Record<RaceId, RacePlan> = {
     ],
   },
   half: {
-    id: 'half', title: 'First half marathon', metres: 21_100, minDays: 3, start: 'For when you can already run 10 km.',
+    id: 'half', title: 'First half marathon', metres: 21_100, minDays: 3, ready: 5000, minAge: 16, start: 'For when you can already run 5 km or more.',
     weeks: [
       { long: long(10), others: [easy(5), easy(4), easy(3)] },
       { long: long(11), others: [easy(5), tempo(5), easy(4)] },

@@ -5,6 +5,7 @@ import { Waiting } from '@/components/State';
 import { getRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, goBack, Screen, Stepper, Text } from '@/design/ui';
+import { addDays, weekOf } from '@/domain/dates';
 import { runToday } from '@/domain/runPlan';
 import { formatKm, goalOn, runsOf, suggestGoal } from '@/domain/running';
 import type { History } from '@/domain/today';
@@ -21,7 +22,9 @@ function Form({ history }: { history: History }) {
   const { today, running } = history;
   const day = runToday(history);
   const planned = day && day.state.status !== 'finished' ? day.state.runs : null;
-  const suggested = suggestGoal(planned, runsOf(history.sets, history.library), today);
+  const runs = runsOf(history.sets, history.library);
+  const suggested = suggestGoal(planned, runs, today);
+  const lately = runs.some((r) => r.metres > 0 && r.day >= addDays(weekOf(today)[0]!, -28) && r.day < weekOf(today)[0]!);
   const goal = goalOn(running.goals, today);
   const [metres, setMetres] = useState(goal ?? suggested);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
@@ -41,7 +44,7 @@ function Form({ history }: { history: History }) {
       }>
       <Text>How far do you want to run from Monday to Sunday? The goal counts from this week on.</Text>
       <View style={{ marginVertical: space.xxl }}><Stepper big label="kilometres" unit="kilometres a week" value={metres / 1000} max={300} onChange={(km) => setMetres(Math.round(km * 1000))} /></View>
-      <Text tone="soft">{planned ? `Your plan asks for about ${formatKm(suggested)} this week, and that changes from week to week.` : `Suggestion: ${formatKm(suggested)}, from what you ran in the last four weeks.`}</Text>
+      <Text tone="soft">{planned ? `Your plan asks for about ${formatKm(suggested)} this week, and that changes from week to week.` : lately ? `Suggestion: ${formatKm(suggested)}, the weekly average of your last four weeks.` : `Suggestion: ${formatKm(suggested)}, a gentle start. There are no runs from the last four weeks.`}</Text>
       {metres !== suggested ? <Button kind="quiet" style={{ marginTop: space.m }} title={`Use ${formatKm(suggested)}`} onPress={() => setMetres(suggested)} /> : null}
       {goal ? <Button kind="danger" style={{ marginTop: space.s }} title="Remove the goal" onPress={() => void save(0)} /> : null}
     </Screen>

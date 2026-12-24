@@ -58,7 +58,7 @@ describe('weekly goal', () => {
     // An hour of walking and running is about 6 km for a beginner, not 8.
     const minutes = placeWeek(RACES['5k'].weeks[0]!, [1, 3, 6], 6).map((r) => ({ ...r, day: '2026-03-03', doneOn: null }));
     expect(suggestGoal(minutes, [], '2026-03-04')).toBe(6000);
-    expect(suggestGoal(null, [], '2026-03-04')).toBe(5000);
+    expect(suggestGoal(null, [], '2026-03-04')).toBe(3000);
     expect(suggestGoal(null, runs(km('2026-02-10', 8), km('2026-02-17', 10), km('2026-02-24', 12)), '2026-03-04')).toBe(10_000);
   });
 });
@@ -92,9 +92,12 @@ describe('monthly challenges', () => {
   });
 
   it('suggests a little more than last month', () => {
-    const last = runs(km('2026-02-02', 5), km('2026-02-10', 8), km('2026-02-24', 7), km('2026-03-02', 40));
-    expect(suggestTarget('distance', last, '2026-03-04')).toBe(22_000);
-    expect(suggestTarget('runs', last, '2026-03-04')).toBe(4);
+    const last = runs(km('2026-02-02', 5), km('2026-02-10', 8), km('2026-02-24', 7));
+    expect(suggestTarget('distance', last, '2026-03-01')).toBe(22_000);
+    expect(suggestTarget('runs', last, '2026-03-01')).toBe(4);
+    // What is done this month counts, and only the days that are left are added.
+    expect(suggestTarget('distance', [...last, ...runs(km('2026-03-02', 12))], '2026-03-16')).toBe(23_000);
+    expect(suggestTarget('runs', [...last, ...runs(km('2026-03-02', 12))], '2026-03-16')).toBe(3);
     expect(suggestTarget('longest', last, '2026-03-04')).toBe(9000);
     for (const kind of ['distance', 'runs', 'longest'] as const) expect(suggestTarget(kind, [], '2026-03-04')).toBeGreaterThan(0);
   });

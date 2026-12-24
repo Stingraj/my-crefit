@@ -7,7 +7,8 @@ import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
 import { reply } from '@/domain/chat';
 import { placeWeek, runToday, type RunPlan } from '@/domain/runPlan';
-import { allProgress, decide, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, sorePlaces, type History } from '@/domain/today';
+import { allProgress, decide, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, type History } from '@/domain/today';
+import { sorePlaces } from '@/domain/sore';
 import { buildWorkout, targetFor, tooHard } from '@/domain/workouts';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';

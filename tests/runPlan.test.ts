@@ -18,7 +18,9 @@ let n = 0;
 const set = (day: Day, values: Partial<TrainingSet>, step_id = 'run-easy'): TrainingSet => ({ ...EMPTY_SET, id: `x${++n}`, session_id: `s${n}`, position: 0, step_id, day, ...values });
 const km = (day: Day, distance: number) => set(day, { metres: distance * 1000, seconds: distance * 400 });
 const plan = (race: RaceId = '10k', change: Partial<RunPlan> = {}): RunPlan => ({ id: 'plan', race, started_on: START, schedule: [{ from: START, days: [TUE, THU, SUN], long: SUN }], ended_on: null, ...change });
-const runs = (...sets: TrainingSet[]) => runsOf(sets, STANDARD);
+/** The last runs before the plan: far enough to begin at week 1 of every plan. */
+const BEFORE = set('2026-02-26', { metres: 10_000 }, 'run-long');
+const runs = (...sets: TrainingSet[]) => runsOf([BEFORE, ...sets], STANDARD);
 /** Runs everything a plan asks for, week after week. */
 const follow = (p: RunPlan, weeks: number, from = 0): TrainingSet[] => {
   const { days, long } = p.schedule[0]!;
@@ -26,7 +28,7 @@ const follow = (p: RunPlan, weeks: number, from = 0): TrainingSet[] => {
     set(addDays(START, i * 7 + weekday), workout.unit === 'metres' ? { metres: workout.amount } : { seconds: workout.amount }, workout.step_id)));
 };
 const today = (day: Day, sets: TrainingSet[] = [], p: RunPlan = plan(), change: Partial<Profile> = {}, checks: Parameters<typeof runToday>[0]['checks'] = []) =>
-  runToday({ profile: { ...SAVED_PROFILE, ...change }, checks, sets, library: STANDARD, today: day, running: { plans: [p], goals: [], challenges: [], shoes: [] } })!;
+  runToday({ profile: { ...SAVED_PROFILE, ...change }, checks, sets: [BEFORE, ...sets], library: STANDARD, today: day, running: { plans: [p], goals: [], challenges: [], shoes: [] } })!;
 
 describe('the three plans', () => {
   it('last 8, 9 and 12 weeks and end with the race', () => {
@@ -80,7 +82,7 @@ describe('placing a week on your days', () => {
 
 describe('a week that goes well', () => {
   it('shows week 1 and the finish from the first day', () => {
-    const state = planState(plan(), [], START);
+    const state = planState(plan(), runs(), START);
     expect(state).toMatchObject({ status: 'active', week: 1, weeks: 9, changed: null, finish: '2026-05-03' });
     expect(state.runs.map((r) => [r.day, r.doneOn])).toEqual([['2026-03-03', null], ['2026-03-05', null], ['2026-03-08', null]]);
   });
@@ -122,7 +124,7 @@ describe('a week that goes well', () => {
   });
 
   it('follows a corrected or deleted run', () => {
-    const wrong = [km('2026-03-03', 3), km('2026-03-05', 1)];
+    const wrong = [km('2026-03-08', 5), km('2026-03-05', 1)];
     expect(planState(plan(), runs(...wrong), '2026-03-09').changed).toBe('repeat');
     expect(planState(plan(), runs(wrong[0]!, { ...wrong[1]!, metres: 3000 }), '2026-03-09')).toMatchObject({ week: 2, changed: null });
   });
@@ -164,26 +166,28 @@ describe('missed days', () => {
     expect(state.runs.map((r) => r.doneOn)).toEqual([null, null, null]);
   });
 
-  it('goes on when exactly half was done', () => {
+  it('goes on when exactly half was done and the long run is part of it', () => {
     const four = plan('10k', { schedule: [{ from: START, days: [MON, WED, FRI, SUN], long: SUN }] });
-    expect(planState(four, runs(km('2026-03-02', 4), km('2026-03-04', 4)), '2026-03-09')).toMatchObject({ week: 2, changed: null });
+    expect(planState(four, runs(km('2026-03-04', 3), km('2026-03-08', 5)), '2026-03-09')).toMatchObject({ week: 2, changed: null });
+    expect(planState(four, runs(km('2026-03-02', 3), km('2026-03-04', 3)), '2026-03-09')).toMatchObject({ week: 1, changed: 'long' });
   });
 
-  it('goes back one week after two weeks off, once, however long the break', () => {
+  it('asks for less after a break, the longer it lasts', () => {
     const p = plan();
     const three = follow(p, 3);
     expect(planState(p, runs(...three), '2026-03-23')).toMatchObject({ week: 4, changed: null });
     expect(planState(p, runs(...three), '2026-03-30')).toMatchObject({ week: 4, changed: 'repeat' });
-    expect(planState(p, runs(...three), '2026-04-06')).toMatchObject({ week: 3, changed: 'back' });
-    expect(planState(p, runs(...three), '2026-06-15')).toMatchObject({ week: 3, changed: 'back' });
-    // A second break counts again.
-    const back = [...three, km('2026-06-16', 4), km('2026-06-18', 3), km('2026-06-21', 7)];
-    expect(planState(p, runs(...back), '2026-06-22')).toMatchObject({ week: 4, changed: null });
-    expect(planState(p, runs(...back), '2026-07-06')).toMatchObject({ week: 3, changed: 'back' });
+    // Week 4 is an easier one, still within reach after two weeks. After three it is not.
+    expect(planState(p, runs(...three), '2026-04-06')).toMatchObject({ week: 4, changed: 'repeat' });
+    expect(planState(p, runs(...three), '2026-04-13')).toMatchObject({ week: 1, changed: 'build', builds: 1 });
+    // 8 km fades to a reach of 6.5 km, so from week 7 it goes back to the week with 6 km.
+    const six = follow(p, 6);
+    expect(planState(p, runs(...six), '2026-04-27')).toMatchObject({ week: 2, changed: 'back' });
   });
 
   it('never goes back past week 1', () => {
-    expect(planState(plan(), [], '2026-05-04')).toMatchObject({ week: 1, changed: 'repeat' });
+    expect(planState(plan(), runs(), '2026-05-04')).toMatchObject({ week: 1, changed: 'build' });
+    expect(planState(plan('5k'), runs(), '2026-05-04')).toMatchObject({ week: 1, changed: 'repeat' });
   });
 
   it('repeats the last week until the race distance is run', () => {
@@ -210,9 +214,9 @@ describe('missed days', () => {
 describe('starting and changing a plan', () => {
   it('skips the days that already passed in the first week', () => {
     const p = plan('10k', { started_on: '2026-03-04' });
-    expect(planState(p, [], '2026-03-04').runs.map((r) => r.day)).toEqual(['2026-03-05', '2026-03-08']);
-    // One of those two is half, so the plan goes on.
-    expect(planState(p, runs(km('2026-03-05', 3)), '2026-03-09')).toMatchObject({ week: 2 });
+    expect(planState(p, runs(), '2026-03-04').runs.map((r) => r.day)).toEqual(['2026-03-05', '2026-03-08']);
+    // One of those two is half, and it was the long run, so the plan goes on.
+    expect(planState(p, runs(km('2026-03-08', 5)), '2026-03-09')).toMatchObject({ week: 2 });
     // A run from before the start does not count.
     expect(planState(p, runs(km('2026-03-03', 3)), '2026-03-09')).toMatchObject({ week: 1, changed: 'repeat' });
   });
@@ -223,7 +227,7 @@ describe('starting and changing a plan', () => {
     expect(today('2026-03-08', [], sunday)).toMatchObject({ due: null, next: { day: '2026-03-10' }, state: { status: 'waiting', week: 1, finish: '2026-05-03' } });
     expect(today('2026-03-09', [], sunday)).toMatchObject({ state: { status: 'active', week: 1, changed: null, finish: '2026-05-03' } });
     const two = plan('5k', { started_on: '2026-03-05', schedule: [{ from: '2026-03-05', days: [WED, SUN], long: SUN }] });
-    expect(planState(two, [], '2026-03-05').status).toBe('waiting');
+    expect(planState(two, runs(), '2026-03-05').status).toBe('waiting');
   });
 
   it('leaves the race of one plan out of the next one', () => {
@@ -241,14 +245,14 @@ describe('starting and changing a plan', () => {
   it('keeps what already happened this week when the running days change', () => {
     const p = plan('10k', { schedule: [{ from: START, days: [WED, SUN], long: SUN }] });
     const wednesday = runs(km('2026-03-04', 3));
-    // On Sunday evening, to three days from next week: this week stays half done and counts.
+    // On Sunday evening, to three days from next week: this week stays as it was.
     const evening = { ...p, schedule: withDays(p, '2026-03-08', [TUE, THU, SUN], SUN) };
     expect(planState(evening, wednesday, '2026-03-08').runs.map((r) => [weekdayIndex(r.day), !!r.doneOn])).toEqual([[WED, true], [SUN, false]]);
-    expect(planState(evening, wednesday, '2026-03-09')).toMatchObject({ week: 2, changed: null });
+    expect(planState(evening, wednesday, '2026-03-09')).toMatchObject({ week: 1, changed: 'long' });
     expect(planState(evening, wednesday, '2026-03-09').runs.map((r) => weekdayIndex(r.day))).toEqual([TUE, THU, SUN]);
     // On Friday, to days that include a Monday: that Monday was never planned, so it isn't open.
     const friday = { ...p, schedule: withDays(p, '2026-03-06', [MON, WED, SAT], SAT) };
-    expect(planState(friday, [], '2026-03-06').runs.map((r) => weekdayIndex(r.day))).toEqual([WED, SAT]);
+    expect(planState(friday, runs(), '2026-03-06').runs.map((r) => weekdayIndex(r.day))).toEqual([WED, SAT]);
   });
 
   it('stays sound however often the running days change', () => {
@@ -260,14 +264,14 @@ describe('starting and changing a plan', () => {
       let p = plan('10k', { started_on: from, schedule: [{ from, ...pick() }] });
       for (let day = from, i = 0; i < 6; i++, day = addDays(day, random(6))) {
         const { days, long } = pick();
-        const before = planState(p, [], day);
+        const before = planState(p, runs(), day);
         p = { ...p, schedule: withDays(p, day, days, long) };
-        const state = planState(p, [], day);
+        const state = planState(p, runs(), day);
         // What lies behind today stays as it was.
         if (before.status === 'active' && state.status === 'active') expect(state.runs.filter((r) => r.day < day).map((r) => r.day)).toEqual(before.runs.filter((r) => r.day < day).map((r) => r.day));
         expect(state.runs.every((r) => r.workout && r.day >= from)).toBe(true);
         expect(state.runs.length).toBeLessThanOrEqual(4);
-        expect(planState(p, [], addDays(day, 14)).runs.map((r) => weekdayIndex(r.day))).toEqual(days);
+        expect(planState(p, runs(), addDays(day, 14)).runs.map((r) => weekdayIndex(r.day))).toEqual(days);
       }
     }
   });
@@ -280,8 +284,8 @@ describe('starting and changing a plan', () => {
 
   it('starts next Monday when no running day is left', () => {
     const p = plan('10k', { started_on: '2026-03-06', schedule: [{ from: '2026-03-06', days: [MON, TUE, THU], long: THU }] });
-    expect(planState(p, [], '2026-03-06')).toMatchObject({ status: 'waiting', week: 1 });
-    expect(planState(p, [], '2026-03-06').runs[0]!.day).toBe('2026-03-09');
+    expect(planState(p, runs(), '2026-03-06')).toMatchObject({ status: 'waiting', week: 1 });
+    expect(planState(p, runs(), '2026-03-06').runs[0]!.day).toBe('2026-03-09');
     expect(today('2026-03-07', [], p)).toMatchObject({ due: null, catchUp: null, next: { day: '2026-03-09' } });
     expect(today('2026-03-09', [], p)).toMatchObject({ due: { day: '2026-03-09' }, state: { status: 'active', week: 1 } });
   });
@@ -325,7 +329,7 @@ describe('midnight', () => {
   });
 
   it('counts a run over the end of a week for the week it started in', async () => {
-    const sets = [km('2026-03-03', 3), ...(await record('2026-03-08T23:50:00', '2026-03-09T00:40:00', 5000))];
+    const sets = [BEFORE, km('2026-03-03', 3), ...(await record('2026-03-08T23:50:00', '2026-03-09T00:40:00', 5000))];
     expect(planState(plan(), runsOf(sets, STANDARD), '2026-03-09')).toMatchObject({ week: 2, changed: null });
     expect(planState(plan(), runsOf(sets, STANDARD), '2026-03-09').runs.every((r) => !r.doneOn)).toBe(true);
   });
@@ -373,7 +377,7 @@ describe('time zones', () => {
     expect(on(before)).toMatchObject({ due: null, next: { day: sunday } });
     expect(on(first).due!.day).toBe(sunday);
     expect(on(last).due!.day).toBe(sunday);
-    expect(on(new Date(Date.parse(last) + 1000).toISOString())).toMatchObject({ due: null, state: { changed: 'repeat' } });
+    expect(on(new Date(Date.parse(last) + 1000).toISOString())).toMatchObject({ due: null, state: { changed: sunday === '2026-03-08' ? 'repeat' : 'build' } });
   });
 
   it('flying west: the same date comes twice and the run counts once', () => {
@@ -395,7 +399,7 @@ describe('time zones', () => {
     const sets = [km('2026-03-02', 3), km('2026-03-05', 3), km('2026-03-09', 3)];
     travel('America/Los_Angeles');
     expect(planState(p, runs(...sets), '2026-03-08').runs.map((r) => r.doneOn)).toEqual(['2026-03-02', '2026-03-05', null]);
-    expect(planState(p, runs(...sets), '2026-03-09')).toMatchObject({ week: 2 });
+    expect(planState(p, runs(...sets), '2026-03-09')).toMatchObject({ week: 1, changed: 'long' });
     expect(planState(p, runs(...sets), '2026-03-09').runs[0]!.doneOn).toBe('2026-03-09');
   });
 

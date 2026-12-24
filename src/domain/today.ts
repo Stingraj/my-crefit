@@ -2,13 +2,14 @@ import type { Exercise, Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
-import { AREA_NAMES, currentLevels, ladderStarts, latestResults, placements, weakLinks, worksWhatHurt, type Area } from './bodyCheck';
+import { AREA_NAMES, currentLevels, ladderStarts, latestResults, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
 import type { Challenge } from './rewards';
 import { runToday, type RunPlan } from './runPlan';
 import type { DistanceGoal, Shoe } from './running';
 import { QUALITIES, readiness, sayLength, sleepMinutes, type Intensity, type Night } from './sleep';
+import { partName, sorePlaces } from './sore';
 
 /** A statement that comes straight from saved entries. The coach may only use numbers from these. */
 export type Fact = { text: string; from: string };
@@ -65,22 +66,6 @@ export function trainedDays(sets: readonly TrainingSet[]): Day[] {
 export const ladderName = (h: Pick<History, 'profile' | 'library'>, id: LadderId) => h.profile.skill_names[id] ?? h.library.ladders.find((l) => l.id === id)!.title;
 
 const has = (profile: Profile, need: Equipment | undefined) => !need || profile.equipment.includes(need);
-
-/** What to leave alone: body parts chosen in the profile, and whatever works the same parts as a test that hurt. */
-export function sorePlaces(h: Pick<History, 'profile' | 'checks'>) {
-  const results = latestResults(h.checks);
-  const areas = new Set(placements(results).filter((p) => p.pain).map((p) => p.area));
-  const parts = new Set<string>(h.profile.pain_areas);
-  return {
-    parts, areas,
-    /** Why an exercise is left out, or null when nothing speaks against it. */
-    why(step: Pick<Exercise, 'loads' | 'ladder' | 'area'>): string | null {
-      const part = step.loads.find((l) => parts.has(l));
-      if (part) return `loads your ${part}`;
-      return areas.has((step.ladder ?? step.area) as Area) || worksWhatHurt(step.loads, results) ? 'works what hurt in your Body Check' : null;
-    },
-  };
-}
 
 const HALF_KM = 500;
 const down = (metres: number) => Math.max(1000, Math.floor(metres / HALF_KM) * HALF_KM);
@@ -200,6 +185,7 @@ export function decide(h: History): Advice {
     if (run && run.state.status !== 'finished' && ladder.id === 'engine') return false;
     if (!has(profile, step.needs)) return false;
     if (sore.why(step)) return false;
+    if (ladder.id === 'legs' && run?.spare) return false;
     // Skills with their own equipment only appear when they were chosen as a goal.
     return ladder.kind === 'body' || wanted.has(ladder.id);
   }).map((ladder) => {
@@ -218,9 +204,10 @@ export function decide(h: History): Advice {
   const main = pool[0];
 
   if (!main) {
+    if (run?.spare && !restDay && !sore.parts.size && !sore.areas.size) return { ...nothing, kind: 'rest', title: 'Rest day', plan: [], message: `${run.spare} Nothing else is needed.`, reasons: ['Your body adapts between sessions, not during them.'], facts: restFacts };
     return restDay
       ? { ...nothing, kind: 'rest', title: runDay ? 'Beside your run' : 'Rest day', plan: [], message: runDay ? `${why} Nothing else is needed.` : `${why} Rest today.`, reasons: ['Your body adapts between sessions, not during them.'], facts: restFacts }
-      : { ...nothing, kind: 'rest', title: 'Let it settle', plan: [], message: 'Every exercise I would pick loads something that hurts. Rest, and see a doctor or physiotherapist if it continues.', reasons: ['You marked body parts that hurt. I leave out everything that loads them.'], facts: profile.pain_areas.map((p) => ({ text: `You marked your ${p} as painful`, from: 'Your profile' })) };
+      : { ...nothing, kind: 'rest', title: 'Let it settle', plan: [], message: 'Every exercise I would pick loads something that hurts. Rest, and see a doctor or physiotherapist if it continues.', reasons: ['You marked body parts that hurt. I leave out everything that loads them.'], facts: profile.pain_areas.map((p) => ({ text: `You marked your ${partName(p)} as painful`, from: 'Your profile' })) };
   }
 
   // Fill the available time: the main step first, then support that does not repeat it.
@@ -287,6 +274,7 @@ export function decide(h: History): Advice {
   } else {
     message = `Today is for ${name}. Start with ${main.step.title.toLowerCase()} and stop while it still looks clean.`;
   }
+  if (run?.spare && !restDay) reasons.push(run.spare);
 
   if (level?.level != null) facts.push({ text: `${AREA_NAMES[level.area]}: ${LEVELS[level.level]}. ${level.why}`, from: level.earned ? 'Your sessions' : `Body Check, ${describeDay(check.day, today)}` });
   if (!restDay) {

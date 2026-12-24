@@ -24,10 +24,16 @@ export function comingDay(day: Day, today: Day): string {
 
 /** Why the week is not simply the next one. */
 export function planChange({ changed, week, finish }: Pick<PlanState, 'changed' | 'week' | 'finish'>): string | null {
+  if (changed === 'build') return `This week builds up to week 1, so that no long run is a big jump.`;
+  if (changed === 'long') return `Last week’s long run was missed or too short, so week ${week} repeats. The finish is now ${shortDate(finish)}.`;
+  if (changed === 'reach') return `The next long run would be a big jump from your latest runs, so the plan goes back to week ${week}. The finish is now ${shortDate(finish)}.`;
   if (changed === 'repeat') return `Most of last week’s runs were missed, so week ${week} repeats. The finish is now ${shortDate(finish)}.`;
   if (changed === 'back') return `Welcome back. After the break the plan starts again at week ${week}.`;
   return changed === 'race' ? 'The race is still open, so the last week repeats.' : null;
 }
+
+/** "Week 3 of 9", or a week before the plan itself begins. */
+export const weekName = ({ builds, week, weeks }: Pick<PlanState, 'builds' | 'week' | 'weeks'>) => (builds ? 'Build-up week' : `Week ${week} of ${weeks}`);
 
 export type RunCardText = {
   label: string; week: string | null; title: string; text: string; note: string | null;
@@ -41,7 +47,7 @@ export function todayCard(h: History): RunCardText | null {
   if (!day) return null;
   const { today } = h;
   const { state, due, catchUp, next, ranToday, paused } = day;
-  const base = { week: `Week ${state.week} of ${state.weeks}`, note: planChange(state), action: null };
+  const base = { week: weekName(state), note: planChange(state), action: null };
   const upcoming = next && `${small(workoutText(next.workout))}`;
 
   if (state.status === 'finished') {
@@ -64,7 +70,7 @@ export function todayCard(h: History): RunCardText | null {
 }
 
 /** "First 10 km, week 3 of 9". */
-export const planLine = (plan: RunPlan, state: PlanState) => `${RACES[plan.race].title}, ${state.status === 'finished' ? 'finished' : `week ${state.week} of ${state.weeks}`}`;
+export const planLine = (plan: RunPlan, state: PlanState) => `${RACES[plan.race].title}, ${state.status === 'finished' ? 'finished' : small(weekName(state))}`;
 
 /** Why these running days can't be saved, or null when they can. */
 export function daysProblem(race: RaceId, days: readonly number[]): string | null {

@@ -12,20 +12,19 @@ import { Rings } from '@/design/Rings';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space, type Topic } from '@/design/tokens';
 import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text, type IconName } from '@/design/ui';
-import { weekOf, weekStreak } from '@/domain/dates';
+import { fromDay, weekOf, weekStreak } from '@/domain/dates';
 import { addUp, latestWeight, mealsOn, targetOf } from '@/domain/food';
 import { WORDS } from '@/domain/outings';
 import { todayCard } from '@/domain/runText';
 import { bedtimeFor, QUALITIES, sayLength, sayTime, sleepMinutes } from '@/domain/sleep';
 import { decide, sessionMinutes, trainedDays } from '@/domain/today';
 import { planKcal } from '@/domain/workouts';
-import { useHistory } from '@/lib/history';
+import { useHistory, useHour } from '@/lib/history';
 import { Mo, type Mood, type MoveName } from '@/mo/Mo';
 
 const GLASS = 250;
 
-function greeting(name: string) {
-  const hour = new Date().getHours();
+function greeting(name: string, hour: number) {
   const part = hour < 4 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return `${part}, ${name}`;
 }
@@ -33,6 +32,7 @@ function greeting(name: string) {
 export default function Today() {
   const theme = useTheme();
   const { width, height } = useWindowDimensions();
+  const hour = useHour();
   // On a short phone the round button would cover the plan, so it moves to the top.
   const short = height < 720;
   const { data: history, error, retry } = useHistory();
@@ -85,8 +85,8 @@ export default function Today() {
       <Screen inTabs over={short ? undefined : <View style={styles.fab}><Press label="Log something" onPress={() => setLogging(true)} face={theme.accent} edge={theme.accentEdge} round={radius.pill} inner={styles.plus}><Icon name="plus" size={28} color={theme.onAccent} width={3} /></Press></View>}>
         <View style={styles.top}>
           <View style={{ flex: 1 }}>
-            <Text kind="label" tone="soft">{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-            <Text kind="heading">{greeting(profile.name)}</Text>
+            <Text kind="label" tone="soft">{fromDay(today).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+            <Text kind="heading">{greeting(profile.name, hour)}</Text>
           </View>
           {short ? <IconButton icon="plus" label="Log something" filled onPress={() => setLogging(true)} /> : null}
           <IconButton icon="person" label="Profile and settings" filled onPress={() => router.push('/profile')} />

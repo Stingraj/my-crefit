@@ -396,6 +396,24 @@ describe('running', () => {
     expect((await repo.running()).plans[0]!.schedule).toEqual([{ from: '2026-03-04', days: [1, 3, 6], long: 6 }, { from: '2026-03-20', days: [1, 4], long: 4 }, { from: '2026-03-23', days: [0, 2, 4], long: 4 }]);
   });
 
+  it('keeps the long run where it is when it was done today and the days change', async () => {
+    const { repo, clock } = await openTestDb();
+    clock.now = new Date('2026-03-02T09:00:00');
+    await repo.startRunPlan('10k', [1, 3, 6], 1);
+    const id = (await repo.running()).plans[0]!.id;
+    clock.now = new Date('2026-03-03T19:00:00');
+    await repo.changeRunDays(id, [1, 3, 6], 6, true);
+    expect((await repo.running()).plans[0]!.schedule.slice(-2)).toEqual([{ from: '2026-03-03', days: [1, 3, 6], long: 1 }, { from: '2026-03-09', days: [1, 3, 6], long: 6 }]);
+  });
+
+  it('puts no run on shoes that are newer than the run', async () => {
+    const { repo } = await openTestDb(); // Wednesday 4 March
+    const shoe = await repo.saveShoe(null, { name: 'Blue', start_metres: 0, limit_metres: 700_000 });
+    const type = (day: string) => repo.saveSession(null, { title: 'Run', day, minutes: 40, sets: [{ ...EMPTY_SET, step_id: 'run-easy', metres: 6000 }] });
+    expect((await repo.session(await type('2026-02-20')))!.shoe_id).toBeNull();
+    expect((await repo.session(await type('2026-03-04')))!.shoe_id).toBe(shoe);
+  });
+
   it('changes this week’s goal and leaves earlier weeks alone', async () => {
     const { repo, clock, db } = await openTestDb();
     await repo.saveWeeklyGoal(10_000);
@@ -446,7 +464,8 @@ describe('running', () => {
     const third = await run(phone, 3000);
     const typed = await repo.saveSession(null, { title: 'Yesterday', day: '2026-03-04', minutes: 20, sets: [{ ...EMPTY_SET, step_id: 'run-easy', metres: 2000 }] });
     const total = async (id: string) => shoeMetres((await repo.running()).shoes.find((s) => s.id === id)!, await repo.sessions(), await repo.sets(), STANDARD);
-    expect([await total(red), await total(blue)]).toEqual([105_000, 5000]);
+    // Yesterday's run was on the pair of yesterday.
+    expect([await total(red), await total(blue)]).toEqual([107_000, 3000]);
 
     await repo.setSessionShoe(third, red);
     await repo.setSessionShoe(before, red);

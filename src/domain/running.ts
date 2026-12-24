@@ -6,8 +6,8 @@ import { addDays, weekOf, type Day } from './dates';
 
 /** Stands in for the missing half when a run was saved with only a distance or only a time. */
 const SECONDS_PER_KM = 480;
-/** Running and walking in turns is slower. For suggesting a goal that every planned run together reaches. */
-const WALK_RUN = 600;
+/** Running and walking in turns is slower. Used wherever a guess must not be too far. */
+export const WALK_RUN = 600;
 
 /** One run: everything recorded as running in one session. */
 export type Run = {
@@ -71,11 +71,17 @@ export function reachedOn(runs: readonly Run[], from: Day, to: Day, target: numb
   return null;
 }
 
-/** Whole kilometres: what the plan asks for this week, or the average of the last weeks you ran in. */
+/** A first weekly goal for someone without runs. */
+const GENTLE_WEEK = 3000;
+
+/** Whole kilometres: what the plan asks for this week, or the average of the last four weeks, from the first one with a run. */
 export function suggestGoal(planned: readonly { workout: Workout }[] | null, runs: readonly Run[], today: Day): number {
   if (planned?.length) return Math.ceil(planned.reduce((n, { workout: w }) => n + (w.unit === 'metres' ? w.amount / 1000 : w.amount / WALK_RUN), 0)) * 1000;
-  const weeks = [7, 14, 21, 28].map((back) => weekOf(addDays(today, -back))).map((w) => distanceIn(runs, w[0]!, w[6]!)).filter((metres) => metres > 0);
-  return weeks.length ? Math.max(1, Math.round(weeks.reduce((a, b) => a + b, 0) / weeks.length / 1000)) * 1000 : 5000;
+  const all = [28, 21, 14, 7].map((back) => weekOf(addDays(today, -back))).map((w) => distanceIn(runs, w[0]!, w[6]!));
+  // Weeks off count too. Otherwise one big week a month ago would be the goal for the first week back.
+  const weeks = all.slice(all.findIndex((metres) => metres > 0));
+  const sum = weeks.reduce((a, b) => a + b, 0);
+  return sum ? Math.max(1, Math.round(sum / weeks.length / 1000)) * 1000 : GENTLE_WEEK;
 }
 
 export type Shoe = { id: string; name: string; start_metres: number; limit_metres: number; worn_at: string; retired_on: Day | null };

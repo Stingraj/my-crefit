@@ -130,7 +130,8 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
   const sixHoursAgo = () => new Date(now().getTime() - 6 * 3_600_000).toISOString();
 
   const shoes = () => live<Shoe>('shoes', 'ORDER BY created_at');
-  const shoeInUse = async () => currentShoe(await shoes())?.id ?? null;
+  /** The pair that was in use on a day. A run typed in afterwards doesn't go to a pair that is newer than the run. */
+  const shoeInUse = async (day = toDay(now())) => currentShoe((await shoes()).filter((s) => toDay(new Date(s.worn_at)) <= day))?.id ?? null;
 
   const repo = {
     async profile(): Promise<Profile | null> {
@@ -228,7 +229,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const time = old ? new Date(old.started_at) : draft.day === toDay(now()) ? new Date(now().getTime() - draft.minutes * 60_000) : new Date(`${draft.day}T12:00:00`);
       const started = old && old.day !== draft.day ? new Date(`${draft.day}T${time.toTimeString().slice(0, 8)}`) : time;
       const session = { title: draft.title, day: draft.day, started_at: started.toISOString(), finished_at: new Date(started.getTime() + draft.minutes * 60_000).toISOString() };
-      const shoe = await shoeInUse();
+      const shoe = await shoeInUse(draft.day);
       let saved = id ?? '';
       await db.transaction(async (tx) => {
         if (id) await update('training_sessions', id, session, tx);
@@ -280,11 +281,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       });
       changed();
     },
-    /** New running days count from today. What lies behind stays as it was planned. */
-    async changeRunDays(id: string, days: number[], long: number) {
+    /** New running days count from today, or from tomorrow when today's run is done (`ran`). What lies behind stays as it was planned. */
+    async changeRunDays(id: string, days: number[], long: number, ran = false) {
       const [plan] = await live<RunPlan>('run_plans', 'AND id = ?', [id]);
       if (!plan) throw new Error('This plan was deleted.');
-      await update('run_plans', id, { schedule: withDays(plan, toDay(now()), days, long) });
+      await update('run_plans', id, { schedule: withDays(plan, toDay(now()), days, long, ran) });
       changed();
     },
     /** Ends every open plan. There can be two when two phones each started one. */

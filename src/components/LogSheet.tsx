@@ -10,7 +10,8 @@ import { Badge, Button, Press, Stepper, Text, type IconName } from '@/design/ui'
 import { bump } from '@/design/touch';
 import { slotAt } from '@/domain/food';
 import { logStep, runToday } from '@/domain/runPlan';
-import { planItem, runItem, sorePlaces, type History } from '@/domain/today';
+import { sorePlaces } from '@/domain/sore';
+import { planItem, runItem, type History } from '@/domain/today';
 import { targetFor, tooHard } from '@/domain/workouts';
 
 import { startPlan } from './workout';

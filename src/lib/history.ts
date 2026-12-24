@@ -7,17 +7,22 @@ import { shareRead } from '@/db/changes';
 import { toDay } from '@/domain/dates';
 import type { History, Running } from '@/domain/today';
 
-/** Today's date, updated when the app comes back after midnight. */
-export function useToday(): string {
-  const [day, setDay] = useState(() => toDay(new Date()));
+/** Something read from the clock. It is read again every minute and when the app comes back, so a screen left open never shows an old time. */
+function useClock<T extends string | number>(read: () => T): T {
+  const [value, setValue] = useState(read);
   useEffect(() => {
-    const update = () => setDay(toDay(new Date()));
+    const update = () => setValue(read());
     const app = AppState.addEventListener('change', update);
     const timer = setInterval(update, 60_000);
     return () => { app.remove(); clearInterval(timer); };
-  }, []);
-  return day;
+  }, [read]);
+  return value;
 }
+const readDay = () => toDay(new Date());
+const readHour = () => new Date().getHours();
+
+export const useToday = (): string => useClock(readDay);
+export const useHour = (): number => useClock(readHour);
 
 /** Built-in exercises together with the user's own exercises and targets. */
 export const readLibrary = shareRead(async (repo: Repo) => {
