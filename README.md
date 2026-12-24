@@ -78,6 +78,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, a car ride, refused or withdrawn permission, deleting routes | The same |
+| `node e2e/run.js` | The page of one finished run without internet: route, charts, a new name, the shared picture without its first and last 200 m, deleting | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |

@@ -21,8 +21,9 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.1: the 
 | The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it |
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
-| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
+| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
+| Sharing a picture | A picture of a run or skate with its name, day, distance, time, pace and the line of the route. The first and last 200 metres of every recording are cut out before anything is drawn. A run of 400 metres or less is shared without a route. No streets and no time of day |
 | Honest recording | A car or train ride during a run isn't counted, neither its distance nor its time. The app says so when the signal is gone, when location is turned off, or when its permission is taken away |
 | Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
@@ -45,6 +46,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.1: the 
 | A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
 | A run after closing the app | Start a run, swipe the app away, walk on for a few minutes, open it again. The run should still be recording. Some phones (Xiaomi, Oppo, Vivo and others) stop apps to save battery. Then MOTION says when it stopped |
 | The map | It should follow you, and look right in light and dark |
+| Sharing a picture | Open a finished run, then "Share as image", then "Share". The list of apps should open with a complete picture in the same letters as on the page |
 
 The camera check does not count reps.
 
@@ -76,6 +78,8 @@ The camera check does not count reps.
 - When GPS has no signal, the route is a straight line there. The app says so and for how long.
 - Sprints and intervals can't be recorded with GPS yet. They are too short for it, so you save them by hand.
 - The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
+- A shared picture hides the first and last 200 metres of the way. If you pass your home in the middle of a run, that part still shows.
+- The height chart compares every place with your start, because Android and iPhone don't count height from the same level.
 - The browser version records only while the page is open, and has no map.
 - The hold timer needs the app to stay open.
 - A very slow car ride in heavy traffic can still look like running. You can correct or delete the run afterwards.
