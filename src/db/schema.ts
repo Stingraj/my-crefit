@@ -67,6 +67,14 @@ export const RUNNING = `
   CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
   `;
 
+/** Exercises made of other exercises, and the national and world records a user typed in. */
+export const COMBOS = `
+  ALTER TABLE exercises ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE exercises ADD COLUMN style TEXT;
+  CREATE TABLE official_records (${synced}, title TEXT NOT NULL, scope TEXT NOT NULL, organisation TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, step_id TEXT,
+    unit TEXT NOT NULL, value REAL NOT NULL, lower_wins INTEGER NOT NULL DEFAULT 0, beat REAL, day TEXT, note TEXT NOT NULL DEFAULT '', ready TEXT NOT NULL DEFAULT '[]');
+  `;
+
 /** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
 type Migration = string | Record<string, string>;
 
@@ -122,6 +130,7 @@ const MIGRATIONS: Migration[] = [
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
   { shoes: RUNNING },
+  { official_records: COMBOS },
 ];
 
 /** Tables that sync, parents before children. */
@@ -137,7 +146,7 @@ export const SYNCED = {
   meal_logs: { json: [], bool: [] },
   weight_logs: { json: [], bool: [] },
   chat_messages: { json: ['card'], bool: [] },
-  exercises: { json: ['rule', 'loads'], bool: ['is_skill', 'per_side', 'weighted'] },
+  exercises: { json: ['rule', 'loads', 'parts'], bool: ['is_skill', 'per_side', 'weighted'] },
   skill_goals: { json: ['rule'], bool: [] },
   workouts: { json: ['plan'], bool: [] },
   notes: { json: [], bool: [] },
@@ -145,6 +154,7 @@ export const SYNCED = {
   distance_goals: { json: [], bool: [] },
   run_challenges: { json: [], bool: [] },
   outings: { json: ['splits', 'efforts'], bool: [] },
+  official_records: { json: ['ready'], bool: ['lower_wins'] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;

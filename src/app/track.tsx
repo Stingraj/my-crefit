@@ -8,7 +8,7 @@ import { Hero } from '@/components/Hero';
 import { Figure } from '@/components/Outdoor';
 import { HealthNote } from '@/components/HealthNote';
 import { Notice, Waiting } from '@/components/State';
-import type { Exercise } from '@/content/library';
+import { areasOf, type Exercise } from '@/content/library';
 import { getRepo, useRepo, type Track } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space } from '@/design/tokens';
@@ -199,7 +199,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
   };
 
   if (picking) {
-    return <ExercisePicker library={library} title="Which trick?" only={(e) => e.category === 'skating' && e.measure === 'attempts'} onClose={() => setPicking(false)} onPick={(e) => { setChosen(e.id); setPicking(false); }} />;
+    return <ExercisePicker library={library} title="Which trick?" only={(e) => (e.category === 'skating' || (e.category === 'combos' && areasOf(e).includes('skateboard'))) && e.measure === 'attempts'} onClose={() => setPicking(false)} onPick={(e) => { setChosen(e.id); setPicking(false); }} />;
   }
   const last = trace.points.at(-1);
   const notice = track.stopped_at && !on ? `Recording stopped at ${time(track.stopped_at)}, because your phone closed MOTION. Resume to go on, or finish.`

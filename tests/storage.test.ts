@@ -12,6 +12,8 @@ import { sessionMinutes, sessionReview } from '@/domain/today';
 
 import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
 
+/** The version of the phone's database that came before combos. */
+const MIGRATED_BEFORE_COMBOS = 5;
 const plan = [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }];
 
 describe('storage on the phone', () => {
@@ -517,5 +519,46 @@ describe('running', () => {
     await phone.repo.startRunPlan('10k', [1, 3, 6], 6);
     const { plans } = await phone.repo.running();
     expect(planState(plans[0]!, runsOf(await phone.repo.sets(), STANDARD), '2026-03-04').runs.some((r) => r.doneOn === '2026-03-04')).toBe(true);
+  });
+});
+
+describe('combos and official records', () => {
+  const combo = { title: 'Skate, then squat', category: 'combos' as const, measure: 'attempts' as const, level: 1 as const, rule: { sets: 1, tries: 5, amount: 3, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: [], how: '', parts: ['sk8-cruise', 'legs-1'], style: 'row' as const };
+  const record = { title: 'Longest skate while juggling', scope: 'national' as const, organisation: 'Example Book', status: 'goal' as const, step_id: 'combo-skate-juggle', unit: 'seconds' as const, value: 120.5, lower_wins: false, beat: null, day: '2026-04-01', note: '', ready: [] };
+
+  it('keeps the parts of a combo, and leaves other exercises without any', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.saveExercise(null, combo);
+    const { parts: _parts, style: _style, ...plain } = combo;
+    await repo.saveExercise(null, { ...plain, title: 'Plain', category: 'skating' });
+    expect(await repo.ownExercises()).toMatchObject([{ id, parts: ['sk8-cruise', 'legs-1'], style: 'row' }, { title: 'Plain', parts: [], style: null }]);
+  });
+
+  it('saves, changes and removes an official record, and marks it for upload', async () => {
+    const { repo, db } = await openTestDb();
+    const id = await repo.saveOfficialRecord(null, record);
+    expect(await repo.officialRecords()).toMatchObject([{ id, ...record }]);
+    await db.run('UPDATE official_records SET dirty = 0', []);
+    await repo.saveOfficialRecord(id, { status: 'held', value: 131, beat: 120.5, ready: ['video'] });
+    expect(await repo.officialRecords()).toMatchObject([{ title: record.title, status: 'held', value: 131, beat: 120.5, ready: ['video'], lower_wins: false }]);
+    expect(await db.all('SELECT dirty FROM official_records', [])).toEqual([{ dirty: 1 }]);
+    await repo.deleteOfficialRecord(id);
+    expect(await repo.officialRecords()).toEqual([]);
+  });
+
+  it('are in the export and gone after a wipe', async () => {
+    const { repo, db } = await openTestDb();
+    await repo.saveOfficialRecord(null, record);
+    expect((await repo.exportAll() as unknown as Record<string, unknown[]>).official_records).toMatchObject([{ title: record.title }]);
+    await repo.wipe();
+    expect(await db.all('SELECT id FROM official_records', [])).toEqual([]);
+  });
+
+  it('arrive on a phone that already had exercises', async () => {
+    const { db, repo } = await openTestDb(':memory:', MIGRATED_BEFORE_COMBOS);
+    await db.run("INSERT INTO exercises (id, created_at, updated_at, title, category, measure, level, rule, loads, how) VALUES ('old', '2026-01-01', '2026-01-01', 'Old trick', 'skating', 'attempts', 1, '{\"sets\":1,\"tries\":5,\"amount\":3,\"days\":3}', '[]', '')", []);
+    await migrate(db);
+    expect(await repo.ownExercises()).toMatchObject([{ id: 'old', parts: [], style: null }]);
+    expect(await repo.officialRecords()).toEqual([]);
   });
 });
