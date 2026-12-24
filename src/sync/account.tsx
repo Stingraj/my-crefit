@@ -6,6 +6,7 @@ import { getRepo } from '@/db';
 import { openDb } from '@/db/client';
 import { notifyChange, onChange } from '@/db/live';
 import { getSetting, loadSettings, setSetting } from '@/db/settings';
+import { discardRecording } from '@/lib/recording';
 import { removeAllVideoFiles } from '@/lib/videos';
 
 import { syncOnce, unsyncedRows, type Cursors } from './engine';
@@ -110,6 +111,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const wipe = async () => {
       const appearance = getSetting('appearance', 'system');
       const db = await openDb();
+      await discardRecording(); // Stops measuring as well.
       await removeAllVideoFiles();
       await (await getRepo()).wipe();
       await loadSettings(db);
@@ -142,6 +144,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       async signOut({ removeData }) {
         if (removeData) {
+          if (await (await getRepo()).track()) return 'You’re still recording a run or skate. Finish it first, so it isn’t lost.';
           await syncNow();
           if (await unsyncedRows(await openDb())) return 'Some training isn’t uploaded yet. Connect to the internet and try again, or keep the data on this phone.';
         }

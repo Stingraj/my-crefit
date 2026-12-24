@@ -21,7 +21,7 @@ npm install
 npm run web
 ```
 
-The browser version is good for looking around. The camera and GPS checks only run in the phone app, which needs a build (Expo Go can't run it, because the app contains its own camera code):
+The browser version is good for looking around. It can record a run only while the page is open, and it draws the route without a map. The camera, the map and recording with a locked screen need the phone app, which needs a build (Expo Go can't run it, because the app contains its own camera and map code):
 
 ```bash
 npm run android
@@ -67,14 +67,15 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm run typecheck` | Types | |
-| `npm test` | Levels, coach rules, dates, storage and sync | |
+| `npm test` | Levels, coach rules, GPS maths, recording, dates, storage and sync | |
 | `npm run test:db` | That one person can't read or change another's data, and that strangers and blocked people can't see shared sessions | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
-| `node e2e/account.js` | No internet, password reset, logging a run | The same, with local Supabase connected |
+| `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, refused permission, deleting routes | The same |
+| `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
 | `node e2e/friends.js` | Four people: following, sharing, kudos, comments, the week, reports, blocking | The same, with local Supabase connected |
 
-For the browser checks, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
+For the last two, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are
 
@@ -88,7 +89,14 @@ For the browser checks, `.env.local` points to the local Supabase; `npx supabase
 | `src/db` | Storage on the phone |
 | `src/sync` | Accounts and the copy in Supabase |
 | `src/social` | Friends: what the screens ask the server |
-| `src/device` | The camera and GPS checks |
+| `src/device` | Location, and the camera and GPS checks |
+| `src/map` | The map. Only `RouteMap.tsx` knows the map service, so it can be replaced there |
 | `supabase/migrations` | The database and its access rules |
+
+## Map
+
+The phone app draws maps with MapLibre and loads them from OpenFreeMap, which uses OpenStreetMap data. It is free, also for commercial apps, and needs no key, but nobody promises that it is always online. Without it, the app shows the route as a plain line and recording works the same. The credit on the map must stay visible.
+
+## Fonts
 
 The Anek typeface is used under the SIL Open Font License (`assets/fonts/OFL.txt`).

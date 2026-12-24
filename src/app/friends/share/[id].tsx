@@ -37,7 +37,7 @@ export default function ShareScreen() {
         Everyone you have approved, or approve later, can see it until you stop sharing.
       </Text>
       <Section title="They see this"><ActivityBody activity={preview} today={today} /></Section>
-      <Section title="They never see this"><Text tone="soft" style={{ marginBottom: space.l }}>Your notes, how it felt, pain, the time of day and where you were.</Text></Section>
+      <Section title="They never see this"><Text tone="soft" style={{ marginBottom: space.l }}>Your route or where you were, the time of day, your notes, pain and how it felt.</Text></Section>
     </Screen>
   );
 }

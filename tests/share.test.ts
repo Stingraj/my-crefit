@@ -6,10 +6,10 @@ import { syncOnce, type Remote } from '@/sync/engine';
 
 import { EMPTY_SET, openTestDb } from './support/db';
 
-/** Everything this phone uploaded, as text. */
-let sent = '';
-const server: Remote = { push: async (table, rows) => { sent += JSON.stringify({ table, rows }); }, pull: async () => [] };
-beforeEach(() => { sent = ''; });
+/** Everything this phone uploaded. */
+let sent: { table: string; rows: Record<string, unknown>[] }[] = [];
+const server: Remote = { push: async (table, rows) => { sent.push({ table, rows }); }, pull: async () => [] };
+beforeEach(() => { sent = []; });
 
 /** A phone with an earlier session of 10 push-ups, and one of 12, 12 and 9 to share. */
 async function trained() {
@@ -95,14 +95,21 @@ describe('sharing on the phone', () => {
     expect(await repo.shareState(id)).toBe('stopping');
   });
 
-  it('never uploads a position the phone recorded', async () => {
-    const { db, repo, id, sync } = await trained();
-    // The GPS check under Profile is the only thing that records positions so far.
+  it('shares a GPS run without sending a single position, not even the start or the end', async () => {
+    const { db, repo, clock, sync } = await trained();
     await db.run('INSERT INTO gps_check_points (recorded_at, latitude, longitude, accuracy, in_background) VALUES (?, ?, ?, ?, ?)', [Date.now(), 17.385044, 78.486671, 5, 0]);
-    await shareSession(repo, id);
+    const start = clock.now.getTime();
+    await repo.startTrack('run', 'run-easy');
+    await repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
+    clock.now = new Date(start + 400_000);
+    const run = await repo.finishTrack('Easy run', true);
+    expect(Object.keys(await repo.shapes())).toHaveLength(1); // The phone did keep the route.
+    await shareSession(repo, run);
     await sync();
-    expect(sent).toContain('activity_shares');
-    expect(sent).not.toMatch(/gps|latitude|longitude|17\.38|78\.48/i);
+    const { table, rows } = sent.find((s) => s.table === 'activity_shares')!;
+    expect({ table, rows }).toMatchObject({ rows: [{ id: run, title: 'Easy run', results: [{ title: 'Easy run', detail: expect.stringContaining('1.2 km'), best: false }] }] });
+    expect(Object.keys(rows[0]!).sort()).toEqual(['created_at', 'day', 'deleted_at', 'id', 'minutes', 'results', 'title', 'updated_at']);
+    expect(JSON.stringify(sent)).not.toMatch(/gps|latitude|longitude|17\.38|17\.39|78\.48/i);
   });
 
   it('refuses a session that isn’t finished or doesn’t exist', async () => {

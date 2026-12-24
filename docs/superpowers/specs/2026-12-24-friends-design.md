@@ -33,7 +33,7 @@ Training with people you know keeps you going. The feature must never cost priva
 
 ## Location
 
-There is no GPS route in the app yet. A shared activity has no place for a location: the server accepts only the fields above and refuses anything else. When routes arrive in Phase 3, the phone cuts at least 200 metres around the start and the end before a route is sent, wherever the route passes that area, and exact positions stay on the phone.
+GPS routes stay on the phone. A shared run has its distance, time and pace, but no route, so there is no start or end to give away. A shared activity has no place for a location: the server accepts only the fields above and refuses anything else. If routes are ever shared, the phone must first cut at least 200 metres around the start and the end, wherever the route passes that area.
 
 ## Approaches
 

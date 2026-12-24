@@ -60,6 +60,24 @@ const MIGRATIONS: string[] = [
   CREATE INDEX videos_step ON videos(step_id, created_at);
   `,
   `
+  -- What a GPS run or skate adds up to. It has the same id as its set in training_sets, and it contains no places.
+  CREATE TABLE outings (${synced},
+    session_id TEXT NOT NULL REFERENCES training_sessions(id), kind TEXT NOT NULL, metres INTEGER NOT NULL, seconds INTEGER NOT NULL,
+    climb INTEGER, top_speed REAL, splits TEXT NOT NULL DEFAULT '[]', efforts TEXT NOT NULL DEFAULT '{}', lost_seconds INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX outings_session ON outings(session_id);
+
+  -- Where someone was stays on this phone. None of the tables below are ever synced.
+  -- A track is a run or skate that is being recorded. It becomes a session when it is finished.
+  CREATE TABLE tracks (id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL, step_id TEXT NOT NULL, session_id TEXT, started_at INTEGER NOT NULL, stopped_at INTEGER);
+  CREATE TABLE track_legs (track_id TEXT NOT NULL, leg INTEGER NOT NULL, started_at INTEGER NOT NULL, ended_at INTEGER, PRIMARY KEY (track_id, leg));
+  CREATE TABLE track_points (id INTEGER PRIMARY KEY AUTOINCREMENT, track_id TEXT NOT NULL, leg INTEGER NOT NULL, at INTEGER NOT NULL,
+    latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL, altitude REAL, altitude_accuracy REAL, speed REAL);
+  CREATE INDEX track_points_track ON track_points(track_id, id);
+  CREATE TABLE track_tries (id INTEGER PRIMARY KEY AUTOINCREMENT, track_id TEXT NOT NULL, step_id TEXT NOT NULL, clean INTEGER NOT NULL);
+  -- Finished routes, by the id of their set. The shape is a small drawing for lists.
+  CREATE TABLE routes (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, points TEXT NOT NULL, shape TEXT NOT NULL);
+  `,
+  `
   -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
   CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
   `,
@@ -78,6 +96,7 @@ export const SYNCED = {
   skill_goals: { json: ['rule'], bool: [] },
   workouts: { json: ['plan'], bool: [] },
   notes: { json: [], bool: [] },
+  outings: { json: ['splits', 'efforts'], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;

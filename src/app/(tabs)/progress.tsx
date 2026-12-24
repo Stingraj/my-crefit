@@ -117,6 +117,7 @@ function Trends({ history }: { history: History }) {
     { title: 'Running', now: km(now.runMetres), then: km(then.runMetres), show: now.runMetres + then.runMetres > 0 },
     { title: 'Running pace', now: now.pace ? formatPace(now.pace) : 'No timed run', then: then.pace ? formatPace(then.pace) : 'no timed run', show: !!(now.pace || then.pace) },
     { title: 'Skate sessions', now: String(now.skates), then: String(then.skates), show: now.skates + then.skates > 0 },
+    { title: 'Skated', now: km(now.skateMetres), then: km(then.skateMetres), show: now.skateMetres + then.skateMetres > 0 },
     { title: 'Clean tries', now: rate(now), then: rate(then), show: now.tries + then.tries > 0 },
   ].filter((l) => l.show);
   const sessionsOnly = { sessions: history.sessions, sets: history.sets, library: history.library };

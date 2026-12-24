@@ -1,8 +1,8 @@
 # Status
 
-Phase 2 of 7, plus Friends, 24 December 2026. Version 0.2.0.
+Phase 3 of 7, plus Friends, 24 December 2026. Version 0.3.0.
 
-"Works" means it was used in a browser by an automated walk-through and is covered by tests. **Nothing has run on a real phone yet.**
+"Works" means it was used in a browser by an automated walk-through and is covered by tests. For runs and skates, the walk-through used a simulated GPS signal. **Nothing has been confirmed on a real phone yet.**
 
 ## Works
 
@@ -10,7 +10,7 @@ Phase 2 of 7, plus Friends, 24 December 2026. Version 0.2.0.
 |---|---|
 | Setup | Seven short questions: name, goals, experience, time, equipment, food, pain and health |
 | Body Check | Eleven tests with a timer, by hand. Gives a level in eight areas and your two weakest links, and compares left and right |
-| Today | The week, one coach message, today's session, quick logging of a run or skate, water |
+| Today | The week, one coach message, today's session, quick start for a run or skate, water |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. It is not an AI yet |
 | Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues, "something hurts". Add an exercise on the way. Continue after closing the app |
 | Exercise library | Eight categories. Every exercise has a lesson, a target and its own record. You can create your own |
@@ -19,7 +19,11 @@ Phase 2 of 7, plus Friends, 24 December 2026. Version 0.2.0.
 | The Path | Ten ladders with 50 steps, each with a lesson. A step counts only when your sessions prove it |
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
-| Progress | Training time by week, month and year next to the same stretch before, running distance and pace, clean tries, what got better, levels, best results |
+| Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
+| Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
+| Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
+| Location privacy | The app explains itself before it asks. Routes are never uploaded. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
+| Progress | Training time by week, month and year next to the same stretch before, running distance and pace, distance skated, clean tries, what got better, levels, best results |
 | Food | Water only |
 | Profile | Change every answer, light or dark look, export or delete your data |
 | Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block and report |
@@ -33,15 +37,16 @@ Phase 2 of 7, plus Friends, 24 December 2026. Version 0.2.0.
 | Android app | Install the test build on a phone |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
-| GPS with a locked screen | Same page. "Recorded with the app hidden" must go up while the phone is locked |
+| A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
+| A run after closing the app | Start a run, swipe the app away, walk on for a few minutes, open it again. The run should still be recording. Some phones (Xiaomi, Oppo, Vivo and others) stop apps to save battery. Then MOTION says when it stopped |
+| The map | It should follow you, and look right in light and dark |
 
-The camera check does not count reps. The GPS check does not save a run.
+The camera check does not count reps.
 
 ## Not built yet
 
 | Phase | What |
 |---|---|
-| 3 | GPS runs and skate sessions with map, pace and history |
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Indian food database, meals for your budget, calories and protein |
 | 6 | 75 Hard and other challenges, achievements, the figure's accessories, reminders |
@@ -61,10 +66,14 @@ The camera check does not count reps. The GPS check does not save a run.
 
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
-- Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup.
-- Skate sessions count tries and time. Speed, distance and route come with GPS in Phase 3.
+- Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup. The same is true for routes, except that the data export does include them.
+- Phone GPS is a few metres off all the time. The app leaves out bad positions and standing still, but tall buildings and trees can still make a distance a few percent wrong. Climb is rougher still.
+- When GPS has no signal, the route is a straight line there. The app says so and for how long.
+- Sprints and intervals can't be recorded with GPS yet. They are too short for it, so you save them by hand.
+- The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
+- The browser version records only while the page is open, and has no map.
+- The hold timer needs the app to stay open.
 - Friends needs the internet. Sharing without internet waits, and the session says so.
 - Friends has no notifications. Today shows how many people wait for your answer.
 - Someone you blocked can make a new account. It still can't see anything until you approve it.
-- A shared session has no location. The positions from the GPS check stay on the phone.
-- The timer needs the app to stay open. If the phone closes the app during a long run, type the time in by hand.
+- A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.

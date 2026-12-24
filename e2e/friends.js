@@ -3,7 +3,7 @@
  * Needs the app (`npm run web`) connected to a local Supabase (`npx supabase start`).
  * node e2e/friends.js [folder for screenshots]
  */
-const { URL, ok, run, phone, onboard } = require('./phone');
+const { URL, ok, run, phone, onboard, fakeGps } = require('./phone');
 
 const stamp = Date.now().toString(36);
 
@@ -14,6 +14,7 @@ async function join(browser, name, options) {
   p.page.on('dialog', (d) => { p.asked.push(d.message()); void d.accept(); });
   p.sent = [];
   p.page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/rest/')) p.sent.push(`${r.url()} ${r.postData() ?? ''}`); });
+  if (name === 'Asha') { await p.page.clock.install(); await p.page.addInitScript(fakeGps); } // Asha goes for a run.
   p.username = `${name.toLowerCase()}_${stamp}`;
   p.friends = async (view) => { await p.page.goto(`${URL}/friends${view ? `?view=${view}` : ''}`); await p.see('This week'); };
   await p.page.goto(URL); await p.see('Train your body. Master your skills.', 60000);
@@ -54,8 +55,11 @@ run(async (browser) => {
   ok(await asha.see('Your followers'), 'both requests are approved'); await asha.shot('66-people');
 
   // Private until shared
-  await asha.page.goto(URL); await asha.tap('Log a run');
-  await asha.fill('minutes', 22); await asha.fill('distance', 2.9); await asha.tap('Save this run'); await asha.see('22 minutes, 2.9 km'); await asha.tap('Finish session');
+  await asha.page.goto(URL); await asha.tap('Start a run'); await asha.tap('Allow location'); await asha.see(/GPS is ready/); await asha.tap('Easy run', 'radio');
+  await asha.tap('Start run'); await asha.page.getByRole('button', { name: 'Pause', exact: true }).filter({ visible: true }).waitFor();
+  await asha.page.evaluate(() => { window.gps.speed = 2.9; });
+  await asha.page.clock.fastForward(600_000); await asha.page.waitForTimeout(2500);
+  await asha.tap('Pause'); await asha.tap('Finish run'); await asha.see('Run saved');
   ok(await asha.see('Only you can see this session.'), 'a new session is private'); await asha.shot('67-private', true);
   const session = asha.page.url().split('/').pop();
   await asha.page.waitForTimeout(4500); // Long enough for the session itself to sync.
@@ -64,13 +68,15 @@ run(async (browser) => {
   ok(await asha.see('You have 2 followers.') && await asha.see('They see this'), 'sharing shows who sees what first'); await asha.shot('68-preview');
   await asha.tap('Share with followers');
   ok(await asha.see('Your followers can see the title, day, minutes and results of this session.', 15000), 'the session is shared'); await asha.shot('69-shared', true);
+  ok(await asha.page.getByLabel(/^Map of your run/).count() > 0, 'the phone itself does have the route');
+  ok(!asha.sent.some((r) => /latitude|longitude|17\.4[12]|78\.4[12]/.test(r)), 'no position left the phone, so no start or end point');
   const shares = asha.sent.filter((r) => r.includes('activity_shares'));
-  ok(shares.length > 0 && shares.every((r) => !/latitude|longitude|started_at|finished_at|feeling/.test(r)), 'what was sent has no location, clock time or feeling');
+  ok(shares.length > 0 && shares.every((r) => !/started_at|finished_at|feeling/.test(r)), 'the shared copy has no clock time or feeling');
 
   // The feed, kudos and comments
-  await ravi.friends(); ok(await ravi.see(/Today, 22 minutes/), 'a follower sees the session'); await ravi.shot('70-feed');
+  await ravi.friends(); ok(await ravi.see(/Today, 1\d minutes/), 'a follower sees the session'); await ravi.shot('70-feed');
   await ravi.tap('Give kudos, 0 so far'); ok(await ravi.see('1 kudos'), 'kudos count');
-  await ravi.page.reload(); await ravi.see(/Today, 22 minutes/); ok(await ravi.see('1 kudos'), 'kudos are saved');
+  await ravi.page.reload(); await ravi.see(/Today, 1\d minutes/); ok(await ravi.see('1 kudos'), 'kudos are saved');
   await ravi.tap(/^0 comments/); await ravi.see('Comments'); await ravi.fill('Write a comment', 'Strong run!'); await ravi.tap('Send comment');
   ok(await ravi.see('Strong run!'), 'a comment appears'); await ravi.shot('71-activity', true);
   await meera.page.goto(`${URL}/friends/activity/${session}`); await meera.see('Strong run!'); await meera.fill('Write a comment', 'Well done'); await meera.tap('Send comment');
@@ -79,7 +85,7 @@ run(async (browser) => {
   ok(await stranger.see('This session isn’t shared with you.'), 'a stranger with the link sees nothing'); await stranger.shot('72-stranger-dark');
 
   // The week
-  await ravi.friends('week'); ok(await ravi.see('1 day, 22 minutes') && await ravi.see('0 days, 0 minutes'), 'the week ranks shared training'); await ravi.shot('73-week');
+  await ravi.friends('week'); ok(await ravi.see(/^1 day, 1\d minutes/) && await ravi.see('0 days, 0 minutes'), 'the week ranks shared training'); await ravi.shot('73-week');
 
   // Report, delete a comment
   await asha.page.goto(`${URL}/friends/activity/${session}`); await asha.see('Well done'); await asha.shot('74-own-activity', true);
@@ -91,7 +97,7 @@ run(async (browser) => {
   // Without internet
   await meera.friends(); await meera.context.setOffline(true); await meera.tap('This week', 'radio');
   ok(await meera.see(/Friends need the internet/, 15000), 'Friends says when there is no internet'); await meera.shot('77-offline');
-  await meera.context.setOffline(false); await meera.tap('Try again'); ok(await meera.see('1 day, 22 minutes'), 'it works again with internet');
+  await meera.context.setOffline(false); await meera.tap('Try again'); ok(await meera.see(/^1 day, 1\d minutes/), 'it works again with internet');
 
   // Blocking
   await asha.page.goto(`${URL}/friends/person/${ravi.username}`); await asha.see(/follows you/); await asha.shot('78-person');
@@ -99,8 +105,8 @@ run(async (browser) => {
   await ravi.friends(); ok(await ravi.see('Nothing shared yet'), 'the blocked person sees nothing in the feed');
   await ravi.page.goto(`${URL}/friends/activity/${session}`); ok(await ravi.see('This session isn’t shared with you.'), 'nor with the link');
   await ravi.page.goto(`${URL}/friends/person/${asha.username}`); ok(await ravi.see('Nobody has this username.'), 'nor by username');
-  await ravi.friends('week'); await ravi.see('0 days, 0 minutes'); ok(!await ravi.see('1 day, 22 minutes', 1500), 'nor in the week');
-  await meera.friends(); ok(await meera.see(/Today, 22 minutes/), 'the other follower still sees it');
+  await ravi.friends('week'); await ravi.see('0 days, 0 minutes'); ok(!await ravi.see(/^1 day, 1\d minutes/, 1500), 'nor in the week');
+  await meera.friends(); ok(await meera.see(/Today, 1\d minutes/), 'the other follower still sees it');
 
   // A new username
   const renamed = `a_${stamp}`;

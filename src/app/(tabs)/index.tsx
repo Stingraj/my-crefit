@@ -4,12 +4,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { MoveName } from '@/athlete/moves';
 import { Waiting } from '@/components/State';
 import { WeekLine } from '@/components/WeekLine';
-import type { LadderId } from '@/content/path';
 import { getRepo, useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Icon, IconButton, Screen, Stroke, Text } from '@/design/ui';
 import { weekOf, weekStreak } from '@/domain/dates';
-import { allProgress, decide, planItem, trainedDays } from '@/domain/today';
+import { WORDS } from '@/domain/outings';
+import { decide, trainedDays } from '@/domain/today';
 import { formatAmount } from '@/domain/evidence';
 import { useHistory } from '@/lib/history';
 import { useServer, useSocial } from '@/social/useSocial';
@@ -33,6 +33,7 @@ function FriendsButton() {
 export default function Today() {
   const { data: history, error, retry } = useHistory();
   const { data: open } = useRepo((repo) => repo.openSession(), history?.today);
+  const { data: track } = useRepo((repo) => repo.track(), history?.today);
   const { data: water } = useRepo((repo) => repo.water(history?.today ?? ''), history?.today);
   if (!history) return <Waiting error={error} retry={retry} />;
 
@@ -44,14 +45,9 @@ export default function Today() {
   const first = advice.plan[0] && library.find(advice.plan[0].step_id);
   const move: MoveName = advice.kind === 'done' ? 'celebrate' : first ? first.move : 'stand';
 
-  const start = async (title: string, plan = advice.plan) => {
-    const id = await (await getRepo()).startSession(title, plan);
+  const start = async () => {
+    const id = await (await getRepo()).startSession(advice.title, advice.plan);
     router.push(`/session/${id}`);
-  };
-  const practise = (id: LadderId) => {
-    const progress = allProgress(history)[id];
-    const step = library.find(progress.ladder.steps[progress.current].id)!;
-    void start(step.title, [planItem(step)]);
   };
 
   return (
@@ -88,13 +84,16 @@ export default function Today() {
       ) : null}
 
       <View style={{ marginTop: space.l, gap: space.xs }}>
-        {open ? <Button title="Continue your session" onPress={() => router.push(`/session/${open.id}`)} />
+        {track ? <Button title={`Back to your ${WORDS[track.kind].one}`} onPress={() => router.push('/track')} />
+          : open ? <Button title="Continue your session" onPress={() => router.push(`/session/${open.id}`)} />
           : advice.kind === 'check' ? <Button title="Start the Body Check" onPress={() => router.push('/body-check')} />
-            : advice.plan.length ? <Button title={`Start session, about ${advice.minutes} minutes`} onPress={() => void start(advice.title)} /> : null}
-        <View style={styles.quick}>
-          <Button kind="quiet" style={{ flex: 1 }} title="Log a run" onPress={() => practise('engine')} />
-          {profile.equipment.includes('skateboard') ? <Button kind="quiet" style={{ flex: 1 }} title="Log a skate" onPress={() => practise('skateboard')} /> : null}
-        </View>
+            : advice.plan.length ? <Button title={`Start session, about ${advice.minutes} minutes`} onPress={() => void start()} /> : null}
+        {track ? null : (
+          <View style={styles.quick}>
+            <Button kind="quiet" style={{ flex: 1 }} title="Start a run" onPress={() => router.push('/track?kind=run')} />
+            {profile.equipment.includes('skateboard') ? <Button kind="quiet" style={{ flex: 1 }} title="Start a skate" onPress={() => router.push('/track?kind=skate')} /> : null}
+          </View>
+        )}
       </View>
 
       <View style={styles.water}>

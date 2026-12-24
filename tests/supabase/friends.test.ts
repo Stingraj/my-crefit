@@ -33,7 +33,9 @@ async function train(who: Member, day = '2026-03-04') {
   const id = crypto.randomUUID();
   const session = { id, ...stamp(), day, title: 'Push day', started_at: `${day}T06:41:07Z`, finished_at: `${day}T07:23:11Z`, feeling: 'hard' };
   expect((await who.client.from('training_sessions').insert(session)).error).toBeNull();
-  expect((await who.client.from('training_sets').insert({ id: crypto.randomUUID(), ...stamp(), session_id: id, step_id: 'push-2', position: 0, day, reps: 12 })).error).toBeNull();
+  const set = crypto.randomUUID();
+  expect((await who.client.from('training_sets').insert({ id: set, ...stamp(), session_id: id, step_id: 'push-2', position: 0, day, reps: 12 })).error).toBeNull();
+  expect((await who.client.from('outings').insert({ id: set, ...stamp(), session_id: id, kind: 'run', metres: 1200, seconds: 400 })).error).toBeNull();
   return id;
 }
 const share = (who: Member, id: string, more: Record<string, unknown> = {}) =>
@@ -60,6 +62,7 @@ async function waysToSee(client: SupabaseClient, viewer: string, owner: string, 
     'in the private share': () => rows(client.from('activity_shares').select('*').eq('id', activity)),
     'in the private session': () => rows(client.from('training_sessions').select('*').eq('id', activity)),
     'in the private sets': () => rows(client.from('training_sets').select('*').eq('session_id', activity)),
+    'in the private run': () => rows(client.from('outings').select('*').eq('session_id', activity)),
     'in the feed': async () => (await social.feed().catch(() => [])).some((a) => a.user_id === owner),
     'on its page': async () => !!(await social.activity(activity).catch(() => null)),
     'on the leaderboard': async () => (await social.leaderboard('2026-03-04').catch(() => [])).some((r) => r.user_id === owner),

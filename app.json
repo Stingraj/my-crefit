@@ -3,7 +3,7 @@
     "name": "MOTION",
     "slug": "motion",
     "scheme": "motion",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,6 +16,7 @@
     },
     "android": {
       "package": "com.stingraj.motion",
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#1A2148",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -64,7 +65,8 @@
           "locationWhenInUsePermission": "MOTION uses your location to record the route, distance and pace of runs and skate sessions you start.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true,
-          "isAndroidBackgroundLocationEnabled": false
+          "isAndroidBackgroundLocationEnabled": false,
+          "androidForegroundServiceIcon": "./assets/notification-icon.png"
         }
       ],
       [
@@ -80,7 +82,8 @@
           "microphonePermission": "Practice videos you film include sound. They stay on your phone."
         }
       ],
-      "./plugins/withoutHeavyPoseModel"
+      "./plugins/withoutHeavyPoseModel",
+      "@maplibre/maplibre-react-native"
     ],
     "experiments": {
       "typedRoutes": true,
