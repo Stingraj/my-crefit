@@ -319,6 +319,21 @@ describe('what a shared activity contains', () => {
   });
 });
 
+describe('the feed', () => {
+  it('shows you and the people you follow, newest day first', async () => {
+    const [asha, ravi, stranger] = await members('Asha', 'Ravi', 'Stranger');
+    await connect(asha, ravi);
+    await trainAndShare(stranger, '2026-03-07');
+    const first = await trainAndShare(ravi, '2026-03-02');
+    const third = await trainAndShare(asha, '2026-03-06');
+    const second = await trainAndShare(ravi, '2026-03-05');
+    expect((await asha.social.feed()).map((a) => a.id)).toEqual([third, second, first]);
+    expect((await asha.social.feed({ count: 2 })).map((a) => a.id)).toEqual([third, second]);
+    expect((await asha.social.feed({ person: ravi.id })).map((a) => a.id)).toEqual([second, first]);
+    expect((await ravi.social.feed()).map((a) => a.id)).toEqual([second, first]);
+  });
+});
+
 describe('kudos and comments', () => {
   it('count one kudos per person, never on your own activity or in someone else’s name', async () => {
     const [asha, ravi, meera] = await members('Asha', 'Ravi', 'Meera');

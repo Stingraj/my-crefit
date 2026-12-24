@@ -56,7 +56,7 @@ export function Screen({ children, footer, scroll = true, inTabs, onBack, title,
       <View style={styles.column}>
         {header}
         {scroll ? (
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, { paddingTop: header ? space.s : space.l, paddingBottom: footer ? space.xl : bottom }]}>
             {body}
           </ScrollView>
@@ -101,24 +101,29 @@ const ICONS = {
   progress: 'M4 18l5-6 4 3 7-9',
   speaker: 'M4 10v4h3.500L12 18V6L7.500 10H4zM15.500 9.500a4 4 0 010 5M18 7a7.500 7.500 0 010 10',
   next: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7',
+  friends: 'M2.500 19c.7-3.500 3-5 6-5s5.300 1.500 6 5M8.500 11a3.300 3.300 0 100-6.600 3.300 3.300 0 000 6.600zM15.500 4.700a3.300 3.300 0 010 6M17.500 14.300c2.200.6 3.500 2.100 4 4.700',
+  heart: 'M12 19.500S4.500 15 4.500 9.700A4 4 0 0112 7.800a4 4 0 017.500 1.900C19.500 15 12 19.500 12 19.500z',
+  comment: 'M5.500 5h13A1.500 1.500 0 0120 6.500v8a1.500 1.500 0 01-1.500 1.500H11l-4.500 3.800V16h-1A1.500 1.500 0 014 14.500v-8A1.500 1.500 0 015.500 5z',
 } as const;
 export type IconName = keyof typeof ICONS;
 
-export function Icon({ name, size = 24, color, width = 2 }: { name: IconName; size?: number; color?: string; width?: number }) {
+export function Icon({ name, size = 24, color, width = 2, fill = 'none' }: { name: IconName; size?: number; color?: string; width?: number; fill?: string }) {
   const theme = useTheme();
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <Path d={ICONS[name]} stroke={color ?? theme.ink} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d={ICONS[name]} fill={fill} stroke={color ?? theme.ink} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
 
-export function IconButton({ icon, label, onPress, filled }: { icon: IconName; label: string; onPress: () => void; filled?: boolean }) {
+/** `badge` is a number of things that wait. Say it in the label too. */
+export function IconButton({ icon, label, onPress, filled, badge }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; badge?: number }) {
   const theme = useTheme();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={6} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => [styles.icon, filled && { backgroundColor: theme.fill }, pressed && { opacity: 0.6 }]}>
       <Icon name={icon} />
+      {badge ? <View style={[styles.badge, { backgroundColor: theme.accent }]}><Text kind="small" maxFontSizeMultiplier={1} style={{ color: theme.onAccent, fontFamily: font.semibold }}>{badge > 9 ? '9+' : badge}</Text></View> : null}
     </Pressable>
   );
 }
@@ -242,6 +247,7 @@ const styles = StyleSheet.create({
   button: { minHeight: 56, borderRadius: 16, paddingHorizontal: space.xl, paddingVertical: space.m, justifyContent: 'center' },
   textButton: { minHeight: 48, paddingHorizontal: space.s },
   icon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -2, right: -2, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 64, paddingVertical: space.m },
   value: { textAlign: 'right', flexShrink: 0, maxWidth: '45%' },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },

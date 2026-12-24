@@ -1,6 +1,6 @@
 # Status
 
-Phase 2 of 7, 23 December 2026. Version 0.2.0.
+Phase 2 of 7, plus Friends, 24 December 2026. Version 0.2.0.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. **Nothing has run on a real phone yet.**
 
@@ -22,6 +22,8 @@ Phase 2 of 7, 23 December 2026. Version 0.2.0.
 | Progress | Training time by week, month and year next to the same stretch before, running distance and pace, clean tries, what got better, levels, best results |
 | Food | Water only |
 | Profile | Change every answer, light or dark look, export or delete your data |
+| Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block and report |
+| Sharing | Every session is private until you share it. You see exactly what followers get first: title, day, minutes and results. Stop at any time |
 | Account | Sign up, sign in, password reset, sync, second phone, delete account. Tested with a database on the development machine |
 
 ## Built, but only you can confirm it
@@ -49,7 +51,8 @@ The camera check does not count reps. The GPS check does not save a run.
 
 | What | Waiting for |
 |---|---|
-| Accounts in the phone app | A Supabase project in the cloud. Until then the phone app works as a guest |
+| Accounts and Friends in the phone app | A Supabase project in the cloud. Until then the phone app works as a guest |
+| Friends in a public release | Someone who reads reports and acts on them. Apple and Google ask for this in apps where people write to each other |
 | iPhone app | A Mac or a cloud build, and a paid Apple Developer account. The code is shared, but it has never been compiled for iPhone |
 | Store release | Your own signing key. The test build uses a development key |
 | "75 Hard" as a name in a public release | Permission from the owner of the trademark |
@@ -60,4 +63,8 @@ The camera check does not count reps. The GPS check does not save a run.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup.
 - Skate sessions count tries and time. Speed, distance and route come with GPS in Phase 3.
+- Friends needs the internet. Sharing without internet waits, and the session says so.
+- Friends has no notifications. Today shows how many people wait for your answer.
+- Someone you blocked can make a new account. It still can't see anything until you approve it.
+- A shared session has no location. The positions from the GPS check stay on the phone.
 - The timer needs the app to stay open. If the phone closes the app during a long run, type the time in by hand.

@@ -11,6 +11,8 @@ import { sessionMinutes, sessionReview } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
+import { ShareSection } from './friends/ShareSection';
+
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
 
 /** What one finished session changed, worked out from its saved sets. */
@@ -22,7 +24,7 @@ export function SessionReview({ session, sets, library }: { session: Session; se
   const fresh = session.day === today;
 
   const remove = async () => {
-    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them.', 'Delete')) return;
+    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them. If you shared it, followers can’t see it any more.', 'Delete')) return;
     await (await getRepo()).deleteSession(session.id);
     goBack();
   };
@@ -36,6 +38,7 @@ export function SessionReview({ session, sets, library }: { session: Session; se
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
+      <ShareSection id={session.id} />
       <Button kind="quiet" style={{ marginTop: space.xl }} title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
       <Button kind="danger" title="Delete this session" onPress={() => void remove()} />
     </Screen>

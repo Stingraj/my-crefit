@@ -92,11 +92,10 @@ export function createSocial(client: SupabaseClient, me: string) {
       return count ?? 0;
     },
 
-    /** You and the people you follow, or one person, newest day first. Pass the last activity to get older ones. */
-    async feed({ after, person }: { after?: Pick<Activity, 'day' | 'seq'>; person?: string } = {}): Promise<Activity[]> {
-      let query = activities().order('day', { ascending: false }).order('seq', { ascending: false }).limit(FEED_PAGE);
+    /** What you and the people you follow shared, or one person, newest day first. */
+    async feed({ person, count = FEED_PAGE }: { person?: string; count?: number } = {}): Promise<Activity[]> {
+      let query = activities().order('day', { ascending: false }).order('seq', { ascending: false }).limit(count);
       if (person) query = query.eq('user_id', person);
-      if (after) query = query.or(`day.lt.${after.day},and(day.eq.${after.day},seq.lt.${after.seq})`);
       return (await read<ActivityRow[]>(query)).map(toActivity);
     },
     async activity(id: string): Promise<Activity | null> {

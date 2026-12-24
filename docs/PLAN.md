@@ -195,7 +195,7 @@ Each phase ends with a runnable app and a short written status. Times are my own
 |---|---|---|---|
 | **1. Foundation** | Onboard, do a manual Body Check, see your levels, Today and profile, sign in | Data survives restart; one user cannot read another's data; **a test build proves camera pose and background GPS load on a phone** | ~40 min |
 | **2. Training and skills** | Log any workout, follow ladders, track tricks, see records, get rule-based coaching | Records recalculate correctly after edits and deletes; everything works in airplane mode | ~40 min |
-| **3. Outdoor** | Record runs and skate sessions with map, pace and history | Pause, resume, screen lock and app-kill all keep the session | ~25 min |
+| **3. Outdoor** | Record runs and skate sessions with map, pace and history | Pause, resume, screen lock and app-kill all keep the session; **a shared route never contains the exact start or end: the phone cuts at least 200 metres around both before sending, wherever the route passes there** | ~25 min |
 | **4. AI camera** | Counted push-ups and squats, timed planks, camera Body Check | Counting logic passes recorded tests; accuracy is measured on your phone and shown honestly | ~35 min |
 | **5. Food** | Plan Indian meals for ₹100 to ₹400 or custom, log food and water | Totals match ingredient sums; the budget is never silently exceeded | ~35 min |
 | **6. Challenges and character** | 75-day, 30-day, 7-day and custom challenges, achievements, reminders | Missed-day and restart rules pass date tests, including midnight and time zones | ~30 min |
@@ -217,7 +217,7 @@ After Phase 4 the camera also gets pull-ups and lunges.
 - **75 Hard:** the preset will follow the official rules exactly, including going back to Day 1 after a miss. The official page publicly confirms two 45-minute workouts, one outdoors, and the restart rule, but puts the full task list behind a sign-up, so I will show you the complete checklist to confirm before it is locked in. The name is a registered trademark, so for a public store release we need permission or a different name.
 - **Two workouts a day for 75 days is a lot.** The coach may suggest a walk or mobility as the second one, but it will not change the rules.
 - **Wearables:** through Apple Health and Health Connect only. No separate watch app.
-- **Not in this version:** social feed, payments, watch app.
+- **Not in this version:** payments, watch app. Friends (following, sharing, kudos, comments, a weekly leaderboard) was added after Phase 2, on request.
 
 ---
 

@@ -4,7 +4,7 @@ Train your body. Master your skills.
 
 MOTION is a training app for iPhone and Android. It finds your level with a short Body Check, gives you one session for today, teaches each exercise, and moves you up a ladder from Foundation to Elite when your own records show you are ready.
 
-Everything is saved on the phone first, so it works without internet and without an account. An account adds a private copy that follows you to another phone.
+Everything is saved on the phone first, so it works without internet and without an account. An account adds a private copy that follows you to another phone, and lets you follow friends. Every session stays private until you share it.
 
 - What works today, what doesn't yet, and what is blocked: [docs/STATUS.md](docs/STATUS.md)
 - The full plan, phase by phase: [docs/PLAN.md](docs/PLAN.md)
@@ -54,6 +54,12 @@ Without this step the app works as a guest and says that accounts aren't connect
 
 The publishable key is meant to be inside the app. Never put a secret key in this file: everything that starts with `EXPO_PUBLIC_` can be read by anyone who has the app.
 
+When an update adds tables, run `npx supabase db push` before you give people the new app. An app without its tables can't sync.
+
+### Read reports
+
+People can report a person, a session or a comment. In the Supabase dashboard, open Table Editor and choose the schema `private`, then the table `reports`. Each row has the reason, a note and a copy of what was reported. The app can't read this table, and nothing tells you when a report arrives, so look regularly.
+
 Supabase's built-in email service is only for testing. Before a public release, connect your own email provider there.
 
 ## Test it
@@ -62,12 +68,13 @@ Supabase's built-in email service is only for testing. Before a public release, 
 |---|---|---|
 | `npm run typecheck` | Types | |
 | `npm test` | Levels, coach rules, dates, storage and sync | |
-| `npm run test:db` | That one person can't read or change another's data | Docker, `npx supabase start` |
+| `npm run test:db` | That one person can't read or change another's data, and that strangers and blocked people can't see shared sessions | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/account.js` | No internet, password reset, logging a run | The same, with local Supabase connected |
+| `node e2e/friends.js` | Four people: following, sharing, kudos, comments, the week, reports, blocking | The same, with local Supabase connected |
 
-For the last three, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
+For the browser checks, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are
 
@@ -80,6 +87,7 @@ For the last three, `.env.local` points to the local Supabase; `npx supabase sta
 | `src/design` | Colours, type, spacing and the shared controls |
 | `src/db` | Storage on the phone |
 | `src/sync` | Accounts and the copy in Supabase |
+| `src/social` | Friends: what the screens ask the server |
 | `src/device` | The camera and GPS checks |
 | `supabase/migrations` | The database and its access rules |
 

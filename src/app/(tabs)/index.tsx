@@ -12,11 +12,22 @@ import { weekOf, weekStreak } from '@/domain/dates';
 import { allProgress, decide, planItem, trainedDays } from '@/domain/today';
 import { formatAmount } from '@/domain/evidence';
 import { useHistory } from '@/lib/history';
+import { useServer, useSocial } from '@/social/useSocial';
+import { useAccount } from '@/sync/account';
 
 function greeting(name: string) {
   const hour = new Date().getHours();
   const part = hour < 4 ? 'Still up' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   return `${part}, ${name}`;
+}
+
+/** Opens Friends and shows how many people wait for an answer. */
+function FriendsButton() {
+  const { available } = useAccount();
+  const social = useSocial();
+  const { data: waiting = 0 } = useServer(async () => (social ? social.waiting() : 0), social?.me);
+  if (!available) return null;
+  return <IconButton icon="friends" filled badge={waiting} label={waiting ? `Friends, ${waiting} waiting for your answer` : 'Friends'} onPress={() => router.push(waiting ? '/friends?view=people' : '/friends')} />;
 }
 
 export default function Today() {
@@ -50,6 +61,7 @@ export default function Today() {
           <Text kind="title">{greeting(profile.name)}</Text>
           <Text tone="soft">{week} of {profile.days_per_week} training days this week{streak > 1 ? `, ${streak} weeks in a row` : ''}</Text>
         </View>
+        <FriendsButton />
         <IconButton icon="person" label="Profile and settings" filled onPress={() => router.push('/profile')} />
       </View>
 

@@ -19,6 +19,7 @@ type Account = {
   available: boolean;
   ready: boolean;
   email: string | null;
+  userId: string | null;
   /** The phone holds training that belongs to a different account. */
   conflict: boolean;
   sync: SyncState;
@@ -116,7 +117,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       notifyChange();
     };
     return {
-      available: !!supabase, ready, email: session?.user.email ?? null, conflict: conflict && !!session, sync: session ? sync : { status: 'off' },
+      available: !!supabase, ready, email: session?.user.email ?? null, userId, conflict: conflict && !!session, sync: session ? sync : { status: 'off' },
       async signIn(email, password) {
         if (!supabase) return NO_BACKEND;
         return explain((await supabase.auth.signInWithPassword({ email: email.trim(), password })).error);
@@ -164,7 +165,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       wipePhone: wipe,
       syncNow,
     };
-  }, [ready, session, conflict, sync, syncNow]);
+  }, [ready, session, userId, conflict, sync, syncNow]);
 
   return <AccountContext value={value}>{children}</AccountContext>;
 }
