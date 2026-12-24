@@ -1,9 +1,10 @@
 import { buildLibrary, STANDARD } from '@/content/library';
 import { findStep } from '@/content/path';
+import { RACES } from '@/content/runPlans';
 import type { Profile, Session, TrainingSet } from '@/db/repo';
 import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
-import { runToday, type RunPlan } from '@/domain/runPlan';
+import { placeWeek, runToday, type RunPlan } from '@/domain/runPlan';
 import { decide, neglected, nextPractice, sessionMinutes, sessionReview, type History } from '@/domain/today';
 
 import { EMPTY_SET, PROFILE } from './support/db';
@@ -141,6 +142,17 @@ describe('coach with a running plan', () => {
     expect(four.kind).toBe('rest');
     expect(four.message).toContain('for running');
     expect(decide(history({ profile: { ...profile, days_per_week: 5 }, sets, running: runs })).kind).toBe('train');
+  });
+
+  it('gives the days back once the race is run', () => {
+    // The last week of the plan, with the race run on Monday and two easy runs left over.
+    const start = '2025-12-29';
+    const all = RACES['5k'].weeks.flatMap((week, i) => placeWeek(week, [0, 5, 6], 6).filter((r) => i < 7 || r.weekday === 0).map((r) => set(i < 7 ? r.workout.step_id : 'engine-2', addDays(start, i * 7 + (i < 7 ? r.weekday : 0)), i < 7 ? { seconds: r.workout.amount } : { metres: 5000 })));
+    const p: RunPlan = { id: 'r', race: '5k', started_on: start, schedule: [{ from: start, days: [0, 5, 6], long: 6 }], ended_on: null };
+    const h = history({ profile: { ...profile, days_per_week: 3 }, today: '2026-02-20', sets: all, running: running(p) });
+    expect(runToday(h)!.state.status).toBe('finished');
+    expect(JSON.stringify(decide(h))).not.toContain('for running');
+    expect(JSON.stringify(decide(h))).not.toContain('planned run');
   });
 
   it('works as before when the run is done, the plan is over or paused', () => {

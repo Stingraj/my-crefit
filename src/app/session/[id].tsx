@@ -50,6 +50,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const index = Math.min(wanted, session.plan.length - 1);
   const item = session.plan[index]!;
   const step = library.find(item.step_id)!;
+  // A planned run goes by its name in the plan, such as an easy run of 20 minutes.
+  const name = item.note ? session.title : step.title;
   const done = setsFor(sets, item);
   const lastTime = setsFor(before, item).at(-1);
   const last = index === session.plan.length - 1;
@@ -101,7 +103,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const enough = done.length >= needed(item);
   return (
     <Screen
-      right={<View style={styles.actions}><IconButton icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} /><IconButton icon="close" label="Close session" onPress={() => void close()} /></View>}
+      right={<View style={styles.actions}><IconButton icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${name}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} /><IconButton icon="close" label="Close session" onPress={() => void close()} /></View>}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
@@ -111,7 +113,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
       <Awake />
       <Stroke value={count / total} label={`${count} of ${total} sets done`} />
       <View style={{ alignItems: 'center', marginTop: space.m }}><Athlete move={step.move} height={150} label={step.own ? undefined : `The athlete showing: ${step.title}`} /></View>
-      <Text kind="title" style={{ marginTop: space.m }}>{step.title}</Text>
+      <Text kind="title" style={{ marginTop: space.m }}>{name}</Text>
       <Text tone="soft">{targetText(step, item)}</Text>
       {item.note ? <Text style={{ marginTop: space.s }}>{item.note}</Text> : null}
       {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}

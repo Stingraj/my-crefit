@@ -1,7 +1,7 @@
-import { RACES, type PlanWeek, type RaceId, type Workout } from '@/content/runPlans';
+import { MAX_RUN_DAYS, RACES, type PlanWeek, type RaceId, type Workout } from '@/content/runPlans';
 
 import { placements } from './bodyCheck';
-import { addDays, weekOf, type Day } from './dates';
+import { addDays, weekdayIndex, weekOf, type Day } from './dates';
 import { runsOf, type Run } from './running';
 import type { History } from './today';
 
@@ -43,13 +43,37 @@ export function placeWeek(week: PlanWeek, days: readonly number[], long: number)
   ].sort((a, b) => a.weekday - b.weekday);
 }
 
-/** Running days to start from: three at most, so some training days stay free for strength. Sunday is the long run. */
+/** Running days to start from: two or three, so that at least one training day stays free for strength where the race allows it. Sunday is the long run. */
 export const usualDays = (race: RaceId, daysPerWeek: number): Pick<RunDays, 'days' | 'long'> =>
-  ({ days: Math.max(RACES[race].minDays, Math.min(3, daysPerWeek)) >= 3 ? [1, 3, 6] : [2, 6], long: 6 });
+  ({ days: Math.max(RACES[race].minDays, Math.min(3, daysPerWeek - 1)) >= 3 ? [1, 3, 6] : [2, 6], long: 6 });
 
-/** The schedule with new running days from this week on. */
-export const withDays = (schedule: readonly RunDays[], today: Day, days: number[], long: number): RunDays[] =>
-  [...schedule.filter((s) => monday(s.from) < monday(today)), { from: today, days: [...days].sort((a, b) => a - b), long }];
+/** The first day of a new plan: tomorrow when today already has a run, because that one belongs to what came before. */
+export const firstDay = (runs: readonly Run[], today: Day): Day => (runs.some((r) => r.day === today) ? addDays(today, 1) : today);
+
+/** The running days of the week that starts on `start`. */
+const daysIn = (schedule: readonly RunDays[], start: Day) => schedule.filter((s) => monday(s.from) <= start).at(-1) ?? schedule[0]!;
+const weekdaysIn = ({ schedule, started_on }: Pick<RunPlan, 'schedule' | 'started_on'>, start: Day) => daysIn(schedule, start).days.filter((d) => addDays(start, d) >= started_on);
+
+/** The Monday of week 1. With half of the runs or more already behind you, the plan waits for the next one. */
+function firstMonday(plan: Pick<RunPlan, 'schedule' | 'started_on'>): Day {
+  const start = monday(plan.started_on);
+  return weekdaysIn(plan, start).length * 2 > daysIn(plan.schedule, start).days.length ? start : addDays(start, 7);
+}
+
+/** The schedule with new running days from today on. What lies behind today this week stays as it was planned. */
+export function withDays(plan: Pick<RunPlan, 'schedule' | 'started_on'>, today: Day, days: readonly number[], long: number): RunDays[] {
+  const chosen = { days: [...days].sort((a, b) => a - b), long };
+  const start = monday(today);
+  if (start < firstMonday(plan)) return [{ from: plan.started_on, ...chosen }];
+  const from = today < plan.started_on ? plan.started_on : today;
+  const passed = weekdaysIn(plan, start).filter((d) => d < weekdayIndex(from));
+  const ahead = chosen.days.filter((d) => d >= weekdayIndex(from)).sort((a, b) => Number(b === long) - Number(a === long) || a - b);
+  const rest = [...passed, ...ahead.slice(0, Math.max(0, Math.min(MAX_RUN_DAYS, days.length) - passed.length))].sort((a, b) => a - b);
+  const old = daysIn(plan.schedule, start).long;
+  const earlier = plan.schedule.filter((s) => monday(s.from) < start);
+  if (rest.join() === chosen.days.join()) return [...earlier, { from: today, ...chosen }];
+  return [...earlier, { from: today, days: rest, long: rest.includes(long) ? long : rest.includes(old) ? old : rest.at(-1) ?? long }, { from: addDays(start, 7), ...chosen }];
+}
 
 type RanDay = { day: Day; longest: number; like: Run['like'] };
 
@@ -102,15 +126,13 @@ export function planState(plan: RunPlan, runs: readonly Run[], today: Day): Plan
   const { weeks } = RACES[plan.race];
   const until = plan.ended_on && plan.ended_on < today ? plan.ended_on : today;
   const mine = byDay(runs.filter((r) => r.day >= plan.started_on && (!plan.ended_on || r.day <= plan.ended_on)));
-  const daysIn = (start: Day) => plan.schedule.filter((s) => monday(s.from) <= start).at(-1) ?? plan.schedule[0]!;
   const planned = (start: Day, index: number) => {
-    const { days, long } = daysIn(start);
-    return placeWeek(weeks[index]!, days, long).map(({ weekday, workout }) => ({ day: addDays(start, weekday), workout })).filter((r) => r.day >= plan.started_on);
+    const { days, long } = daysIn(plan.schedule, start);
+    return days.length ? placeWeek(weeks[index]!, days, long).map(({ weekday, workout }) => ({ day: addDays(start, weekday), workout })).filter((r) => r.day >= plan.started_on) : [];
   };
 
-  let start = monday(plan.started_on);
-  if (!planned(start, 0).length) start = addDays(start, 7);
-  const first = start;
+  const first = firstMonday(plan);
+  let start = first;
   let index = 0;
   let empty = 0;
   let changed: PlanState['changed'] = null;
@@ -124,15 +146,18 @@ export function planState(plan: RunPlan, runs: readonly Run[], today: Day): Plan
     const race = last ? ran.filter((r) => counts(weeks[index]!.long, r)).map((r) => r.day).sort()[0] : undefined;
     if (race) return { ...base, status: 'finished', finish: race, finishedOn: race };
     if (end >= until) {
-      const day = addDays(start, (weeks.length - 1 - index) * 7 + daysIn(start).long);
+      const lastWeek = addDays(start, (weeks.length - 1 - index) * 7);
+      const day = addDays(lastWeek, daysIn(plan.schedule, lastWeek).long);
       return { ...base, status: until < first ? 'waiting' : 'active', finish: day < until ? until : day, finishedOn: null };
     }
+    start = addDays(start, 7);
+    // Changed running days can leave a week without any run. It is neither done nor missed.
+    if (!week.length) { changed = null; continue; }
     const done = week.filter((r) => r.doneOn).length;
     empty = ran.length ? 0 : empty + 1;
     if (done * 2 >= week.length && !last) { index++; changed = null; }
     else if (empty === 2 && index > 0) { index--; changed = 'back'; }
     else if (!(empty > 2 && changed === 'back')) changed = last ? 'race' : 'repeat';
-    start = addDays(start, 7);
   }
 }
 
@@ -177,6 +202,9 @@ export function runToday(h: Pick<History, 'profile' | 'checks' | 'sets' | 'libra
   const missed = todays || ranToday ? null : open.find((r) => r.day < today) ?? null;
   const later = open.find((r) => r.day > today);
   // Nothing left this week: look at the next one, as it would be if nothing else is run.
-  const next = later ?? (state.status === 'finished' ? null : planState(plan, runs, addDays(weekOf(today)[6]!, 1)).runs[0] ?? null);
+  const next = later ?? (state.status === 'finished' ? null : planState(plan, runs, addDays(weekOf(today)[6]!, 1)).runs.find((r) => !r.doneOn) ?? null);
   return { plan, state, due: paused ? null : todays, catchUp: paused ? null : missed, next, ranToday, paused };
 }
+
+/** What “Log a run” opens: minutes until the plan counts in kilometres, or as before without a plan. */
+export const logStep = (day: RunDay | null): 'engine-1' | 'run-easy' => (day && !day.state.runs.some((r) => r.workout.unit === 'seconds') ? 'run-easy' : 'engine-1');

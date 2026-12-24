@@ -38,14 +38,14 @@ function Form({ history, shoe }: { history: History; shoe: Shoe | null }) {
       footer={
         <>
           {state === 'failed' ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">The shoes weren’t saved. Try again.</Text> : null}
-          <Button title="Save shoes" disabled={!name.trim() || limit <= 0} busy={state === 'saving'} onPress={() => void act(async () => (await getRepo()).saveShoe(shoe?.id ?? null, { name: name.trim(), start_metres: start, limit_metres: limit }))} />
+          <Button title="Save shoes" disabled={!name.trim() || limit < 1000} busy={state === 'saving'} onPress={() => void act(async () => (await getRepo()).saveShoe(shoe?.id ?? null, { name: name.trim(), start_metres: start, limit_metres: limit }))} />
         </>
       }>
       {shoe ? <Text tone="soft">{formatKm(shoeMetres({ id: shoe.id, start_metres: start }, history.sessions, history.sets, history.library))} so far. {shoe.retired_on ? 'Retired.' : inUse ? 'In use: new runs count for this pair.' : 'Not in use.'}</Text> : <Text tone="soft">New runs count for this pair from now on.</Text>}
       <View style={{ marginTop: space.l }}><Field label="Name" value={name} onChangeText={setName} maxLength={60} placeholder="Blue road shoes" /></View>
       <Section title="Distance before this app"><Stepper label="kilometres before" unit="kilometres" step={10} max={5000} value={start / 1000} onChange={(km) => setStart(Math.round(km * 1000))} /></Section>
       <Section title="Remind me at">
-        <Stepper label="kilometres until the reminder" unit="kilometres" step={50} max={5000} value={limit / 1000} onChange={(km) => setLimit(Math.round(km * 1000))} />
+        <Stepper label="kilometres until the reminder" unit="kilometres" step={50} min={1} max={5000} value={limit / 1000} onChange={(km) => setLimit(Math.round(km * 1000))} />
         <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Many running shoes last 500 to 800 km. Worn soles or new aches count more than the number.</Text>
       </Section>
       {shoe ? <Actions shoe={shoe} inUse={inUse} act={act} /> : null}

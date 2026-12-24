@@ -8,8 +8,8 @@ import { getRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { addDays, weekOf, type Day } from '@/domain/dates';
-import { currentPlan, pausedBy, placeWeek, planState, usualDays, withDays, type RunPlan } from '@/domain/runPlan';
-import { daysProblem, shortDate, weekday, workoutText } from '@/domain/runText';
+import { currentPlan, firstDay, pausedBy, placeWeek, planState, usualDays, withDays, type RunPlan } from '@/domain/runPlan';
+import { comingDay, daysProblem, shortDate, weekday, workoutText } from '@/domain/runText';
 import { runsOf } from '@/domain/running';
 import type { History } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
@@ -40,7 +40,9 @@ function Form({ history }: { history: History }) {
     const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b);
     setChosen({ days: next, long: next.includes(long) ? long : next.at(-1) ?? long });
   };
-  const plan: RunPlan = same ? { ...old, schedule: withDays(old.schedule, today, days, long) } : { id: 'new', race, started_on: today, schedule: [{ from: today, days, long }], ended_on: null };
+  const from = firstDay(runs, today);
+  const plan: RunPlan = same ? { ...old, schedule: withDays(old, today, days, long) } : { id: 'new', race, started_on: from, schedule: [{ from, days, long }], ended_on: null };
+  const later = plan.schedule.at(-1)!.from > today && plan.schedule.length > 1;
   const preview = problem ? null : planState(plan, same ? runs : [], today);
   const monday: Day = weekOf(today)[0]!;
 
@@ -51,7 +53,7 @@ function Form({ history }: { history: History }) {
   const save = async () => {
     if (old && !same && !await confirm(`Switch to ${RACES[race].title}?`, `${RACES[old.race].title} ends here and the new plan starts at week 1. Your runs stay saved.`, 'Switch')) return;
     const repo = await getRepo();
-    await act(() => (same ? repo.changeRunDays(old.id, days, long) : repo.startRunPlan(race, days, long)));
+    await act(() => (same ? repo.changeRunDays(old.id, days, long) : repo.startRunPlan(race, days, long, from)));
   };
   const end = async () => {
     if (await confirm('End this plan?', 'Your runs, badges and goals stay. You can start a plan again at any time, from week 1.', 'End plan')) await act(async () => (await getRepo()).endRunPlan());
@@ -70,7 +72,7 @@ function Form({ history }: { history: History }) {
       <Section title="On which days do you run?">
         <WeekdayPicker selected={days} onToggle={toggle} />
         {problem ? <Text tone="error" style={{ marginTop: space.m }} accessibilityLiveRegion="polite">{problem}</Text>
-          : <Text tone="soft" style={{ marginTop: space.m }}>{days.length > profile.days_per_week ? `Your profile says ${profile.days_per_week} training days a week. This plan alone uses ${days.length}.` : days.length === profile.days_per_week ? 'That fills all the training days in your profile.' : `That leaves ${profile.days_per_week - days.length} of your ${profile.days_per_week} training days for strength.`}</Text>}
+          : <Text tone="soft" style={{ marginTop: space.m }}>{days.length > profile.days_per_week ? `Your profile says ${profile.days_per_week} training days a week. This plan alone uses ${days.length}.` : days.length === profile.days_per_week ? 'That fills all the training days in your profile, so the coach leaves strength training out.' : `That leaves ${profile.days_per_week - days.length} of your ${profile.days_per_week} training days for strength.`}</Text>}
       </Section>
 
       {days.length > 1 ? (
@@ -80,10 +82,10 @@ function Form({ history }: { history: History }) {
       ) : null}
 
       {preview ? (
-        <Section title={same ? 'Your week' : 'Your first full week'}>
+        <Section title={same ? 'This week' : 'Your first full week'}>
           {(same ? preview.runs.map((r) => ({ name: weekday(r.day), workout: r.workout })) : placeWeek(RACES[race].weeks[0]!, days, long).map((r) => ({ name: weekday(addDays(monday, r.weekday)), workout: r.workout })))
             .map(({ name, workout }, i, all) => <Row key={name} title={name} detail={`${workoutText(workout)}. ${workout.how}`} last={i === all.length - 1} />)}
-          <Text style={{ marginTop: space.m }}>With every week done, you finish on {shortDate(preview.finish)}.</Text>
+          <Text style={{ marginTop: space.m }}>{same ? (later ? 'The days you chose begin next Monday. ' : '') : `Your first run is ${comingDay(preview.runs[0]!.day, today)}. `}With every week done, you finish on {shortDate(preview.finish)}.</Text>
           {paused ? <Text style={{ marginTop: space.s }}>{paused.text} The plan stays paused until that has changed.</Text> : null}
         </Section>
       ) : null}

@@ -26,10 +26,12 @@ async function runner(browser, timezoneId, time) {
   return p;
 }
 const done = (p) => p.count(/^Done$/);
+/** Tuesday, Thursday and Sunday, instead of the suggested Wednesday and Sunday. */
+const threeDays = async (p) => { for (const day of ['Tue', 'Thu', 'Wed']) await p.tap(day, 'checkbox'); };
 const row = (p, name) => p.page.getByRole('button', { name }).filter({ visible: true }).last();
 const plan = async (p, title) => {
   await p.tab('Train'); await p.tap(/^Running plan/); await p.tap('Choose a plan');
-  await p.tap(title, 'radio'); await p.tap('Start this plan'); await p.see(/week 1 of/);
+  await p.tap(title, 'radio'); await threeDays(p); await p.tap('Start this plan'); await p.see(/week 1 of/);
 };
 /** Saves a run of so many kilometres in the open session and finishes it. */
 const save = async (p, km) => { await p.fill('distance', km); await p.tap('Save this run'); await p.see('Saved'); await p.tap('Finish session'); await p.see('How did it feel?'); };
@@ -38,7 +40,7 @@ const save = async (p, km) => { await p.fill('distance', km); await p.tap('Save 
 async function season(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-03-03T07:00:00+05:30'); // a Tuesday
   await p.tab('Train'); await p.tap(/^Running plan/); await p.shot('80-running-empty');
-  await p.tap('Choose a plan'); await p.tap('First 10 km', 'radio'); ok(await p.see(/you finish on 3 May/), 'the plan says when it ends');
+  await p.tap('Choose a plan'); await p.tap('First 10 km', 'radio'); ok(await p.see('That leaves 1 of your 3 training days for strength.'), 'the suggested days leave room for strength'); await threeDays(p); ok(await p.see(/Your first run is today\. .*you finish on 3 May/), 'the plan says when it ends');
   await p.shot('81-choose-plan', true);
   await p.tap('First half marathon', 'radio'); await p.tap('Tue', 'checkbox'); ok(await p.see('The half marathon needs at least 3 running days.'), 'the half marathon needs three running days');
   await p.tap('Tue', 'checkbox'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan');
@@ -65,17 +67,18 @@ async function season(browser) {
 
 /** A run across midnight on the last evening of a week and a month. India. */
 async function midnight(browser) {
-  const p = await runner(browser, 'Asia/Kolkata', '2026-05-31T22:00:00+05:30'); // a Sunday
-  await plan(p, 'First 10 km');
-  await p.tap(/^Running this week/); await p.fill('kilometres', 5); await p.tap('Save goal'); ok(await p.see('Running this week: 0 of 5 km'), 'the weekly goal is set');
+  const p = await runner(browser, 'Asia/Kolkata', '2026-05-26T19:00:00+05:30'); // a Tuesday
+  await plan(p, 'First 10 km'); await p.tap('Go back'); await p.tab('Today'); await p.tap('Start run'); await save(p, 3); await p.tap('Done');
+  await p.at('2026-05-31T22:00:00+05:30'); await p.tab('Train'); await p.tap(/^First 10 km, week 1 of 9/); await p.see('Add a challenge'); await p.page.waitForTimeout(500);
+  await p.tap(/^Running this week/); await p.fill('kilometres', 8); await p.tap('Save goal'); ok(await p.see('Running this week: 3 of 8 km'), 'the weekly goal is set');
   await p.tap('Add a challenge'); await p.tap('One long run', 'radio'); await p.fill('kilometres', 5); await p.tap('Save challenge');
-  ok(await p.see('No run yet, last day'), 'the challenge knows it is the last day'); await p.tap('Go back'); await p.tab('Today');
+  ok(await p.see('Longest so far 3 km, last day'), 'the challenge knows it is the last day'); await p.tap('Go back'); await p.tab('Today');
   ok(await p.see('Long run, 5 km'), 'the long run is on Sunday');
   await p.at('2026-05-31T23:50:00+05:30'); await p.tap('Start run'); await p.see('Saved', 100);
   await p.at('2026-06-01T00:20:00+05:30'); await save(p, 5);
-  ok(await p.see('5 of 5 km') && await p.see('First weekly goal') && await p.see('First challenge'), 'the run counts for the evening it started'); await p.shot('92-midnight-review', true);
+  ok(await p.see('8 of 8 km') && await p.see('First weekly goal') && await p.see('First challenge'), 'the run counts for the evening it started'); await p.shot('92-midnight-review', true);
   await p.tap('Done').catch(() => {}); if (await p.count('Done')) await p.tab('Today').catch(() => {});
-  ok(await p.see('Running this week: 0 of 5 km'), 'the new week starts at zero');
+  ok(await p.see('Running this week: 0 of 8 km'), 'the new week starts at zero');
   ok(await p.see('Week 2 of 9'), 'the plan moves on to week 2'); await p.shot('93-midnight-today', true);
   await p.tap(/^(No run today|Today’s run)/); ok(await p.see('Earlier challenges') && await p.see('Done yesterday'), 'the challenge stays done after the month ended'); await p.shot('94-midnight-running', true);
 }
@@ -104,7 +107,8 @@ async function flight(browser) {
 async function shoes(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-03-03T07:00:00+05:30');
   await p.tab('Train'); await p.tap(/^Running plan/);
-  await p.tap('Add a pair'); await p.fill('Name', 'Blue road shoes'); await p.fill('kilometres before', 698); await p.shot('98-shoe', true); await p.tap('Save shoes');
+  await p.tap('Add a pair'); await p.fill('Name', 'Blue road shoes'); await p.fill('kilometres before', 698);
+  await p.fill('kilometres until the reminder', 0.5); await p.page.keyboard.press('Tab'); ok(await p.page.getByLabel('kilometres until the reminder', { exact: true }).inputValue() === '1', 'a reminder is never set below 1 km'); await p.fill('kilometres until the reminder', 700); await p.shot('98-shoe', true); await p.tap('Save shoes');
   ok(await p.see('In use. New runs count for this pair'), 'the new pair is in use'); await p.tap('Go back'); await p.tab('Today'); await p.tap('Log a run');
   await p.fill('minutes', 40); await p.fill('distance', 6); await p.tap('Save this run'); await p.tap('Finish session'); ok(await p.see(/Blue road shoes has 704 km on it/), 'worn shoes are pointed out'); await p.shot('99-shoes-review', true); await p.tap('Done');
   await p.tab('Train'); await p.tap(/^Running plan/); ok(await p.see('Time to look at the soles'), 'the reminder is on the running screen');
@@ -117,6 +121,18 @@ async function shoes(browser) {
   await p.tab('Train'); await p.tap(/^Running plan/); ok(/0 of 21/.test(await row(p, /^All badges/).innerText()), 'without the run its badges are gone');
 }
 
-const WALKS = { season, midnight, flight, shoes };
+/** The first 5 km, and the next plan chosen the same evening. India. */
+async function nextPlan(browser) {
+  const p = await runner(browser, 'Asia/Kolkata', '2026-03-08T19:00:00+05:30'); // a Sunday
+  await p.tab('Train'); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await threeDays(p); ok(await p.see(/Your first run is on Tuesday\./), 'the plan screen says when it begins'); await p.tap('Start this plan'); await p.see(/week 1 of/); await p.tap('Go back'); await p.tab('Today');
+  ok(await p.see('Your plan starts on Tuesday') && await p.see('No run today', 100) === false, 'chosen on a Sunday evening, the plan waits for a whole week'); await p.shot('102-waiting', true);
+  await p.at('2026-03-09T08:00:00+05:30'); ok(await p.see(/^Next: walk and run/) && !(await p.count(/were missed/)), 'on Monday nothing was missed');
+  await p.at('2026-03-10T08:00:00+05:30'); await p.tap('Log a run'); await p.fill('distance', 5); await p.fill('minutes', 40); await p.tap('Save this run'); await p.tap('Finish session'); await p.see('How did it feel?'); await p.tap('Done');
+  await p.tab('Train'); await p.tap(/^First 5 km, week 1/); await p.tap('Change plan or running days'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan');
+  ok(await p.see('First 10 km, week 1 of 9') && !(await done(p)) && p.asked.some((q) => q.startsWith('Switch to First 10 km?')), 'a run from before the switch does not count for the new plan'); await p.shot('103-next-plan', true);
+  await p.tap('Change plan or running days'); await p.tap('Sat', 'checkbox'); await p.tap('Save running days'); ok(await p.see('Saturday'), 'running days can change in the middle of a week');
+}
+
+const WALKS = { season, midnight, flight, shoes, nextPlan };
 const only = process.env.ONLY?.split(',');
 run((browser) => Promise.all(Object.entries(WALKS).filter(([name]) => !only || only.includes(name)).map(([name, walk]) => walk(browser).catch((e) => { throw new Error(`${name}: ${e.message}`); }))));

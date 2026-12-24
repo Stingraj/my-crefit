@@ -254,6 +254,12 @@ describe('running', () => {
     expect(currentPlan((await repo.running()).plans)).toBeNull();
   });
 
+  it('can start a plan tomorrow, when today’s run belongs to the one before', async () => {
+    const { repo } = await openTestDb();
+    await repo.startRunPlan('10k', [1, 3, 6], 6, '2026-03-05');
+    expect((await repo.running()).plans[0]).toMatchObject({ started_on: '2026-03-05', schedule: [{ from: '2026-03-05', days: [1, 3, 6], long: 6 }] });
+  });
+
   it('keeps the old running days for earlier weeks', async () => {
     const { repo, clock } = await openTestDb();
     await repo.startRunPlan('10k', [1, 3, 6], 6);
@@ -262,7 +268,8 @@ describe('running', () => {
     await repo.changeRunDays(id, [2, 5], 5);
     clock.now = new Date('2026-03-20T09:00:00'); // changed again in the same week
     await repo.changeRunDays(id, [0, 2, 4], 4);
-    expect((await repo.running()).plans[0]!.schedule).toEqual([{ from: '2026-03-04', days: [1, 3, 6], long: 6 }, { from: '2026-03-20', days: [0, 2, 4], long: 4 }]);
+    // This week keeps the Tuesday that already passed. The chosen days begin on Monday.
+    expect((await repo.running()).plans[0]!.schedule).toEqual([{ from: '2026-03-04', days: [1, 3, 6], long: 6 }, { from: '2026-03-20', days: [1, 4], long: 4 }, { from: '2026-03-23', days: [0, 2, 4], long: 4 }]);
   });
 
   it('changes this week’s goal and leaves earlier weeks alone', async () => {

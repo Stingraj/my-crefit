@@ -11,7 +11,7 @@ import { space } from '@/design/tokens';
 import { Button, Icon, IconButton, Screen, Stroke, Text } from '@/design/ui';
 import type { Workout } from '@/content/runPlans';
 import { weekOf, weekStreak } from '@/domain/dates';
-import { runToday } from '@/domain/runPlan';
+import { logStep, runToday } from '@/domain/runPlan';
 import { todayCard } from '@/domain/runText';
 import { allProgress, decide, planItem, trainedDays } from '@/domain/today';
 import { formatAmount } from '@/domain/evidence';
@@ -45,7 +45,12 @@ export default function Today() {
   // On a day with a run, the run is the main thing on this screen.
   const runFirst = !!card?.action?.main && !open;
   const startRun = (w: Workout) => void start(w.title, [{ step_id: w.step_id, sets: w.sets, amount: w.amount, rest: w.rest, note: w.how }]);
-  const logRun = () => { if (runToday(history)) void start('Easy run', [planItem(library.find('run-easy')!)]); else practise('engine'); };
+  const logRun = () => {
+    const day = runToday(history);
+    if (!day) { practise('engine'); return; }
+    const step = library.find(logStep(day))!;
+    void start(step.title, [planItem(step)]);
+  };
   const practise = (id: LadderId) => {
     const progress = allProgress(history)[id];
     const step = library.find(progress.ladder.steps[progress.current].id)!;

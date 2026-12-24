@@ -3,6 +3,7 @@ import type { Profile, TrainingSet } from '@/db/repo';
 import { addDays, type Day } from '@/domain/dates';
 import { usualDays, type RunPlan } from '@/domain/runPlan';
 import { amountText, challengeLine, challengeTitle, comingDay, daysProblem, planChange, runStatus, todayCard } from '@/domain/runText';
+import { formatKm } from '@/domain/running';
 import type { History } from '@/domain/today';
 
 import { EMPTY_SET, PROFILE } from './support/db';
@@ -65,6 +66,11 @@ describe('the run on the Today screen', () => {
 });
 
 describe('words', () => {
+  it('never shows a distance as longer than it was', () => {
+    expect([4960, 4999, 5000, 12_300, 21_100].map(formatKm)).toEqual(['4.96 km', '4.99 km', '5 km', '12.3 km', '21.1 km']);
+  });
+
+
   it('names amounts and days', () => {
     expect([amountText({ unit: 'metres', amount: 7500 }), amountText({ unit: 'metres', amount: 21100 }), amountText({ unit: 'seconds', amount: 1080 })]).toEqual(['7.5 km', '21.1 km', '18 minutes']);
     expect(['2026-03-04', '2026-03-05', '2026-03-10', '2026-03-11'].map((d) => comingDay(d, '2026-03-04'))).toEqual(['today', 'tomorrow', 'on Tuesday', 'on 11 March']);
@@ -73,8 +79,8 @@ describe('words', () => {
 });
 
 describe('choosing running days', () => {
-  it('starts from the training days in the profile, with the long run on Sunday', () => {
-    expect([2, 3, 4, 6].map((n) => usualDays('10k', n))).toEqual([{ days: [2, 6], long: 6 }, { days: [1, 3, 6], long: 6 }, { days: [1, 3, 6], long: 6 }, { days: [1, 3, 6], long: 6 }]);
+  it('leaves a training day for strength, with the long run on Sunday', () => {
+    expect([2, 3, 4, 6].map((n) => usualDays('10k', n))).toEqual([{ days: [2, 6], long: 6 }, { days: [2, 6], long: 6 }, { days: [1, 3, 6], long: 6 }, { days: [1, 3, 6], long: 6 }]);
     expect(usualDays('half', 2).days).toHaveLength(3);
     expect(usualDays('5k', 1).days).toHaveLength(2);
   });

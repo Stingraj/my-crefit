@@ -6,6 +6,8 @@ import { addDays, weekOf, type Day } from './dates';
 
 /** Stands in for the missing half when a run was saved with only a distance or only a time. */
 const SECONDS_PER_KM = 480;
+/** Running and walking in turns is slower. For suggesting a goal that every planned run together reaches. */
+const WALK_RUN = 600;
 
 /** One run: everything recorded as running in one session. */
 export type Run = {
@@ -34,7 +36,8 @@ export function runsOf(sets: readonly TrainingSet[], library: Library): Run[] {
   return [...runs.values()].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
 }
 
-export const formatKm = (metres: number) => `${Number((metres / 1000).toFixed(1))} km`;
+/** Rounded down, so a run never looks as if it reached a goal it missed. */
+export const formatKm = (metres: number) => `${Math.floor(metres / 10) / 100} km`;
 
 export const distanceIn = (runs: readonly Run[], from: Day, to: Day) => runs.reduce((n, r) => (r.day >= from && r.day <= to ? n + r.metres : n), 0);
 
@@ -70,7 +73,7 @@ export function reachedOn(runs: readonly Run[], from: Day, to: Day, target: numb
 
 /** Whole kilometres: what the plan asks for this week, or the average of the last weeks you ran in. */
 export function suggestGoal(planned: readonly { workout: Workout }[] | null, runs: readonly Run[], today: Day): number {
-  if (planned?.length) return Math.ceil(planned.reduce((n, { workout: w }) => n + (w.unit === 'metres' ? w.amount / 1000 : w.amount / SECONDS_PER_KM), 0)) * 1000;
+  if (planned?.length) return Math.ceil(planned.reduce((n, { workout: w }) => n + (w.unit === 'metres' ? w.amount / 1000 : w.amount / WALK_RUN), 0)) * 1000;
   const weeks = [7, 14, 21, 28].map((back) => weekOf(addDays(today, -back))).map((w) => distanceIn(runs, w[0]!, w[6]!)).filter((metres) => metres > 0);
   return weeks.length ? Math.max(1, Math.round(weeks.reduce((a, b) => a + b, 0) / weeks.length / 1000)) * 1000 : 5000;
 }

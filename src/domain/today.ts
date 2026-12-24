@@ -115,7 +115,7 @@ export function decide(h: History): Advice {
   const weak = weakLinks(place);
   const sore = sorePlaces(h);
   // Runs still to come this week take training days too, so strength doesn't use them up.
-  const runsAhead = run && !run.paused ? run.state.runs.filter((r) => !r.doneOn && r.day > today && r.day <= weekOf(today)[6]!).length : 0;
+  const runsAhead = run && !run.paused && run.state.status !== 'finished' ? run.state.runs.filter((r) => !r.doneOn && r.day > today && r.day <= weekOf(today)[6]!).length : 0;
   const runDay = !!run?.due;
   const restDay = runDay || inARow || weekDone + runsAhead >= Math.max(profile.days_per_week, 1);
 

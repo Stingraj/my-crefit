@@ -64,5 +64,6 @@ The camera check does not count reps. The GPS check does not save a run.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup.
 - You type in the distance of a run yourself until GPS comes in Phase 3. A run saved with only its time counts for the plan, but adds no kilometres to goals, badges or shoes.
 - Running plans don't aim at a fixed race date.
+- If two phones run different versions of the app, the older one can remove which shoes a run was done in. Fix this before accounts go live.
 - Skate sessions count tries and time. Speed, distance and route come with GPS in Phase 3.
 - The timer needs the app to stay open. If the phone closes the app during a long run, type the time in by hand.

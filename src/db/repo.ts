@@ -236,21 +236,21 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       ]);
       return { plans, goals, challenges, shoes: pairs };
     },
-    /** Starts a plan today and ends the one before it. */
-    async startRunPlan(race: RaceId, days: number[], long: number) {
+    /** Starts a plan, usually today, and ends the one before it. */
+    async startRunPlan(race: RaceId, days: number[], long: number, from = toDay(now())) {
       const today = toDay(now());
       const old = (await live<RunPlan>('run_plans')).filter((p) => !p.ended_on);
       await db.transaction(async (tx) => {
         for (const plan of old) await update('run_plans', plan.id, { ended_on: today }, tx);
-        await insert('run_plans', { race, started_on: today, schedule: [{ from: today, days, long }], ended_on: null }, tx);
+        await insert('run_plans', { race, started_on: from, schedule: [{ from, days, long }], ended_on: null }, tx);
       });
       changed();
     },
-    /** New running days count from this week. Earlier weeks keep theirs. */
+    /** New running days count from today. What lies behind stays as it was planned. */
     async changeRunDays(id: string, days: number[], long: number) {
       const [plan] = await live<RunPlan>('run_plans', 'AND id = ?', [id]);
       if (!plan) throw new Error('This plan was deleted.');
-      await update('run_plans', id, { schedule: withDays(plan.schedule, toDay(now()), days, long) });
+      await update('run_plans', id, { schedule: withDays(plan, toDay(now()), days, long) });
       changed();
     },
     /** Ends every open plan. There can be two when two phones each started one. */

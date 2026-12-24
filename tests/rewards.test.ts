@@ -56,6 +56,9 @@ describe('weekly goal', () => {
     const [week] = RACES['10k'].weeks;
     const planned = placeWeek(week!, [1, 3, 6], 6).map((r) => ({ ...r, day: '2026-03-03', doneOn: null }));
     expect(suggestGoal(planned, [], '2026-03-04')).toBe(11_000);
+    // An hour of walking and running is about 6 km for a beginner, not 8.
+    const minutes = placeWeek(RACES['5k'].weeks[0]!, [1, 3, 6], 6).map((r) => ({ ...r, day: '2026-03-03', doneOn: null }));
+    expect(suggestGoal(minutes, [], '2026-03-04')).toBe(6000);
     expect(suggestGoal(null, [], '2026-03-04')).toBe(5000);
     expect(suggestGoal(null, runs(km('2026-02-10', 8), km('2026-02-17', 10), km('2026-02-24', 12)), '2026-03-04')).toBe(10_000);
   });

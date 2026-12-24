@@ -34,7 +34,7 @@ GPS recording (Phase 3), fixed race dates, reminders, 75-day challenges, anythin
 
 ## Rules
 
-**Days.** You choose 2 to 4 running weekdays (at least 3 for the half marathon) and which one is the long run. Other training days stay free for strength. The plan starts on the day you choose it; running days that already passed that week are not counted. **My call:** if no running day is left in the first week, week 1 starts next Monday.
+**Days.** You choose 2 to 4 running weekdays (at least 3 for the half marathon) and which one is the long run. Other training days stay free for strength. The plan starts on the day you choose it; running days that already passed that week are not counted. **My call:** when half of the first week's runs or more are already behind you, week 1 starts next Monday. A plan chosen on a day that already has a run starts the next day, so a race doesn't count for the plan after it. New running days leave the part of the week behind today as it was planned.
 
 **A run counts** when at least 80% of the planned distance or time was saved. It may be on another day of the same week (Monday to Sunday). One day's running can tick one planned run. **My call:** 80%, and one per day.
 
