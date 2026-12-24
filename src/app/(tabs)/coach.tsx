@@ -5,9 +5,9 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FoodIcon } from '@/components/FoodIcon';
+import { Thumb } from '@/components/Hero';
 import { Waiting } from '@/components/State';
 import { focusTint } from '@/components/workout';
-import { findExercise } from '@/content/exercises';
 import { FOOD_BY_ID } from '@/content/foods';
 import { findWorkout } from '@/content/workouts';
 import { getRepo, useRepo, type ChatMessage } from '@/db';
@@ -137,13 +137,13 @@ function ChatCard({ card, history }: { card: Card; history: History }) {
     const def = findWorkout(id);
     if (!def) return null;
     const { plan, minutes } = buildWorkout(def, history);
-    return <View key={key}>{link(<View style={[styles.thumb, { backgroundColor: focusTint(theme, def.focus) }]}><MoPicture move={def.move} size={50} /></View>, def.title, `${minutes} min, ${plan.length} exercises`, () => router.push(`/workout/${def.id}`))}</View>;
+    return <View key={key}>{link(<Thumb move={def.move} size={52} tint={focusTint(theme, def.focus)} />, def.title, `${minutes} min, ${plan.length} exercises`, () => router.push(`/workout/${def.id}`))}</View>;
   };
   switch (card.kind) {
-    case 'today': { const a = decide(history); return a.plan.length ? link(<View style={[styles.thumb, { backgroundColor: theme.sun }]}><MoPicture move={findExercise(a.plan[0]!.step_id)!.step.move} size={50} /></View>, a.title, `${a.minutes} min, ${a.plan.length} ${a.plan.length === 1 ? 'exercise' : 'exercises'}`, () => router.push('/workout/today')) : null; }
+    case 'today': { const a = decide(history); return a.plan.length ? link(<Thumb move={history.library.find(a.plan[0]!.step_id)!.move} size={52} />, a.title, `${a.minutes} min, ${a.plan.length} ${a.plan.length === 1 ? 'exercise' : 'exercises'}`, () => router.push('/workout/today')) : null; }
     case 'workout': return workout(card.id, card.id);
     case 'week': return <View style={{ gap: space.s }}>{card.ids.map((id, i) => workout(id, `${id}${i}`))}</View>;
-    case 'exercise': { const found = findExercise(card.id); return found ? link(<View style={[styles.thumb, { backgroundColor: theme.sun }]}><MoPicture move={found.step.move} size={50} /></View>, found.step.title, 'See Mo do it', () => router.push(`/step/${card.id}`)) : null; }
+    case 'exercise': { const step = history.library.find(card.id); return step ? link(<Thumb move={step.move} size={52} />, step.title, step.own ? 'Open it' : 'See Mo do it', () => router.push(`/exercise/${step.id}`)) : null; }
     case 'food': return <View style={{ gap: space.s }}>{card.ids.flatMap((id) => { const f = FOOD_BY_ID.get(id); return f ? [link(<FoodIcon look={f.look} size={52} />, f.name, `${f.kcal} kcal, ${Math.round(f.protein)} g protein, ₹${f.price}`, () => router.push('/food'))] : []; })}</View>;
     case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => { void getRepo().then((r) => r.addWater(250)); bump('success'); }} />;
     case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
@@ -165,5 +165,4 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: font.regular, fontSize: 16 },
   send: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
   link: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, paddingRight: space.m },
-  thumb: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

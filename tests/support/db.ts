@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { createDb } from '@/db/queue';
+import { STANDARD } from '@/content/library';
 import { createRepo, type Profile } from '@/db/repo';
 import type { History } from '@/domain/today';
 import { migrate } from '@/db/schema';
@@ -24,6 +25,8 @@ export const PROFILE = {
   diet: 'vegetarian' as const, food_budget_inr: 200, pain_areas: [], medical_flag: false, onboarded_at: '2026-03-01T09:00:00.000Z',
 };
 
+export { EMPTY_SET } from '@/domain/evidence';
+
 /** The same person as a saved row, with the values the phone fills in. */
 export const SAVED_PROFILE: Profile = {
   id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, height_cm: null, birth_year: null, sex: null, food_goal: 'maintain',
@@ -31,6 +34,4 @@ export const SAVED_PROFILE: Profile = {
 };
 
 /** Someone with a profile and nothing saved yet. */
-export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], nights: [], meals: [], weights: [], water: [] };
-
-export const EMPTY_SET = { reps: null, seconds: null, metres: null, attempts: null, successes: null, kg: null };
+export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [] };

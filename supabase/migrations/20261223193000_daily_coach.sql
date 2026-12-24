@@ -10,8 +10,6 @@ alter table public.profiles
   add column sleep_goal_min integer not null default 480 check (sleep_goal_min between 240 and 720),
   add column wake_time text not null default '07:00' check (wake_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$');
 
-alter table public.training_sets add column kg double precision check (kg between 0 and 999);
-
 create table public.sleep_logs (
   id uuid primary key,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,

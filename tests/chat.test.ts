@@ -49,10 +49,10 @@ describe('coach chat', () => {
 
   it('only says numbers from the records, the settings or a rule', () => {
     expect(ask('what is my best pull-up').body).toMatch(/no record/);
-    const sets = [set('push-2', '2026-03-04', { reps: 23 }), set('row', '2026-03-03', { reps: 9, kg: 12.5 })];
+    const sets = [set('push-2', '2026-03-04', { reps: 23 }), set('str-row', '2026-03-03', { reps: 9, weight_kg: 12.5 })];
     const all = ask('show my records', { sets }).body;
     expect(all).toContain('Push-up: 23 reps, 2 days ago');
-    expect(all).toContain('9 reps with 12.5 kg');
+    expect(all).toContain('12.5 kg for 9 reps');
     expect(ask('water', { water: [{ day: TODAY, ml: 750 }] }).body).toContain('750 ml of 2500 ml today. 1750 ml to go');
     expect(ask('how did I sleep').body).toMatch(/haven’t logged/);
     expect(ask('how did I sleep', { nights: [{ day: TODAY, bed_time: '01:00', wake_time: '06:00', quality: 2 }] }).body).toMatch(/slept 5 h.*light/);

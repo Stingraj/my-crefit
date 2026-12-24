@@ -1,55 +1,61 @@
-import { EXERCISES, findExercise } from '@/content/exercises';
 import { FOOD_BY_ID } from '@/content/foods';
-import { LADDERS, LEVELS, type BodyPart, type Step } from '@/content/path';
+import { STANDARD, type Exercise, type Library } from '@/content/library';
+import { LEVELS, type BodyPart } from '@/content/path';
 import { findWorkout } from '@/content/workouts';
 import type { MoveName } from '@/mo/moves';
 
 import { describeDay, weekOf, weekStreak } from './dates';
-import { describeRule, formatAmount } from './evidence';
+import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
-import { allProgress, decide, trainedDays, type History } from './today';
-import { buildWorkout, planKcal, recordOf, targetFor, weekPlan } from './workouts';
+import { allProgress, decide, neglected, trainedDays, type History } from './today';
+import { buildWorkout, planKcal, targetFor, weekPlan } from './workouts';
 
 /** Something to tap below an answer. */
 export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
   | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
 export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Plan my week', 'Show my records', 'How much water?'];
 
 /** "Push-ups" and "push up" are the same thing. */
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
-const NAMES: [string, string][] = [
-  ...[...LADDERS.flatMap((l) => l.steps), ...EXERCISES].map((s): [string, string] => [squash(s.title), s.id]),
-  ['plank', 'core-1'], ['deadlift', 'deadlift'], ['bicepcurl', 'curl'], ['dumbbellrow', 'row'], ['situp', 'sit-up'], ['stepup', 'step-up'], ['calfraise', 'calf-raise'],
+const OTHER_NAMES: [string, string][] = [
+  ['plank', 'core-1'], ['bicepcurl', 'str-curl'], ['dumbbellrow', 'str-row'], ['shoulderpress', 'str-press'], ['jumprope', 'bal-rope'], ['skipping', 'bal-rope'], ['farmerswalk', 'str-carry'],
 ];
+const NAMES = new WeakMap<Library, [string, string][]>();
+/** Every name in the library, the user's own exercises too. */
+function namesIn(library: Library): [string, string][] {
+  let names = NAMES.get(library);
+  if (!names) NAMES.set(library, names = [...library.all.map((e): [string, string] => [squash(e.title), e.id]), ...OTHER_NAMES]);
+  return names;
+}
 const LADDER_WORDS: [RegExp, string][] = [
   [/\bchin ?-?ups?\b/, 'pull'], [/\bhand ?stands?\b/, 'handstand'], [/\b(run|running|jog|jogging)\b/, 'engine'],
   [/\b(ollie|skateboard|skating)\b/, 'skateboard'], [/\b(katana|sword)\b/, 'katana'],
 ];
-const WORDS: [RegExp, string][] = [[/\blunges?\b/, 'lunge'], [/\bcurls?\b/, 'curl'], [/\bbridges?\b/, 'glute-bridge'], [/\bdips?\b/, 'chair-dip'], [/\bburpees?\b/, 'burpee'], [/\brows?\b/, 'row']];
+const WORDS: [RegExp, string][] = [[/\bcurls?\b/, 'str-curl'], [/\bdips?\b/, 'cal-dip'], [/\brows?\b/, 'str-row']];
 
 /** The exercise a message names. "Handstand" or "run" is the step they are on, because no step has that name. */
-export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets'>): Step | null {
+export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets' | 'library'>): Exercise | null {
   const flat = squash(text);
-  const named = NAMES.filter(([name]) => name.length > 4 && flat.includes(name)).sort((a, b) => b[0].length - a[0].length)[0];
+  const named = namesIn(h.library).filter(([name]) => name.length > 4 && flat.includes(name)).sort((a, b) => b[0].length - a[0].length)[0];
   const lower = text.toLowerCase();
   const ladder = LADDER_WORDS.find(([r]) => r.test(lower))?.[1];
-  const step = named ? findExercise(named[1])?.step ?? null : null;
+  const step = named ? h.library.find(named[1]) : null;
   if (step) return step;
-  if (ladder) { const p = allProgress(h)[ladder as keyof ReturnType<typeof allProgress>]; return p.ladder.steps[p.current]; }
+  if (ladder) { const p = allProgress(h)[ladder as keyof ReturnType<typeof allProgress>]; return h.library.find(p.ladder.steps[p.current].id); }
   const word = WORDS.find(([r]) => r.test(lower))?.[1];
-  return word ? findExercise(word)!.step : null;
+  return word ? h.library.find(word) : null;
 }
 
 const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne/, 'knee'], [/ankle|foot/, 'ankle']];
 
 /** What a message is about. Safety is checked first, whatever else the message says. */
-export function topicOf(text: string): Topic {
+export function topicOf(text: string, library: Library = STANDARD): Topic {
   const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
   const is = (r: RegExp) => r.test(t);
   if (is(/chest (pain|hurt|tight|pressure)|(pain|tight|pressure)\w* (in|on) (my )?chest|chest is (hurting|tight)|cant breathe|cannot breathe|hard to breathe|faint(ed|ing)|passed out|numb(ness)? (in|on)|heart attack|stroke\b|seene me(in)? dard/)) return 'emergency';
@@ -63,12 +69,13 @@ export function topicOf(text: string): Topic {
   if (is(/\b(eat|eating|food|foods|meal|meals|breakfast|lunch|dinner|snack|snacks|hungry|calorie\w*|kcal|diet|recipe|cook|khana|khau|khaun)\b/)) return 'food';
   if (is(/\b(weight|weigh|bmi|lose fat|kilos?)\b/)) return 'weight';
   if (is(/\b(record|records|best|pr|prs|personal best|progress|level|levels|improv\w*)\b/)) return 'record';
+  if (is(/\b(neglect\w*|forgot(ten)?|skipped|left out|long time|(have ?nt|have not|didnt) (train|do|practi[sc]e)\w*)\b/)) return 'waiting';
   if (is(/\b(week|weekly|schedule|routine)\b/)) return 'week';
-  if (is(/\b(how|teach|explain|show me|form|technique|kaise)\b.*\b(do|to|does|is|a|an|the|my|kare\w*)\b/) && exerciseIn(text, { checks: [], sets: [] })) return 'howto';
+  if (is(/\b(how|teach|explain|show me|form|technique|kaise)\b.*\b(do|to|does|is|a|an|the|my|kare\w*)\b/) && exerciseIn(text, { checks: [], sets: [], library })) return 'howto';
   if (is(/\bstreak\b/)) return 'streak';
   if (is(/\b(motivat\w*|lazy|dont feel like|dont want to|give up|quit|bored|sad|stress\w*|discipline)\b/)) return 'motivation';
   if (is(/\b(today|train|training|workout|work out|exercise|exercises|gym|what should i do|start|aaj|kya karu)\b/)) return 'today';
-  if (exerciseIn(text, { checks: [], sets: [] })) return 'howto';
+  if (exerciseIn(text, { checks: [], sets: [], library })) return 'howto';
   if (is(/\b(thanks|thank you|thx|great|nice|awesome|cool|shukriya)\b/)) return 'thanks';
   if (is(/\b(who are you|your name|are you (an )?ai|are you real|robot|chatgpt)\b/)) return 'who';
   if (is(/\b(hi|hii+|hello|hey|namaste|good (morning|evening|afternoon|night)|yo)\b/)) return 'hello';
@@ -78,14 +85,14 @@ export function topicOf(text: string): Topic {
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const minutesIn = (text: string) => { const words: Record<string, number> = { five: 5, ten: 10, fifteen: 15, twenty: 20 }; const m = /(\d+|ten|five|fifteen|twenty)\s*-?\s*(?:mins?|minutes?)/i.exec(text); return m ? (words[m[1]!.toLowerCase()] ?? Number(m[1])) : null; };
 
-function recordLine(step: Step, h: History): string | null {
-  const best = recordOf(step, h.sets);
-  return best ? `${step.title}: ${formatAmount(step, best.amount)}${best.kg ? ` with ${best.kg} kg` : ''}, ${describeDay(best.day, h.today)}` : null;
+function recordLine(step: Exercise, h: History): string | null {
+  const best = bestOf(step, h.sets);
+  return best ? `${step.title}: ${formatBest(step, best)}, ${describeDay(best.day, h.today)}` : null;
 }
 
 /** An answer from fixed rules. Every number in it is a saved record, a setting or part of a rule. */
 export function reply(text: string, h: History, now: Date): ChatReply {
-  const topic = topicOf(text);
+  const topic = topicOf(text, h.library);
   const { profile, today } = h;
   const night = h.nights.find((n) => n.day === today);
   const say = (body: string, card: Card | null = null, mood: ChatReply['mood'] = 'happy', move: MoveName = 'idle'): ChatReply => ({ topic, body, card, mood, move });
@@ -171,20 +178,30 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const named = exerciseIn(text, h);
       if (named) {
         // "My best push-up" also means the harder or easier push-up they have a record for.
-        const ladder = LADDERS.find((l) => l.steps.some((s) => s.id === named.id));
-        const step = recordOf(named, h.sets) || !ladder ? named : [...ladder.steps].reverse().find((s) => recordOf(s, h.sets)) ?? named;
+        const ladder = h.library.ladders.find((l) => l.id === named.ladder);
+        const other = bestOf(named, h.sets) || !ladder ? null : [...ladder.steps].reverse().map((s) => h.library.find(s.id)!).find((s) => bestOf(s, h.sets));
+        const step = other ?? named;
         const line = recordLine(step, h);
         return line ? say(`${line}. Next time aim for ${formatAmount(step, targetFor(step, h))} a set, and add one more when it still looks clean.`, { kind: 'exercise', id: step.id }, 'proud', step.move)
           : say(`You have no record for ${step.title.toLowerCase()} yet. The first one you save is the one to beat.`, { kind: 'exercise', id: step.id }, 'focus', step.move);
       }
       const ids = [...new Set([...h.sets].reverse().map((s) => s.step_id))].slice(0, 4);
-      const lines = ids.flatMap((id) => { const found = findExercise(id); const line = found && recordLine(found.step, h); return line ? [`• ${line}`] : []; });
+      const lines = ids.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`• ${line}`] : []; });
       return lines.length ? say(`Your latest bests:\n${lines.join('\n')}`, { kind: 'progress' }, 'proud', 'flex') : say('No records yet. Finish one session and your first records are in.', { kind: 'today' }, 'focus', 'point');
+    }
+
+    case 'waiting': {
+      const waiting = neglected(h).slice(0, 3);
+      const first = waiting[0];
+      const go = first?.ladder ? allProgress(h)[first.ladder] : null;
+      return first ? say(`This has waited for two weeks or more:\n${waiting.map((w) => `• ${w.title}, last trained ${w.days} days ago`).join('\n')}`, { kind: 'exercise', id: go ? go.ladder.steps[go.current].id : first.id }, 'focus', 'point')
+        : say('Nothing has waited for two weeks or more. You’re keeping up with everything you started.', { kind: 'progress' }, 'proud', 'cheer');
     }
 
     case 'howto': {
       const step = exerciseIn(text, h)!;
-      return say(`${step.title}. ${step.setup}\n${step.cues.map((c, i) => `${i + 1}. ${c}`).join('\n')}\nWatch out: ${step.mistake.charAt(0).toLowerCase()}${step.mistake.slice(1)}`, { kind: 'exercise', id: step.id }, 'focus', step.move);
+      const how = [step.title + (step.setup ? `. ${step.setup}` : ''), ...step.cues.map((c, i) => `${i + 1}. ${c}`), ...(step.mistake ? [`Watch out: ${step.mistake.charAt(0).toLowerCase()}${step.mistake.slice(1)}`] : [])];
+      return say(step.setup ? how.join('\n') : `${step.title} is your own exercise, and you haven’t written down how to do it yet. You can add that on its page.`, { kind: 'exercise', id: step.id }, 'focus', step.move);
     }
 
     case 'week': {
@@ -229,7 +246,7 @@ export function coachFacts(h: History): string[] {
   const night = h.nights.find((n) => n.day === today);
   const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
   const progress = allProgress(h);
-  const kcal = planKcal(advice.plan, kg);
+  const kcal = planKcal(advice.plan, kg, h.library);
   const recent = [...new Set([...h.sets].reverse().map((s) => s.step_id))].slice(0, 10);
   return [
     `Today is ${today}.`,
@@ -238,11 +255,12 @@ export function coachFacts(h: History): string[] {
     profile.pain_areas.length ? `Painful areas, never load them: ${profile.pain_areas.join(', ')}.` : 'No painful areas marked.',
     ...(profile.medical_flag ? ['A health condition limits training. Only light work is allowed.'] : []),
     `Coach decision today: ${advice.kind}. ${advice.message}`,
-    ...advice.plan.map((p) => { const s = findExercise(p.step_id)!.step; return `Planned: ${p.sets} sets of ${formatAmount(s, p.amount)} ${s.title}.`; }),
+    ...advice.plan.map((p) => { const s = h.library.find(p.step_id)!; return `Planned: ${p.sets} sets of ${formatAmount(s, p.amount)} ${s.title}.`; }),
     ...(advice.plan.length ? [`Planned time: ${advice.minutes} minutes.${kcal ? ` About ${kcal} kcal.` : ''}`] : []),
     `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length} of ${profile.days_per_week}.`,
-    ...LADDERS.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
-    ...recent.flatMap((id) => { const found = findExercise(id); const line = found && recordLine(found.step, h); return line ? [`Record. ${line}.`] : []; }),
+    ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
+    ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
+    ...neglected(h).slice(0, 3).map((w) => `Not trained for a while: ${w.title}, last ${w.days} days ago.`),
     night ? `Last night: ${sayLength(sleepMinutes(night.bed_time, night.wake_time))}, felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.` : 'Last night’s sleep is not logged.',
     ...(week.average ? [`Average sleep this week: ${sayLength(week.average)}.`] : []),
     `Bedtime idea: ${sayTime(bedtimeFor(profile.wake_time, profile.sleep_goal_min))} for waking up at ${sayTime(profile.wake_time)}.`,

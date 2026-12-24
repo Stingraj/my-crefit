@@ -50,7 +50,7 @@ export default function Today() {
   const kg = latestWeight(history.weights);
   const eaten = addUp(mealsOn(history.meals, today));
   const target = targetOf(profile, kg, today);
-  const kcal = planKcal(advice.plan, kg);
+  const kcal = planKcal(advice.plan, kg, history.library);
 
   const mood: Mood = advice.kind === 'done' ? 'joy' : advice.intensity === 'light' ? 'sleepy' : 'happy';
   const move: MoveName = !greeted ? 'wave' : advice.kind === 'done' ? 'cheer' : advice.kind === 'rest' ? 'sit' : 'idle';

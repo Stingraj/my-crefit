@@ -63,7 +63,7 @@ export function Chart({ points, kind, color, unit, summary, summaryLabel, goal, 
       </View>
       {table ? (
         <View style={{ marginTop: space.s }}>
-          {[...points].reverse().filter((p) => p.value !== null).map((p, i, all) => <Row key={p.key} title={p.name} value={`${format(p.value!)} ${unit}`} last={i === all.length - 1} />)}
+          {[...points].reverse().filter((p) => p.value !== null).map((p, i, all) => <Row key={p.from} title={p.name} value={`${format(p.value!)} ${unit}`} last={i === all.length - 1} />)}
         </View>
       ) : (
         <GestureDetector gesture={Gesture.Race(slide, tap)}>
@@ -77,7 +77,7 @@ export function Chart({ points, kind, color, unit, summary, summaryLabel, goal, 
                 {kind === 'bar' ? points.map((p, i) => {
                   if (!p.value) return null;
                   const top = Math.min(y(p.value), base - 3), r = Math.min(4, bar / 2, base - top);
-                  return <Path key={p.key} d={`M${x(i) - bar / 2} ${base}V${top + r}q0 ${-r} ${r} ${-r}h${bar - r * 2}q${r} 0 ${r} ${r}V${base}z`} fill={color} opacity={at === null || at === i ? 1 : 0.35} />;
+                  return <Path key={p.from} d={`M${x(i) - bar / 2} ${base}V${top + r}q0 ${-r} ${r} ${-r}h${bar - r * 2}q${r} 0 ${r} ${r}V${base}z`} fill={color} opacity={at === null || at === i ? 1 : 0.35} />;
                 }) : (
                   <>
                     <Path d={known.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('')} stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" fill="none" />
@@ -92,7 +92,7 @@ export function Chart({ points, kind, color, unit, summary, summaryLabel, goal, 
                     <SvgText x={width - 2} y={y(goal) - 5} fontSize={11} fontFamily={font.semibold} fill={theme.ink} textAnchor="end">{`Goal ${format(goal)}`}</SvgText>
                   </>
                 ) : null}
-                {points.map((p, i) => (p.label ? <SvgText key={p.key} x={Math.min(x(i), width - p.label.length * 3.4)} y={HEIGHT - 5} fontSize={11} fontFamily={at === i ? font.semibold : font.medium} fill={at === i ? theme.ink : theme.soft} textAnchor="middle">{p.label}</SvgText> : null))}
+                {points.map((p, i) => (p.label ? <SvgText key={p.from} x={Math.min(x(i), width - p.label.length * 3.4)} y={HEIGHT - 5} fontSize={11} fontFamily={at === i ? font.semibold : font.medium} fill={at === i ? theme.ink : theme.soft} textAnchor="middle">{p.label}</SvgText> : null))}
               </Svg>
             ) : null}
           </View>

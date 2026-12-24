@@ -1,8 +1,9 @@
+import { buildLibrary, STANDARD } from '@/content/library';
 import { findStep } from '@/content/path';
 import type { Profile, Session, TrainingSet } from '@/db/repo';
 import { TESTS, type TestId } from '@/domain/bodyCheck';
-import { addDays } from '@/domain/dates';
-import { decide, sessionMinutes, sessionReview, type History } from '@/domain/today';
+import { addDays, daysBetween } from '@/domain/dates';
+import { decide, neglected, nextPractice, sessionMinutes, sessionReview, type History } from '@/domain/today';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
@@ -82,17 +83,34 @@ describe('coach', () => {
   it('reviews a session against earlier ones', () => {
     const first = [set('pull-2', '2026-03-01', { reps: 4 })];
     const next = [...first, set('pull-2', '2026-03-04', { reps: 6 }), set('pull-2', '2026-03-04', { reps: 7 })];
-    expect(sessionReview(session('2026-03-01'), first)).toEqual([{ title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false }]);
-    expect(sessionReview(session('2026-03-04'), next)).toEqual([{ title: 'Pull-up', detail: 'New best: 7 reps, up from 4', record: true }]);
-    expect(sessionReview(session('2026-03-01'), next)[0]!.record).toBe(false);
+    expect(sessionReview(session('2026-03-01'), first, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: '1 set, best 4 reps. Your first record here', record: false }]);
+    expect(sessionReview(session('2026-03-04'), next, STANDARD)).toEqual([{ id: 'pull-2', title: 'Pull-up', detail: 'New best: 7 reps, up from 4', record: true }]);
+    expect(sessionReview(session('2026-03-01'), next, STANDARD)[0]!.record).toBe(false);
+  });
+});
+
+describe('what to practise', () => {
+  it('names what has been left alone for two weeks, longest first', () => {
+    const h = history({ sets: [set('push-2', '2026-02-01', { reps: 10 }), set('pull-2', '2026-02-10', { reps: 4 }), set('core-1', TODAY, { seconds: 30 })] });
+    expect(neglected(h).map((n) => n.ladder)).toEqual(['push', 'pull']);
+    expect(neglected(h)[0]!.days).toBe(daysBetween('2026-02-01', TODAY));
+  });
+
+  it('builds the next step from recorded sets only', () => {
+    const push = STANDARD.find('push-2')!;
+    expect(nextPractice(push, [])).toContain('one easy session');
+    expect(nextPractice(push, [set('push-2', TODAY, { reps: 5 })])).toBe('Your best is 5 reps. Aim for 6 reps next time.');
+    expect(nextPractice(push, [1, 2].map(() => set('push-2', TODAY, { reps: push.rule.amount })))).toBe('You did 2 sets of 12 reps in one day. Your target is 3 sets.');
+    const trick = STANDARD.all.find((e) => e.measure === 'attempts')!;
+    expect(nextPractice(trick, [set(trick.id, TODAY, { attempts: 10, successes: 0 })])).toContain('No clean one in your last 10 tries');
   });
 
   it('counts a heavier weight as a new best, even with fewer reps', () => {
-    const light = set('row', '2026-03-01', { reps: 12, kg: 10 });
-    const heavy = set('row', '2026-03-04', { reps: 8, kg: 12.5 });
-    expect(sessionReview(session('2026-03-04'), [light, heavy])).toEqual([{ title: 'Bent-over row', detail: 'New best: 8 reps with 12.5 kg, up from 10 kg', record: true }]);
-    expect(sessionReview(session('2026-03-04'), [heavy, { ...light, session_id: 'x' }, set('row', '2026-03-04', { reps: 20, kg: 10 })])[0]!.detail).toContain('12.5 kg');
+    const light = set('str-row', '2026-03-01', { reps: 12, weight_kg: 10 });
+    const heavy = set('str-row', '2026-03-04', { reps: 8, weight_kg: 12.5 });
+    expect(sessionReview(session('2026-03-04'), [light, heavy], STANDARD)).toEqual([{ id: 'str-row', title: 'Bent-over row', detail: 'New best: 12.5 kg for 8 reps, up from 10 kg for 12 reps', record: true }]);
+    expect(sessionReview(session('2026-03-04'), [heavy, { ...light, session_id: 'x' }, set('str-row', '2026-03-04', { reps: 20, weight_kg: 10 })], STANDARD)[0]!.detail).toContain('12.5 kg');
     // A heavier try that went wrong doesn't hide the good ones.
-    expect(sessionReview(session('2026-03-01'), [light, set('row', '2026-03-01', { reps: 0, kg: 20 })])[0]!.detail).toContain('12 reps with 10 kg');
+    expect(sessionReview(session('2026-03-01'), [light, set('str-row', '2026-03-01', { reps: 0, weight_kg: 20 })], STANDARD)[0]!.detail).toContain('10 kg for 12 reps');
   });
 });

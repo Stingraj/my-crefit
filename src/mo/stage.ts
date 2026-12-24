@@ -100,6 +100,7 @@ function propParts(prop: Prop): THREE.BufferGeometry | null {
     ...[-0.27, 0.27].flatMap((x) => [-0.08, 0.08].map((z) => rod(FUR.cream, 0.05, 0.05, [x, 0.052, z], [Math.PI / 2, 0, 0]))),
   ]);
   if (prop === 'sword') return join([rod(FUR.wood, 0.024, 0.86, [0, 0.5, 0]), rod(FUR.ink, 0.032, 0.22, [0, -0.02, 0]), rod(FUR.deep, 0.075, 0.025, [0, 0.1, 0]), ball(FUR.wood, [0, 0.93, 0], 0.024)]);
+  if (prop === 'staff') return join([rod(FUR.wood, 0.026, 1.5, [0, 0, 0]), ...[-1, 1].map((y) => rod(FUR.ink, 0.034, 0.16, [0, y * 0.68, 0]))]);
   return null;
 }
 /** Boxes, walls and mats stand somewhere else for each move. */
@@ -107,6 +108,7 @@ const BLOCKS = { box: FUR.wood, wall: FUR.wall, mat: FUR.mat } as const;
 const PLACES: Partial<Record<MoveName, { size: V3; at: V3 }>> = {
   wallSit: { size: [1.2, 1.9, 0.06], at: [0, 0.95, -0.46] }, wallHandstand: { size: [1.2, 2.15, 0.06], at: [0, 1.07, 0.42] }, sidePlank: { size: [1.9, 0.03, 0.9], at: [0, -0.016, 0] },
   inclinePushup: { size: [0.9, 0.4, 0.36], at: [0, 0.2, 0.54] }, dip: { size: [0.9, 0.4, 0.4], at: [0, 0.2, -0.22] }, stepUp: { size: [0.8, 0.24, 0.5], at: [0, 0.12, 0.34] },
+  bench: { size: [0.44, 0.28, 1.06], at: [0, 0.14, -0.2] },
 };
 
 function disc(color: string, r: number): THREE.Mesh {
@@ -341,6 +343,7 @@ export class Stage {
         const add = (g: THREE.BufferGeometry) => new THREE.Mesh(g, this.material);
         if (prop === 'dumbbells') { object = new THREE.Group(); object.add(add(dumbbell()), add(dumbbell())); }
         else if (prop === 'oneDumbbell') object = add(dumbbell().rotateZ(Math.PI / 2));
+        else if (prop === 'balls') { object = new THREE.Group(); object.add(...[FUR.mat, FUR.white, FUR.wood].map((color) => add(ball(color, [0, 0, 0], 0.07)))); }
         else if (block) { const b = PLACES[name] ?? { size: [0.95, 0.03, 2] as const, at: [0, -0.016, 0] as const }; object = add(box(BLOCKS[block], b.size, b.at)); }
         else object = add(propParts(prop)!);
         object.traverse((o) => { o.frustumCulled = false; });
@@ -465,6 +468,17 @@ export class Stage {
       sword.position.copy(l);
       sword.rotation.set(0.35, 0, move.spin && !this.still ? -time * 5.2 : -0.75);
     }
+    const staff = this.props.get('staff');
+    if (staff?.visible) {
+      staff.position.copy(l).z += 0.08;
+      staff.rotation.set(0.12, 0, this.still ? -0.9 : -time * 4.4);
+    }
+    const balls = this.props.get('balls');
+    if (balls?.visible) balls.children.forEach((one, i) => {
+      // Each ball flies from hand to hand, one third of a round after the last.
+      const t = (this.still ? 0.08 : time / 1.35) + i / 3, half = (t % 1) * 2, side = half < 1 ? 1 : -1, fly = half % 1;
+      one.position.set(side * (0.32 - 0.64 * fly), 0.95 + 0.75 * 4 * fly * (1 - fly), 0.46);
+    });
   }
 
   private aim(ease: number, want: Frame) {

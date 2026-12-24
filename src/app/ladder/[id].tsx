@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Waiting } from '@/components/State';
-import { LADDER_BY_ID, LEVELS, type LadderId } from '@/content/path';
+import { LEVELS, type LadderId } from '@/content/path';
 import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { line, radius, space } from '@/design/tokens';
@@ -19,7 +19,7 @@ export default function LadderScreen() {
   const { data: history, error, retry } = useHistory();
   const [renaming, setRenaming] = useState<string | null>(null);
   if (!history) return <Waiting error={error} retry={retry} />;
-  const ladder = LADDER_BY_ID[id];
+  const ladder = history.library.ladders.find((l) => l.id === id);
   if (!ladder) return <Screen onBack={goBack} title="Not found"><Text>There is no ladder at this address.</Text></Screen>;
   const progress = allProgress(history)[id];
   const names = history.profile.skill_names;
@@ -52,7 +52,7 @@ export default function LadderScreen() {
           const passed = state === 'done' || state === 'placed';
           const text = note(state, step, days.length);
           return (
-            <Pressable key={step.id} accessibilityRole="button" accessibilityLabel={`${LEVELS[i]}: ${step.title}. ${state === 'current' ? 'Your current step. ' : ''}${text ?? ''}`} onPress={() => { tap(); router.push(`/step/${step.id}`); }}
+            <Pressable key={step.id} accessibilityRole="button" accessibilityLabel={`${LEVELS[i]}: ${step.title}. ${state === 'current' ? 'Your current step. ' : ''}${text ?? ''}`} onPress={() => { tap(); router.push(`/exercise/${step.id}`); }}
               style={({ pressed }) => [styles.step, pressed && { opacity: 0.6 }]}>
               <View style={styles.rail}>
                 <View style={[styles.wire, { backgroundColor: i === 0 ? 'transparent' : passed || state === 'current' ? theme.ink : theme.track }]} />

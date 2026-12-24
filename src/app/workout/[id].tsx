@@ -1,72 +1,76 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
+import { Hero } from '@/components/Hero';
 import { Waiting } from '@/components/State';
 import { Facts, focusTint, PlanList, planText, startPlan } from '@/components/workout';
-import { findExercise } from '@/content/exercises';
 import { findWorkout } from '@/content/workouts';
+import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { latestWeight } from '@/domain/food';
+import { readiness } from '@/domain/sleep';
 import { decide } from '@/domain/today';
-import { buildWorkout, planKcal } from '@/domain/workouts';
+import { buildWorkout, planKcal, planMinutes } from '@/domain/workouts';
 import { useHistory } from '@/lib/history';
-import { Mo } from '@/mo/Mo';
 
+/** Three kinds share this screen: today's plan, a ready workout that is fitted to you, and one you built yourself. */
 export default function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { data: history, error, retry } = useHistory();
+  const { data: mine, error: mineError, retry: again } = useRepo((repo) => repo.workouts());
   const [chosen, setChosen] = useState<string | null>(null);
-  if (!history) return <Waiting error={error} retry={retry} />;
+  if (!history || !mine) return <Waiting error={error ?? mineError} retry={error ? retry : again} />;
 
+  const { library, profile } = history;
   const def = findWorkout(id);
   const advice = id === 'today' ? decide(history) : null;
-  if (!def && !advice) return <Screen onBack={goBack} title="Not found"><Text>There is no workout at this address.</Text></Screen>;
-  const built = def ? buildWorkout(def, history) : { plan: advice!.plan, minutes: advice!.minutes, intensity: advice!.intensity, left: [] };
-  const { plan, minutes, left } = built;
-  const title = def?.title ?? advice!.title;
-  const kcal = planKcal(plan, latestWeight(history.weights));
+  const own = mine.find((w) => w.id === id);
+  if (!def && !advice && !own) return <Screen onBack={goBack} title="Not found"><Text>This workout was deleted, or there never was one at this address.</Text></Screen>;
+
+  const ownPlan = own?.plan.filter((p) => library.find(p.step_id)) ?? [];
+  const built = def ? buildWorkout(def, history) : advice ? { plan: advice.plan, minutes: advice.minutes, intensity: advice.intensity, left: [] }
+    : { plan: ownPlan, minutes: planMinutes(ownPlan, library), intensity: readiness(history.nights.find((n) => n.day === history.today)), left: [] };
+  const { plan, minutes, left, intensity } = built;
+  const title = def?.title ?? advice?.title ?? own!.title;
+  const kcal = planKcal(plan, latestWeight(history.weights), library);
   const shown = chosen ?? plan[0]?.step_id ?? null;
-  const step = shown ? findExercise(shown)!.step : null;
+  const step = shown ? library.find(shown) : null;
   const item = plan.find((p) => p.step_id === shown);
-  const lighter = built.intensity === 'light' && def?.effort !== 'Easy' && plan.length > 0;
+  // Your own workout stays exactly as you built it, so what hurts is only pointed out.
+  const sore = own ? plan.flatMap((p) => { const e = library.find(p.step_id)!; const part = e.loads.find((l) => profile.pain_areas.includes(l)); return part ? [`${e.title} loads your ${part}.`] : []; }) : [];
 
   return (
     <Screen onBack={goBack}
       footer={plan.length ? <Button title="Start workout" icon="play" onPress={() => void startPlan(title, plan)} /> : undefined}
       top={
-        <View style={[styles.hero, { backgroundColor: def ? focusTint(theme, def.focus) : theme.sun, paddingTop: insets.top + space.l }]}>
-          <View style={[styles.ground, { backgroundColor: theme.background, opacity: theme.dark ? 0.35 : 0.55 }]} />
-          <Mo move={step?.move ?? def?.move ?? 'idle'} mood="focus" width={Math.min(width, 380)} height={250} label={step ? `Mo showing: ${step.title}` : 'Mo'} />
+        <Hero move={step?.move ?? def?.move ?? 'idle'} tint={def ? focusTint(theme, def.focus) : undefined} label={step ? `Mo showing: ${step.title}` : 'Mo'}>
           {step && item ? <View style={[styles.now, { backgroundColor: theme.card }]}><Text kind="label" numberOfLines={1}>{step.title}, {planText(step, item)}</Text></View> : null}
-        </View>
+        </Hero>
       }>
       <Text kind="title" style={{ marginTop: space.xl }}>{title}</Text>
-      <Text tone="soft" style={{ marginTop: space.xs, marginBottom: space.l }}>{def?.about ?? advice!.message}</Text>
+      <Text tone="soft" style={{ marginTop: space.xs, marginBottom: space.l }}>{def?.about ?? advice?.message ?? 'Built by you. The numbers stay as you set them.'}</Text>
       {plan.length ? (
         <>
-          <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Exercises', value: String(plan.length) }, kcal ? { label: 'Energy', value: `~${kcal}`, unit: 'kcal' } : { label: 'Effort', value: def?.effort ?? (advice!.kind === 'rest' ? 'Easy' : 'Yours') }]} />
-          {lighter ? <Card tint={theme.hue.sleep.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.sleep.text }}>Lighter today</Text><Text style={{ color: theme.hue.sleep.text }}>You slept badly, so each exercise has one set less.</Text></Card> : null}
-          {built.intensity === 'strong' && plan.length ? <Card tint={theme.hue.food.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.food.text }}>Good night, good day</Text><Text style={{ color: theme.hue.food.text }}>You slept well. If it feels right, go for a record.</Text></Card> : null}
+          <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Exercises', value: String(plan.length) }, kcal ? { label: 'Energy', value: `~${kcal}`, unit: 'kcal' } : { label: 'Effort', value: def?.effort ?? (advice?.kind === 'rest' ? 'Easy' : 'Yours') }]} />
+          {sore.length ? <Card tint={theme.errorTint} style={{ marginTop: space.m }}><Text>{sore.join(' ')} You marked that as painful, so leave it out for now.</Text></Card> : null}
+          {intensity === 'light' && def?.effort !== 'Easy' ? <Card tint={theme.hue.sleep.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.sleep.text }}>{own ? 'Take it easier today' : 'Lighter today'}</Text><Text style={{ color: theme.hue.sleep.text }}>{own ? 'You slept badly. Leave out the last set of each exercise.' : 'You slept badly, so each exercise has one set less.'}</Text></Card> : null}
+          {intensity === 'strong' ? <Card tint={theme.hue.food.tint} style={{ marginTop: space.m }}><Text kind="strong" style={{ color: theme.hue.food.text }}>Good night, good day</Text><Text style={{ color: theme.hue.food.text }}>You slept well. If it feels right, go for a record.</Text></Card> : null}
           <Section title="Exercises"><PlanList plan={plan} history={history} chosen={shown} onChoose={setChosen} /></Section>
-          <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Tap an exercise and Mo shows it. Targets grow with your records.</Text>
+          <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Tap an exercise and Mo shows it.{own ? '' : ' Targets grow with your records.'}</Text>
         </>
-      ) : <Card><Text>{advice ? 'There is nothing to train right now.' : 'Everything in this workout needs equipment you don’t have, or loads something that hurts.'}</Text></Card>}
+      ) : <Card><Text>{advice ? 'There is nothing to train right now.' : own ? 'The exercises of this workout aren’t on this phone. Edit it to choose others.' : 'Everything in this workout needs equipment you don’t have, or loads something that hurts.'}</Text></Card>}
       {left.length ? <Section title="Left out for you" card>{left.map((l, i) => <Row key={l.title} title={l.title} detail={`It ${l.why}`} last={i === left.length - 1} />)}</Section> : null}
       {left.length ? <Button kind="text" title="Change equipment or pain areas" onPress={() => router.push('/profile')} /> : null}
       {advice ? <Button kind="text" style={{ marginTop: space.m }} title="Why this plan?" onPress={() => router.push('/why')} /> : null}
+      {own ? <Button kind="quiet" icon="edit" style={{ marginTop: space.xl }} title="Edit workout" onPress={() => router.push(`/workout/edit?id=${own.id}`)} /> : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden', paddingBottom: space.xl },
-  ground: { position: 'absolute', bottom: -150, width: 460, height: 230, borderRadius: 230 },
   now: { position: 'absolute', bottom: space.m, maxWidth: '86%', paddingHorizontal: space.l, paddingVertical: space.s, borderRadius: radius.pill },
 });

@@ -19,7 +19,7 @@ type Key = {
   toes?: number | readonly [number, number];
 };
 
-export type Prop = 'bar' | 'board' | 'sword' | 'wall' | 'box' | 'dumbbells' | 'oneDumbbell' | 'mat';
+export type Prop = 'bar' | 'board' | 'sword' | 'wall' | 'box' | 'dumbbells' | 'oneDumbbell' | 'mat' | 'balls' | 'staff';
 
 export type Move = {
   keys: readonly Key[];
@@ -32,7 +32,7 @@ export type Move = {
   flow?: boolean;
   /** The pose that explains the move best, for still pictures. */
   best?: number;
-  /** Hands or a foot that turn the sword around. */
+  /** Turns the sword or staff around. */
   spin?: boolean;
 };
 
@@ -76,6 +76,7 @@ export const MOVES = {
   plank: { keys: [{ ...PLANK, hip: [0, 0.29, -0.2], lean: 80, hands: [0.2, 0.05, 0.4] }, { ...PLANK, hip: [0, 0.3, -0.2], lean: 80, hands: [0.2, 0.05, 0.4] }], time: 2.6, turn: SIDE, props: ['mat'], best: 0 },
   dip: { keys: [{ hip: [0, 0.5, 0.2], lean: -4, hands: [0.3, 0.46, -0.08], feet: [0.14, 0.02, 0.66], toes: -30 }, { hip: [0, 0.28, 0.24], lean: -2, hands: [0.3, 0.46, -0.08], feet: [0.14, 0.02, 0.66], toes: -30 }], time: 1.9, turn: SIDE, props: ['box'], best: 1 },
   press: { keys: [{ ...down, hands: [0.56, 1.1, 0.16] }, { ...down, head: [-4, 0, 0], hands: [0.6, 1.72, 0.08] }], time: 2, turn: FRONT, props: ['dumbbells'], best: 1 },
+  bench: { keys: [{ ...LYING, hip: [0, 0.5, 0.12], hands: [0.5, 0.66, -0.26], feet: [0.28, 0, 0.4] }, { ...LYING, hip: [0, 0.5, 0.12], hands: [0.26, 1.06, -0.28], feet: [0.28, 0, 0.4] }], time: 2.2, turn: SIDE - 6, props: ['dumbbells', 'box'], best: 1 },
   punch: { keys: [{ ...down, hip: [0, 0.58, 0], yaw: 22, feet: two([0.16, 0, 0.2], [-0.16, 0, -0.16]), hands: two([0.14, 1.12, 0.32], [-0.06, 1.08, 0.72]) }, { ...down, hip: [0, 0.58, 0], yaw: -22, feet: two([0.16, 0, 0.2], [-0.16, 0, -0.16]), hands: two([0.06, 1.08, 0.72], [-0.14, 1.12, 0.32]) }], time: 0.8, turn: 40, best: 0 },
 
   // Pull
@@ -85,6 +86,7 @@ export const MOVES = {
   curl: { keys: [{ ...down, hands: [0.36, 0.62, 0.14] }, { ...down, hands: [0.34, 1.1, 0.28] }], time: 1.9, turn: 34, props: ['dumbbells'], best: 1 },
   deadlift: { keys: [{ hip: [0, 0.54, -0.2], lean: 60, head: [-10, 0, 0], hands: [0.24, 0.24, 0.2], feet: [0.15, 0, 0] }, { ...down, hands: [0.32, 0.56, 0.16] }], time: 2.5, turn: SIDE - 10, props: ['dumbbells'], best: 0 },
   gobletSquat: { keys: [{ ...down, feet: [0.22, 0, 0], hands: [0.1, 0.9, 0.36] }, { hip: [0, 0.32, -0.14], lean: 20, hands: [0.1, 0.68, 0.36], feet: [0.24, 0, 0] }], time: 2.5, turn: SIDE - 24, props: ['oneDumbbell'], best: 1 },
+  carry: { keys: [{ ...down, hands: two([0.42, 0.46, 0.05], [-0.42, 0.46, 0]), feet: two([0.13, 0.02, 0.2], [-0.13, 0.06, -0.22]), toes: [-14, 40] }, { ...down, hands: two([0.42, 0.46, 0], [-0.42, 0.46, 0.05]), feet: two([0.13, 0.06, -0.22], [-0.13, 0.02, 0.2]), toes: [40, -14] }], time: 1.2, turn: 48, props: ['dumbbells'], best: 0 },
   superman: { keys: [{ hip: [0, 0.24, -0.1], lean: 88, head: [2, 0, 0], hands: [0.2, 0.14, 0.76], feet: [0.12, 0.12, -0.66], toes: 120 }, { hip: [0, 0.25, -0.1], lean: 74, head: [-10, 0, 0], hands: [0.22, 0.5, 0.74], feet: [0.13, 0.34, -0.62], toes: 130 }], time: 2.2, turn: SIDE, props: ['mat'], best: 1 },
 
   // Core
@@ -101,6 +103,11 @@ export const MOVES = {
   airplane: { keys: [{ ...down, hands: [0.4, 0.66, 0], feet: two([0.06, 0, 0], [-0.1, 0.02, -0.12]) }, { hip: [0, 0.62, -0.04], lean: 72, head: [-12, 0, 0], hands: [0.76, 0.84, 0.26], feet: two([0.06, 0, 0], [-0.1, 0.78, -0.62]), toes: [0, 90] }], time: 2.8, turn: 40, best: 1 },
   reach: { keys: [{ ...down }, { ...down, hip: [0, 0.66, 0], head: [-12, 0, 0], hands: [0.5, 1.84, 0.02], feet: [0.15, 0.04, 0.02], toes: 25 }], time: 2.6, turn: FRONT, best: 1 },
   fold: { keys: [{ ...down }, { hip: [0, 0.68, -0.2], lean: 122, head: [34, 0, 0], hands: [0.34, 0.1, 0.3], feet: [0.14, 0, -0.04] }], time: 3.4, turn: SIDE, best: 1 },
+  seatedFold: { keys: [{ hip: [0, 0.22, -0.22], lean: 4, hands: [0.24, 0.46, 0.2], feet: [0.13, 0.1, 0.4], toes: -78 }, { hip: [0, 0.22, -0.22], lean: 56, head: [-6, 0, 0], hands: [0.2, 0.26, 0.38], feet: [0.13, 0.1, 0.4], toes: -78 }], time: 3.4, turn: SIDE, props: ['mat'], best: 1 },
+  hipFlexor: { keys: [{ hip: [0, 0.42, -0.04], hands: two([0.24, 0.56, 0.3], [-0.38, 0.6, 0.02]), feet: two([0.14, 0, 0.32], [-0.14, 0.1, -0.44]), toes: [0, 95] }, { hip: [0, 0.38, 0.08], lean: -6, head: [-4, 0, 0], hands: two([0.24, 0.52, 0.36], [-0.62, 1.2, 0.1]), feet: two([0.14, 0, 0.32], [-0.14, 0.1, -0.44]), toes: [0, 95] }], time: 3.4, turn: SIDE, props: ['mat'], best: 1 },
+  middleSplit: { keys: [{ hip: [0, 0.36, -0.06], lean: 24, head: [-8, 0, 0], hands: [0.16, 0.05, 0.34], feet: [0.46, 0.02, 0] }, { hip: [0, 0.2, -0.04], lean: 12, head: [-4, 0, 0], hands: [0.17, 0.05, 0.34], feet: [0.62, 0.04, 0] }], time: 3.6, turn: FRONT, best: 1 },
+  bridge: { keys: [{ ...LYING, hip: [0, 0.2, 0.05], hands: [0.32, 0.05, -0.62], feet: [0.17, 0, 0.44] }, { hip: [0, 0.66, 0.1], lean: -112, head: [-64, 0, 0], hands: [0.3, 0.05, -0.62], feet: [0.17, 0, 0.44] }], time: 3.4, turn: SIDE, props: ['mat'], best: 1 },
+  swing: { keys: [{ ...down, lean: -3, hands: two([0.52, 0.94, 0.04], [-0.42, 0.7, -0.06]), feet: two([0.08, 0, 0], [-0.13, 0.34, 0.42]), toes: [0, -24] }, { ...down, lean: 8, hands: two([0.52, 0.94, 0.04], [-0.42, 0.74, 0.18]), feet: two([0.08, 0, 0], [-0.13, 0.24, -0.44]), toes: [0, 60] }], time: 1.5, turn: SIDE - 8, best: 0 },
   deepSquat: { keys: [{ hip: [0, 0.3, -0.12], lean: 20, hands: [0.1, 0.62, 0.38], feet: [0.26, 0, 0.04] }, { hip: [0, 0.285, -0.12], lean: 18, hands: [0.1, 0.61, 0.38], feet: [0.26, 0, 0.04] }], time: 2.8, turn: SIDE - 24, best: 0 },
   cobra: { keys: [{ hip: [0, 0.22, -0.12], lean: 88, head: [0, 0, 0], hands: [0.32, 0.03, 0.2], feet: [0.12, 0.12, -0.66], toes: 120 }, { hip: [0, 0.23, -0.12], lean: 46, head: [-14, 0, 0], hands: [0.32, 0.03, 0.2], feet: [0.12, 0.12, -0.66], toes: 120 }], time: 3.4, turn: SIDE, props: ['mat'], best: 1 },
   downDog: { keys: [{ hip: [0, 0.82, -0.2], lean: 118, head: [30, 0, 0], hands: [0.34, 0.04, 0.72], feet: [0.14, 0.03, -0.52], toes: 20 }, { hip: [0, 0.86, -0.22], lean: 122, head: [34, 0, 0], hands: [0.34, 0.04, 0.72], feet: [0.14, 0, -0.52], toes: 5 }], time: 3, turn: SIDE, props: ['mat'], best: 0 },
@@ -120,10 +127,13 @@ export const MOVES = {
   ], time: 0.74, turn: SIDE - 6, flow: true, best: 0 },
   highKnees: { keys: [{ ...down, hip: [0, 0.66, 0], hands: two([0.34, 0.8, -0.18], [-0.3, 1.06, 0.34]), feet: two([0.12, 0.42, 0.24], [-0.12, 0.03, 0]), toes: [20, 20] }, { ...down, hip: [0, 0.66, 0], hands: two([0.3, 1.06, 0.34], [-0.34, 0.8, -0.18]), feet: two([0.12, 0.03, 0], [-0.12, 0.42, 0.24]), toes: [20, 20] }], time: 0.62, turn: 40, best: 0 },
   jumpingJack: { keys: [{ ...down, hands: [0.4, 0.6, 0], feet: [0.09, 0, 0] }, { ...down, hip: [0, 0.7, 0], hands: [0.62, 1.66, 0.02], feet: [0.4, 0.08, 0], toes: 20 }], time: 0.9, turn: 0, best: 1 },
+  hop: { keys: [{ ...down, hip: [0, 0.55, 0], hands: [0.46, 0.7, 0.16] }, { ...down, hip: [0, 0.78, 0], head: [-3, 0, 0], hands: [0.48, 0.92, 0.14], feet: [0.12, 0.16, 0], toes: 38 }], time: 0.62, turn: 26, best: 1 },
   burpee: { keys: [{ ...down }, { hip: [0, 0.36, -0.1], lean: 58, head: [-10, 0, 0], hands: [0.26, 0.03, 0.42], feet: [0.18, 0.02, 0], toes: 30 }, { ...PLANK }, { hip: [0, 0.36, -0.1], lean: 58, head: [-10, 0, 0], hands: [0.26, 0.03, 0.42], feet: [0.18, 0.02, 0], toes: 30 }, { ...down, hip: [0, 0.98, 0], head: [-8, 0, 0], hands: [0.56, 2.04, 0.04], feet: [0.16, 0.36, 0], toes: 45 }], time: 3.4, turn: SIDE - 10, best: 2 },
   skate: { keys: [{ hip: [0, 0.7, -0.04], lean: 16, yaw: 20, hands: two([0.56, 1.06, 0.1], [-0.6, 0.98, 0.02]), feet: two([0.34, 0.17, 0], [-0.3, 0.17, 0]) }, { hip: [0, 0.62, -0.06], lean: 22, yaw: 20, hands: two([0.6, 0.98, 0.14], [-0.56, 1.06, 0]), feet: two([0.34, 0.17, 0], [-0.3, 0.17, 0]) }], time: 1.8, turn: 22, props: ['board'], best: 1 },
   ollie: { keys: [{ hip: [0, 0.56, -0.08], lean: 28, yaw: 20, hands: two([0.5, 0.72, 0.1], [-0.52, 0.72, 0]), feet: two([0.3, 0.17, 0], [-0.32, 0.17, 0]) }, { hip: [0, 1.06, 0], lean: 12, yaw: 20, head: [-4, 0, 0], hands: two([0.62, 1.66, 0.1], [-0.64, 1.56, 0]), feet: two([0.32, 0.66, 0], [-0.3, 0.58, 0]) }], time: 1.2, turn: 22, props: ['board'], best: 1 },
   spin: { keys: [{ ...down, feet: [0.2, 0, 0], hands: two([0.5, 1.0, 0.38], [-0.38, 0.68, 0.1]) }, { ...down, feet: [0.2, 0, 0], hands: two([0.56, 1.1, 0.34], [-0.38, 0.68, 0.1]) }], time: 1.5, turn: FRONT, props: ['sword'], spin: true, best: 0 },
+  staff: { keys: [{ ...down, feet: [0.22, 0, 0], hands: two([0.14, 1.0, 0.5], [-0.34, 0.76, 0.24]) }, { ...down, hip: [0, 0.6, 0], yaw: 8, feet: [0.22, 0, 0], hands: two([0.24, 0.94, 0.5], [-0.34, 0.74, 0.24]) }], time: 1.6, turn: FRONT, props: ['staff'], spin: true, best: 0 },
+  juggle: { keys: [{ ...down, head: [-6, 0, 0], hands: two([0.32, 0.92, 0.36], [-0.32, 0.78, 0.36]) }, { ...down, head: [-6, 0, 0], hands: two([0.32, 0.78, 0.36], [-0.32, 0.92, 0.36]) }], time: 0.9, turn: 0, props: ['balls'], best: 0 },
 } satisfies Record<string, Move>;
 
 export type MoveName = keyof typeof MOVES;

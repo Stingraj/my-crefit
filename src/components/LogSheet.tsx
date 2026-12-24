@@ -23,7 +23,7 @@ export function LogSheet({ open, onClose, history }: { open: boolean; onClose: (
   const last = history.weights.at(-1)?.kg ?? 65;
   const close = () => { onClose(); setView('menu'); setKg(null); };
   const leave = (go: () => void) => () => { close(); go(); };
-  const run = () => { const p = allProgress(history).engine; const step = p.ladder.steps[p.current]; void startPlan(step.title, [planItem(step)]); };
+  const run = () => { const p = allProgress(history).engine; const step = history.library.find(p.ladder.steps[p.current].id)!; void startPlan(step.title, [planItem(step)]); };
 
   const items: Item[] = [
     { icon: 'food', topic: 'food', title: 'Food', go: leave(() => router.push({ pathname: '/food/add', params: { slot: slotAt(new Date().getHours()) } })) },
@@ -31,7 +31,7 @@ export function LogSheet({ open, onClose, history }: { open: boolean; onClose: (
     { icon: 'moon', topic: 'sleep', title: 'Sleep', go: leave(() => router.push('/sleep')) },
     { icon: 'scale', topic: 'train', title: 'Weight', go: () => setView('weight') },
     { icon: 'run', topic: 'train', title: 'A run', go: leave(run) },
-    { icon: 'train', topic: 'train', title: 'Workout', go: leave(() => router.push('/train')) },
+    { icon: 'train', topic: 'train', title: 'Workout', go: leave(() => router.push('/log')) },
   ];
 
   return (

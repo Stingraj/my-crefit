@@ -1,108 +1,138 @@
 import * as Speech from 'expo-speech';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { ExercisePicker } from '@/components/ExercisePicker';
+import { Hero } from '@/components/Hero';
 import { PARTS } from '@/components/questions';
 import { SessionReview } from '@/components/SessionReview';
 import { Waiting } from '@/components/State';
 import { Awake, Stopwatch } from '@/components/Stopwatch';
-import { findExercise } from '@/content/exercises';
-import type { Step } from '@/content/path';
+import type { Exercise, Library } from '@/content/library';
 import { getRepo, useRepo, type PlanItem, type Session, type TrainingSet } from '@/db';
-import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, Card, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
-import { amountOf, beats, formatAmount, recordOf, type BestSet } from '@/domain/evidence';
+import { amountOf, beats, bestOf, EMPTY_SET, formatBest, setText } from '@/domain/evidence';
+import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
-import { Mo, type Mood, type MoveName } from '@/mo/Mo';
+import { readLibrary } from '@/lib/history';
+import { useBackButton } from '@/lib/leave';
+import type { Mood, MoveName } from '@/mo/Mo';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets() }), id);
+  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), library: await readLibrary(repo) }), id);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
-  if (data.session.finished_at) return <SessionReview session={data.session} sets={data.sets} />;
-  return <Player session={data.session} all={data.sets} />;
+  if (data.session.finished_at) return <SessionReview session={data.session} sets={data.sets} library={data.library} />;
+  // An exercise made on another phone may not have arrived here yet.
+  const plan = data.session.plan.filter((item) => data.library.find(item.step_id));
+  if (!plan.length) return <Screen onBack={goBack} title={data.session.title}><Text>The exercises of this session aren’t on this phone yet. Connect to the internet and open it again.</Text></Screen>;
+  return <Player session={{ ...data.session, plan }} sets={data.sets.filter((s) => s.session_id === id)} before={data.sets.filter((s) => s.session_id !== id)} library={data.library} />;
 }
 
 const setsFor = (sets: TrainingSet[], item: PlanItem) => sets.filter((s) => s.step_id === item.step_id);
-const needed = (item: PlanItem) => (findExercise(item.step_id)?.step.perSide ? item.sets * 2 : item.sets);
+type Numbers = Partial<Pick<TrainingSet, 'reps' | 'seconds' | 'metres' | 'attempts' | 'successes' | 'weight_kg'>>;
 
-function Player({ session, all }: { session: Session; all: TrainingSet[] }) {
-  const theme = useTheme();
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const sets = all.filter((s) => s.session_id === session.id);
+function Player({ session, sets, before, library }: { session: Session; sets: TrainingSet[]; before: TrainingSet[]; library: Library }) {
+  const needed = (item: PlanItem) => (library.find(item.step_id)!.perSide ? item.sets * 2 : item.sets);
   // Open on the first exercise that still has sets to do.
-  const [index, setIndex] = useState(() => Math.max(0, session.plan.findIndex((item) => setsFor(sets, item).length < needed(item))));
+  const [wanted, setIndex] = useState(() => Math.max(0, session.plan.findIndex((item) => setsFor(sets, item).length < needed(item))));
   const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [rested, setRested] = useState<number | null>(null);
   const [hurting, setHurting] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const counted = useRef<Numbers | null>(null);
+  // An exercise that was just added arrives a moment after it was chosen.
+  const index = Math.min(wanted, session.plan.length - 1);
   const item = session.plan[index]!;
-  const { step } = findExercise(item.step_id)!;
+  const step = library.find(item.step_id)!;
   const done = setsFor(sets, item);
+  const lastTime = setsFor(before, item).at(-1);
   const last = index === session.plan.length - 1;
   const total = session.plan.reduce((n, p) => n + needed(p), 0);
   const count = session.plan.reduce((n, p) => n + Math.min(needed(p), setsFor(sets, p).length), 0);
-  const old = recordOf(step, all.filter((s) => s.session_id !== session.id));
-  const now = recordOf(step, all.filter((s) => s.session_id === session.id));
-  const say = (r: BestSet) => formatAmount(step, r.amount) + (r.kg ? ` with ${r.kg} kg` : '');
-  const record = now && (!old || beats(now, old)) ? `${old ? 'New record' : 'Your first record'}: ${say(now)}` : old ? `Record to beat: ${say(old)}` : 'No record yet. Your first set makes one.';
+  const old = bestOf(step, before);
+  const now = bestOf(step, done);
+  const record = now && (!old || beats(now, old)) ? `${old ? 'New record' : 'Your first record'}: ${formatBest(step, now)}` : old ? `Record to beat: ${formatBest(step, old)}` : 'No record yet. Your first set makes one.';
   // He cheers for a moment after every set.
   const [cheer, setCheer] = useState(false);
   useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2200); return () => clearTimeout(t); }, [cheer]);
   useEffect(() => () => { void Speech.stop(); }, [index]);
 
-  const close = async () => {
-    if (sets.length) { goBack(); return; } // Saved sets stay, and Today offers to continue.
-    await (await getRepo()).deleteSession(session.id);
-    goBack();
-  };
-  const move = () => { setRestUntil(null); setHurting(false); if (!last) setIndex(index + 1); };
-  const finish = async () => {
-    if (!sets.length) {
-      if (await confirm('Nothing recorded yet', 'Close this session without saving it?', 'Close')) await close();
-      return;
-    }
-    await (await getRepo()).finishSession(session.id, null);
-    tap('success');
-  };
-  const save = async (values: Partial<Pick<TrainingSet, 'reps' | 'seconds' | 'metres' | 'attempts' | 'successes' | 'kg'>>) => {
-    await (await getRepo()).addSet({ session_id: session.id, step_id: step.id, position: sets.length, reps: null, seconds: null, metres: null, attempts: null, successes: null, ...values });
+  const save = async (values: Numbers) => {
+    const work = getRepo().then((repo) => repo.addSet({ session_id: session.id, step_id: step.id, position: sets.length, ...EMPTY_SET, rest_seconds: rested, ...values }));
+    saving.current = work;
+    await work;
+    counted.current = null;
     tap('success');
     setCheer(true);
+    setRested(null);
     if (item.rest && done.length + 1 < needed(item)) setRestUntil(Date.now() + item.rest * 1000);
   };
+  /** Runs before leaving an exercise: waits for a set that is still being written, and keeps tries that were counted but not saved. */
+  const leave = (then: (recorded: number) => unknown) => async () => {
+    try {
+      await saving.current;
+      if (counted.current) await save(counted.current);
+      setFailed(false);
+      await then((await (await getRepo()).sets(session.id)).length);
+    } catch { setFailed(true); }
+  };
+  const close = leave(async (recorded) => {
+    if (!recorded) await (await getRepo()).deleteSession(session.id); // Saved sets stay, and Today offers to continue.
+    goBack();
+  });
+  const goTo = (next: number) => { setRestUntil(null); setRested(null); setHurting(false); setIndex(next); };
+  const move = leave(() => { if (!last) goTo(index + 1); });
+  const add = async (exercise: Exercise) => {
+    await (await getRepo()).changePlan(session.id, [...session.plan, planItem(exercise)]);
+    setAdding(false);
+    goTo(session.plan.length);
+  };
+  const finish = leave(async (recorded) => {
+    if (recorded) { await (await getRepo()).finishSession(session.id, null); tap('success'); return; }
+    if (!await confirm('Nothing recorded yet', 'Close this session without saving it?', 'Close')) return;
+    await (await getRepo()).deleteSession(session.id);
+    goBack();
+  });
 
-  if (hurting) return <Hurting step={step} onBack={() => setHurting(false)} onDone={() => (last ? void finish() : move())} />;
+  useBackButton(() => void close());
+
+  if (adding) return <ExercisePicker library={library} title="Add an exercise" hide={session.plan.map((p) => p.step_id)} onClose={() => setAdding(false)} onPick={(e) => void add(e)} />;
+  if (hurting) return <Hurting step={step} onBack={() => setHurting(false)} onDone={() => void (last ? finish() : move())} />;
 
   const enough = done.length >= needed(item);
-  const move_: MoveName = cheer ? 'cheer' : restUntil ? 'idle' : step.move;
+  const shown: MoveName = cheer ? 'cheer' : restUntil ? 'idle' : step.move;
   const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : 'focus';
   return (
     <Screen
       onBack={() => void close()}
-      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak(`${step.title}. ${step.setup} ${step.cues.join(' ')}`, { language: 'en-IN' }); }} />}
-      footer={enough || last ? <Button title={last ? 'Finish session' : 'Next exercise'} kind={enough ? 'primary' : 'quiet'} onPress={() => (last ? void finish() : move())} /> : <Button kind="text" title="Skip to the next exercise" onPress={move} />}
-      top={
-        <View style={[styles.hero, { backgroundColor: theme.sun, paddingTop: insets.top + space.l }]}>
-          <Mo move={move_} mood={mood} width={Math.min(width, 380)} height={210} label={`Mo showing: ${step.title}`} />
-        </View>
+      top={<Hero move={shown} mood={mood} height={210} label={step.own ? undefined : `Mo showing: ${step.title}`} />}
+      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
+      footer={
+        <>
+          {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
+          {enough || last ? <Button title={last ? 'Finish session' : 'Next exercise'} kind={enough ? 'primary' : 'quiet'} onPress={() => void (last ? finish() : move())} /> : <Button kind="text" title="Skip to the next exercise" onPress={() => void move()} />}
+        </>
       }>
       <Awake />
-      <View style={{ marginTop: space.l, flexDirection: 'row', gap: 4 }} accessible accessibilityRole="progressbar" accessibilityLabel={`${count} of ${total} sets done`} accessibilityValue={{ min: 0, max: total, now: count }}>
-        {session.plan.map((p, i) => <View key={`${p.step_id}${i}`} style={{ flex: needed(p) }}><Stroke height={8} value={Math.min(1, setsFor(sets, p).length / needed(p))} /></View>)}
+      <View style={styles.parts} accessible accessibilityRole="progressbar" accessibilityLabel={`${count} of ${total} sets done`} accessibilityValue={{ min: 0, max: total, now: count }}>
+        {session.plan.map((p) => <View key={p.step_id} style={{ flex: needed(p) }}><Stroke height={8} value={setsFor(sets, p).length / needed(p)} /></View>)}
       </View>
       <Text kind="label" tone="soft" style={{ marginTop: space.m }}>Exercise {index + 1} of {session.plan.length}</Text>
       <Text kind="title">{step.title}</Text>
       <Text>{targetText(step, item)}</Text>
       <Text tone="soft">{record}</Text>
+      {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}
 
       <Card style={styles.work}>
-        {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={() => setRestUntil(null)} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} lastKg={done.at(-1)?.kg ?? old?.kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} onSave={save} />}
+        {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={(seconds) => { setRested(seconds); setRestUntil(null); }} />
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} onSave={save} />}
       </Card>
 
       {done.length ? (
@@ -111,60 +141,60 @@ function Player({ session, all }: { session: Session; all: TrainingSet[] }) {
         </Section>
       ) : null}
 
-      <Section title="How to do it"><Card>
-        <Text>{step.setup}</Text>
-        <View style={{ gap: space.s, marginTop: space.m }}>{step.cues.map((cue) => <Text key={cue} kind="strong">{cue}</Text>)}</View>
-        <Text style={{ marginTop: space.m }}>Most common mistake: {step.mistake.charAt(0).toLowerCase() + step.mistake.slice(1)}</Text>
-        {step.caution ? <Text style={{ marginTop: space.m }} tone="error">{step.caution}</Text> : null}
-      </Card></Section>
+      {step.setup || step.cues.length ? (
+        <Section title="How to do it"><Card>
+          {step.setup ? <Text>{step.setup}</Text> : null}
+          {step.cues.length ? <View style={{ gap: space.s, marginTop: space.m }}>{step.cues.map((cue) => <Text key={cue} kind="strong">{cue}</Text>)}</View> : null}
+          {step.mistake ? <Text style={{ marginTop: space.m }}>Most common mistake: {small(step.mistake)}</Text> : null}
+          {step.caution ? <Text style={{ marginTop: space.m }} tone="error">{step.caution}</Text> : null}
+        </Card></Section>
+      ) : null}
       <Section title="Adjust it">
-        <Text>Easier: {step.easier.charAt(0).toLowerCase() + step.easier.slice(1)}</Text>
-        <Text style={{ marginTop: space.s }}>Harder: {step.harder.charAt(0).toLowerCase() + step.harder.slice(1)}</Text>
-        <Button kind="danger" style={{ marginTop: space.m }} title="Something hurts" onPress={() => { setRestUntil(null); setHurting(true); }} />
+        {step.easier ? <Text>Easier: {small(step.easier)}</Text> : null}
+        {step.harder ? <Text style={{ marginTop: space.s }}>Harder: {small(step.harder)}</Text> : null}
+        <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title="Add an exercise" onPress={() => void leave(() => setAdding(true))()} />
+        <Button kind="danger" style={{ marginTop: space.s }} title="Something hurts" onPress={() => { setRestUntil(null); setHurting(true); }} />
       </Section>
     </Screen>
   );
 }
 
-function targetText(step: Step, item: PlanItem): string {
-  if (step.measure === 'attempts') return `Target: ${step.rule.amount} clean out of ${step.rule.tries} tries`;
-  return `Target: ${item.sets > 1 ? `${item.sets} sets of ` : ''}${formatAmount(step, item.amount)}${step.perSide ? ' on each side' : ''}`;
-}
+const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const targetText = (step: Exercise, item: PlanItem) => `Target: ${step.measure === 'attempts' ? `${step.rule.amount} clean out of ${step.rule.tries} tries` : describePlan(step, item)}`;
 /** Runs that are one long effort, not sets. */
-const single = (step: Step) => step.move === 'run' && step.rule.sets === 1;
-function nextLabel(step: Step, done: number): string {
+const single = (step: Exercise) => step.move === 'run' && step.rule.sets === 1;
+function nextLabel(step: Exercise, done: number): string {
   if (single(step)) return 'Save this run';
   if (step.measure === 'attempts') return 'Save these tries';
   return step.perSide ? `Save set ${Math.floor(done / 2) + 1}, ${done % 2 ? 'right' : 'left'} side` : `Save set ${done + 1}`;
 }
-export function setText(step: Step, set: TrainingSet): string {
-  if (step.measure === 'attempts') return `${set.successes ?? 0} clean of ${set.attempts ?? 0}`;
-  const time = step.measure === 'distance' && set.seconds ? ` in ${clock(set.seconds)}` : '';
-  const way = step.measure === 'hold' && set.metres ? `, ${Number((set.metres / 1000).toFixed(2))} km` : '';
-  return formatAmount(step, amountOf(step, set)) + (set.kg ? ` with ${set.kg} kg` : '') + time + way;
-}
-
-function Entry({ step, item, previous, lastKg, label, onSave }: { step: Step; item: PlanItem; previous?: TrainingSet; lastKg: number; label: string; onSave: (v: Partial<TrainingSet>) => Promise<void> }) {
+function Entry({ step, item, previous, weight: startWeight, label, counted, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; label: string; counted: RefObject<Numbers | null>; onSave: (v: Numbers) => Promise<void> }) {
   const long = step.measure === 'distance' && item.amount >= 1000;
   const [value, setValue] = useState(() => (step.measure === 'hold' ? 0 : step.measure === 'attempts' ? 0 : previous ? amountOf(step, previous) : item.amount));
   const [tries, setTries] = useState({ clean: 0, missed: 0 });
   const [seconds, setSeconds] = useState(0);
   const [metres, setMetres] = useState(0);
-  const [kg, setKg] = useState(lastKg);
+  const [weight, setWeight] = useState(startWeight);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
-  const save = async (values: Partial<TrainingSet>) => {
+  const save = async (values: Numbers) => {
     setState('saving');
     try { await onSave(values); setState('idle'); } catch { setState('failed'); }
   };
   const total = tries.clean + tries.missed;
+  // Every try was tapped by hand, so none may get lost when the exercise is left early.
+  useEffect(() => {
+    counted.current = total ? { attempts: total, successes: tries.clean } : null;
+    return () => { counted.current = null; };
+  }, [counted, total, tries.clean]);
   const empty = step.measure === 'attempts' ? total === 0 : value <= 0;
-  const values = (): Partial<TrainingSet> => step.measure === 'reps' ? { reps: value, kg: step.needs === 'weights' && kg ? kg : null } : step.measure === 'hold' ? { seconds: value, metres: metres || null }
+  const values = (): Numbers => ({ ...(step.weighted && { weight_kg: weight || null }), ...amounts() });
+  const amounts = (): Numbers => step.measure === 'reps' ? { reps: value } : step.measure === 'hold' ? { seconds: value, metres: metres || null }
     : step.measure === 'distance' ? { metres: Math.round(value), seconds: seconds || null } : { attempts: total, successes: tries.clean };
 
   return (
     <View style={{ gap: space.l }}>
       {step.measure === 'reps' ? <Stepper big label="reps" unit="clean reps" value={value} max={500} onChange={(n) => setValue(Math.round(n))} /> : null}
-      {step.measure === 'reps' && step.needs === 'weights' ? <Stepper label="weight" unit="kg in all, 0 if you don’t know" value={kg} step={0.5} max={300} onChange={setKg} /> : null}
+      {step.weighted ? <Stepper label="kilograms" unit="kilograms" value={weight} step={2.5} max={1000} onChange={setWeight} /> : null}
       {step.measure === 'hold' ? <Stopwatch value={value} onChange={setValue} target={item.amount} max={7200} /> : null}
       {step.measure === 'hold' && single(step) ? <Stepper label="distance" unit="kilometres, if you know it" value={metres / 1000} step={0.1} max={100} onChange={(km) => setMetres(Math.round(km * 1000))} /> : null}
       {step.measure === 'distance' ? (
@@ -192,16 +222,18 @@ function Entry({ step, item, previous, lastKg, label, onSave }: { step: Step; it
   );
 }
 
-function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number; next: string; onEnd: () => void }) {
+function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number; next: string; onEnd: (rested: number) => void }) {
   const [now, setNow] = useState(() => Date.now());
   const left = Math.max(0, (until - now) / 1000);
+  const end = useRef(onEnd);
+  useEffect(() => { end.current = onEnd; });
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(Date.now());
-      if (Date.now() >= until) { tap('success'); onEnd(); }
+      if (Date.now() >= until) { tap('success'); end.current(seconds); }
     }, 250);
     return () => clearInterval(timer);
-  }, [until, onEnd]);
+  }, [until, seconds]);
   return (
     <View style={{ gap: space.l }}>
       <View>
@@ -209,13 +241,14 @@ function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number;
         <Text kind="label" tone="soft" center>Rest. Then: {next.replace(/^Save /, '')}</Text>
       </View>
       <Stroke value={1 - left / seconds} />
-      <Button kind="quiet" title="Skip the rest" onPress={onEnd} />
+      <Button kind="quiet" title="Skip the rest" onPress={() => onEnd(Math.max(0, Math.round(seconds - (until - Date.now()) / 1000)))} />
     </View>
   );
 }
 
-function Hurting({ step, onBack, onDone }: { step: Step; onBack: () => void; onDone: () => void }) {
+function Hurting({ step, onBack, onDone }: { step: Exercise; onBack: () => void; onDone: () => void }) {
   const { data: profile } = useRepo((repo) => repo.profile());
+  useBackButton(onBack);
   const [chosen, setChosen] = useState<(typeof PARTS)[number]['value'][]>([]);
   const save = async () => {
     if (chosen.length && profile) await (await getRepo()).saveProfile({ pain_areas: [...new Set([...profile.pain_areas, ...chosen])] });
@@ -231,7 +264,7 @@ function Hurting({ step, onBack, onDone }: { step: Step; onBack: () => void; onD
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', borderBottomLeftRadius: 40, borderBottomRightRadius: 40, overflow: 'hidden', paddingBottom: space.s },
+  parts: { flexDirection: 'row', gap: 4, marginTop: space.l },
   work: { marginTop: space.l, borderRadius: radius.l, paddingVertical: space.xl },
   pair: { flexDirection: 'row', gap: space.s },
 });
