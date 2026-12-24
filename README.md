@@ -85,6 +85,8 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
 
+On a computer without a graphics card, put `WAIT=30000` in front, because Mo is slow to draw there.
+
 For `account.js`, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are

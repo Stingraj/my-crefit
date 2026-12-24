@@ -11,7 +11,7 @@ import { useTheme } from '@/design/theme';
 import { gutter, radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Section, Stroke, Text } from '@/design/ui';
-import { addDays, dayLabel, fromDay } from '@/domain/dates';
+import { addDays, dayLabel, describeDay, fromDay } from '@/domain/dates';
 import { dayTarget, weightOn } from '@/domain/energy';
 import { addUp, asMeal, dayOf, mealsOn, missingForTarget, sameAsBefore, SLOTS, swapIdea, trainingFood, whyIdea, type MealIdea } from '@/domain/food';
 import { foodToday, planDays, shoppingList, upcoming } from '@/domain/shopping';
@@ -107,7 +107,7 @@ export default function FoodScreen() {
         {target ? null : <Button kind="quiet" style={{ marginTop: space.l, alignSelf: 'stretch' }} title="Work out my target" accessibilityHint={`Needs your ${missingForTarget(profile, kg).join(', ')}`} onPress={() => router.push('/profile/body')} />}
       </Card>
 
-      <Section title={day === today ? 'Today’s meals' : `Meals, ${dayLabel(day, today).toLowerCase()}`}>
+      <Section title={day === today ? 'Today’s meals' : `Meals, ${describeDay(day, today)}`}>
         <View style={{ gap: space.s }}>
           {SLOTS.map((slot) => {
             const mine = meals.filter((m) => m.meal === slot.value);
@@ -150,7 +150,7 @@ export default function FoodScreen() {
 
       {day === today ? (
         <Section title="Plan and shop" card>
-          <Row title={plan.length ? 'My meal plan' : 'Plan my meals'} detail={plan.length ? `Until ${dayLabel(planDays(plan).at(-1)!, today).replace(/^To/, 'to')}` : 'For 1 to 7 days, within your energy and budget'} left={<Badge icon="calendar" topic="food" />} last={!list} onPress={() => router.push('/food/plan')} />
+          <Row title={plan.length ? 'My meal plan' : 'Plan my meals'} detail={plan.length ? `Until ${describeDay(planDays(plan).at(-1)!, today)}` : 'For 1 to 7 days, within your energy and budget'} left={<Badge icon="calendar" topic="food" />} last={!list} onPress={() => router.push('/food/plan')} />
           {list ? <Row title="Shopping list" detail={toBuy.length ? `${toBuy.length} ${toBuy.length === 1 ? 'thing' : 'things'} to buy, about ₹${amount(toBuy.reduce((n, l) => n + l.price, 0))}` : 'You have everything'} left={<Badge icon="basket" topic="food" />} last onPress={() => router.push('/food/list')} /> : null}
         </Section>
       ) : null}
