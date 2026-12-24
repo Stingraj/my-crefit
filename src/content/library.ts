@@ -1,8 +1,10 @@
-import { LADDERS, type Ladder, type LadderId, type LevelIndex, type Rule, type Step } from './path';
+import { comboMove, READY, type Style } from './combos';
+import { LADDERS, type BodyPart, type Equipment, type Ladder, type LadderId, type LevelIndex, type Rule, type Step } from './path';
 
-export type CategoryId = 'calisthenics' | 'strength' | 'skating' | 'running' | 'walking' | 'cycling' | 'mobility' | 'balance' | 'flexibility' | 'yoga' | 'spins';
+export type CategoryId = 'combos' | 'calisthenics' | 'strength' | 'skating' | 'running' | 'walking' | 'cycling' | 'mobility' | 'balance' | 'flexibility' | 'yoga' | 'spins';
 
 export const CATEGORIES: { id: CategoryId; title: string; summary: string; move: Step['move'] }[] = [
+  { id: 'combos', title: 'Combos', summary: 'Two or more skills at once, or in a row without a break.', move: 'skateJuggle' },
   { id: 'calisthenics', title: 'Calisthenics', summary: 'Strength with your own body.', move: 'pushup' },
   { id: 'strength', title: 'Strength', summary: 'Lifts with dumbbells, a barbell or anything heavy.', move: 'deadlift' },
   { id: 'skating', title: 'Skating', summary: 'Sessions with GPS, and tricks counted by clean landings.', move: 'ollie' },
@@ -46,10 +48,21 @@ export type Exercise = Pick<Step, 'id' | 'title' | 'move' | 'measure' | 'rule' |
     doctorFirst?: boolean;
     /** Only breathing or lying down. It doesn't make a training day. */
     restful?: boolean;
+    /** A combo: the exercises it is made of, and whether they go at the same time or in a row. */
+    parts?: readonly string[];
+    style?: Style;
+    /** Everything a combo needs and every ladder it trains. Read them with `needsOf` and `areasOf`. */
+    gear?: readonly Equipment[];
+    areas?: readonly LadderId[];
     own?: boolean;
     /** Removed by the user. Kept so old sessions still have a name. */
     deleted?: boolean;
   };
+
+/** All the equipment an exercise needs. */
+export const needsOf = (e: Pick<Exercise, 'needs' | 'gear'>): readonly Equipment[] => e.gear ?? (e.needs ? [e.needs] : []);
+/** Every ladder that has been trained once this was done. */
+export const areasOf = (e: Pick<Exercise, 'ladder' | 'area' | 'areas'>): readonly LadderId[] => { const one = e.ladder ?? e.area; return e.areas ?? (one ? [one] : []); };
 
 const LADDER_CATEGORY: Record<LadderId, CategoryId> = {
   push: 'calisthenics', pull: 'calisthenics', legs: 'calisthenics', core: 'calisthenics', handstand: 'calisthenics',
@@ -60,6 +73,7 @@ const LADDER_KIND: Record<LadderId, Kind> = {
   push: 'push', pull: 'pull', legs: 'legs', core: 'core', balance: 'mobility', mobility: 'mobility', engine: 'cardio', handstand: 'skill', skateboard: 'skill', katana: 'skill',
 };
 const CATEGORY_KIND: Record<CategoryId, Kind> = {
+  combos: 'skill',
   calisthenics: 'push', strength: 'pull', skating: 'skill', running: 'cardio', walking: 'mobility', cycling: 'cardio', mobility: 'mobility', balance: 'mobility', flexibility: 'mobility', yoga: 'mobility', spins: 'skill',
 };
 export const kindOf = (e: Pick<Exercise, 'kind' | 'ladder' | 'area' | 'category'>): Kind => {
@@ -317,15 +331,45 @@ const ENTRIES: Entry[] = [
     mistake: 'Turning the feet before the jump.', easier: 'Turn half way.', harder: 'Land on one foot.' },
 ];
 
-const BUILT_IN: readonly Exercise[] = [
+/** Two things at the same time are harder than each of them alone. In a row, the hardest one decides. */
+export const comboLevel = (style: Style, parts: readonly Pick<Exercise, 'level'>[]) => Math.min(4, Math.max(0, ...parts.map((p) => p.level)) + (style === 'together' ? 1 : 0)) as LevelIndex;
+
+/** Anything on a skateboard, your own tricks too. */
+export const onBoard = (e: Pick<Exercise, 'category' | 'needs' | 'gear'>) => e.category === 'skating' || needsOf(e).includes('skateboard');
+
+/** For anything done on a rolling board with busy hands. */
+export const ROLLING = 'Wear a helmet and wrist guards, and choose flat, empty ground. If something drops, let it go and step off first.';
+
+const HARD_FIRST: Kind[] = ['legs', 'push', 'pull', 'cardio'];
+/** What a combo takes over from its parts, so nothing that hurts or is too hard can hide inside one. */
+function fromParts(parts: readonly Exercise[], loads: readonly BodyPart[] = []): Pick<Exercise, 'loads' | 'gear' | 'areas' | 'kind' | 'doctorFirst'> {
+  const kinds = parts.map(kindOf);
+  return {
+    loads: [...new Set([...loads, ...parts.flatMap((p) => p.loads)])], gear: [...new Set(parts.flatMap(needsOf))], areas: [...new Set(parts.flatMap(areasOf))],
+    kind: HARD_FIRST.find((k) => kinds.includes(k)) ?? (kinds.includes('skill') ? 'skill' : kinds[0] ?? 'skill'), ...(parts.some((p) => p.doctorFirst) && { doctorFirst: true }),
+  };
+}
+
+/** A combination as an exercise before anyone saves it, to see whether it is good for someone. */
+export const comboOf = (style: Style, parts: readonly Exercise[]): Exercise => ({
+  id: '', title: '', category: 'combos', move: 'idle', measure: 'attempts', rule: { sets: 1, tries: 5, amount: 3, days: 3 }, cues: [], skill: true, level: comboLevel(style, parts), style, parts: parts.map((p) => p.id), ...fromParts(parts),
+});
+
+const SINGLE: readonly Exercise[] = [
   ...LADDERS.flatMap((ladder) => ladder.steps.map((step, i): Exercise => ({ ...step, category: LADDER_CATEGORY[ladder.id], level: i as LevelIndex, skill: ladder.kind === 'skill', ladder: ladder.id, ...(step.needs === 'weights' && { weighted: true }) }))),
   ...ENTRIES.map((entry): Exercise => ({ skill: false, ...entry })),
+];
+const BUILT_IN: readonly Exercise[] = [
+  ...SINGLE,
+  ...READY.map((c): Exercise => { const parts = c.parts.map((id) => SINGLE.find((e) => e.id === id)!); return { ...c, category: 'combos', skill: true, level: comboLevel(c.style, parts), ...fromParts(parts) }; }),
 ];
 
 /** What the user made or changed. */
 export type OwnExercise = {
   id: string; title: string; category: CategoryId; measure: Step['measure']; level: LevelIndex; rule: Rule; is_skill: boolean; per_side: boolean; weighted: boolean;
   loads: Step['loads']; how: string; deleted_at: string | null;
+  /** Only combos have these two. */
+  parts?: string[]; style?: Style | null;
 };
 export type SkillGoal = { step_id: string; rule: Rule };
 
@@ -350,6 +394,14 @@ export function buildLibrary(own: readonly OwnExercise[] = [], goals: readonly S
   }));
   const all = [...BUILT_IN.map((e) => (e.skill && rules.has(e.id) ? { ...e, rule: rules.get(e.id)! } : e)), ...mine];
   const byId = new Map(all.map((e) => [e.id, e]));
+  // Combos come last, because they are made of the others.
+  for (const o of own) {
+    if (o.category !== 'combos') continue;
+    const e = byId.get(o.id)!, style = o.style ?? 'row', parts = (o.parts ?? []).flatMap((id) => byId.get(id) ?? []);
+    const rolls = style === 'together' && parts.some(onBoard);
+    const warnings = [...new Set([...(rolls ? [ROLLING] : []), ...parts.flatMap((p) => (p.caution && !(rolls && p.caution === HELMET) ? [p.caution] : []))])];
+    Object.assign(e, { parts: o.parts ?? [], style, move: comboMove(style, parts) }, warnings.length && { caution: warnings.join(' ') }, fromParts(parts, o.loads));
+  }
   const ladders = rules.size ? LADDERS.map((l) => (l.kind === 'skill' ? { ...l, steps: l.steps.map((s) => ({ ...s, rule: byId.get(s.id)!.rule })) as Ladder['steps'] } : l)) : LADDERS;
   return { all: all.filter((e) => !e.deleted), ladders, find: (id) => byId.get(id) ?? null };
 }

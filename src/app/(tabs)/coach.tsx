@@ -12,7 +12,7 @@ import { useTheme } from '@/design/theme';
 import { font, gutter, radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Chip, Chips, Icon, IconButton, Press, Speech as Bubble, Text } from '@/design/ui';
-import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, staysPrivate } from '@/domain/chat';
+import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, keepsToRules } from '@/domain/chat';
 import type { History } from '@/domain/today';
 import { askAi } from '@/lib/ai';
 import { confirm } from '@/lib/confirm';
@@ -57,8 +57,8 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
       await repo.addChat({ role: 'user', body: question, card: null, source: 'rules' });
       const answer = reply(question, history, new Date());
       let body = answer.body, source: ChatMessage['source'] = 'rules';
-      // Safety answers always come from the fixed rules.
-      if (getSetting('ai_coach', false) && !staysPrivate(question, history.library)) {
+      // Safety, combos, official records and sourced answers always come from the fixed rules.
+      if (getSetting('ai_coach', false) && !keepsToRules(question, history.library)) {
         const facts = coachFacts(history);
         const smart = await askAi(question, facts, shareable(messages, history.library));
         if (smart && numbersAreKnown(smart, facts, question) && exercisesAreSafe(smart, history)) { body = smart; source = 'ai'; }
@@ -86,7 +86,7 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
 
         <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => list.current?.scrollToEnd({ animated: messages.length > 0 })}>
           {messages.length ? null : (
-            <Bubble tail="none"><Text>Hi{history.profile.name ? ` ${history.profile.name}` : ''}, I’m {name}. Ask me what to train, what to eat, how you slept, or how to do an exercise. I only use what you saved, and I’m not a doctor.</Text></Bubble>
+            <Bubble tail="none"><Text>Hi{history.profile.name ? ` ${history.profile.name}` : ''}, I’m {name}. Ask me what to combine, what to train, what to eat or how to do an exercise. I only use what you saved, and I’m not a doctor.</Text></Bubble>
           )}
           {messages.map((m) => (m.role === 'user' ? (
             <View key={m.id} accessible accessibilityLabel={`You: ${m.body}`} style={[styles.mine, { backgroundColor: theme.accentDeep }]}><Text style={{ color: '#FFFFFF' }}>{m.body}</Text></View>

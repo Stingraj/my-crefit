@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
+import { openIdea } from '@/components/combo';
 import { FoodIcon } from '@/components/FoodIcon';
 import { Thumb } from '@/components/Hero';
 import { focusTint } from '@/components/workout';
+import { comboMove } from '@/content/combos';
+import { EXPERT } from '@/content/expert';
 import { findWorkout } from '@/content/workouts';
 import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
@@ -53,6 +56,17 @@ export function ChatCard({ card, history }: { card: Card; history: History }) {
     case 'achievements': return <Button kind="quiet" small icon="medal" title="See my achievements" onPress={() => router.push('/achievements')} />;
     case 'reminders': return <Button kind="quiet" small icon="bell" title="Open reminders" onPress={() => router.push('/profile/reminders')} />;
     case 'profile': return <Button kind="quiet" small icon="person" title="Open my profile" onPress={() => router.push('/profile')} />;
+    case 'ideas': return (
+      <View style={{ gap: space.s }}>
+        {card.ideas.map((i) => {
+          const parts = i.parts.flatMap((p) => history.library.find(p) ?? []);
+          return parts.length === i.parts.length ? link(<Thumb move={(i.id ? history.library.find(i.id)?.move : null) ?? comboMove(i.style, parts)} size={52} />, i.title, parts.map((p) => p.title).join(' + '), () => openIdea(i)) : null;
+        })}
+      </View>
+    );
+    case 'records': return <Button kind="quiet" small icon="trophy" title="Open my record book" onPress={() => router.push('/records')} />;
+    case 'body': return <Button kind="quiet" small title="See my whole body" onPress={() => router.push('/body')} />;
+    case 'source': { const e = EXPERT.find((x) => x.id === card.id); return e ? <Button kind="quiet" small title="Read the study" accessibilityHint="Opens a website" onPress={() => void Linking.openURL(e.url)} /> : null; }
     default: return null;
   }
 }

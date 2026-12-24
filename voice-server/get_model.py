@@ -1,6 +1,8 @@
 """Downloads exactly the model files that were tested, and checks them. Run once, when the server is built."""
 import hashlib
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -16,14 +18,31 @@ FILES = {
 }
 
 
+def fetch(address: str, target: Path) -> None:
+    """Hugging Face sometimes asks to come back later. Then this waits, up to five times."""
+    for wait in (5, 15, 30, 60, 120, None):
+        try:
+            with urllib.request.urlopen(address, timeout=60) as source, target.open("wb") as out:
+                while block := source.read(1 << 20):
+                    out.write(block)
+            return
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            code = getattr(error, "code", None)
+            if wait is None or (code is not None and code != 429 and code < 500):
+                target.unlink(missing_ok=True)
+                raise
+            asked = str(error.headers.get("Retry-After", "")) if isinstance(error, urllib.error.HTTPError) else ""
+            pause = min(int(asked), 300) if asked.isdigit() else wait
+            print(f"{target.name}: {error}. Trying again in {pause} seconds.", flush=True)
+            time.sleep(pause)
+
+
 def main(folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for path, wanted in FILES.items():
         target = folder / Path(path).name
         if not target.exists():
-            with urllib.request.urlopen(HOME + path) as source, target.open("wb") as out:
-                while block := source.read(1 << 20):
-                    out.write(block)
+            fetch(HOME + path, target)
         found = hashlib.sha256(target.read_bytes()).hexdigest()
         if found != wanted:
             target.unlink()

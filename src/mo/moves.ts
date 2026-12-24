@@ -53,7 +53,8 @@ const LUNGE = { hip: [0, 0.42, 0.02], lean: 52, head: [-14, 0, 0], hands: [0.3, 
 const CROSSED = { hip: [0, 0.2, -0.06], feet: [-0.13, 0.02, 0.26], toes: 30, knees: 55 } as const;
 const FOURS = { hip: [0, 0.46, -0.24], lean: 82, head: [-4, 0, 0], hands: [0.22, 0.03, 0.18], feet: [0.14, 0.1, -0.62], toes: 95 } as const;
 
-export const MOVES = {
+/** Every move of its own. Combined moves are made from these, at the end of this file. */
+const SINGLE = {
   // Being himself
   idle: { keys: [{ ...down }, { ...down, hip: [0, 0.605, 0], head: [2, 0, 0], hands: [0.405, 0.6, 0.09] }], time: 2.8, turn: FRONT, best: 0 },
   wave: { keys: [{ ...down, head: [0, 0, 7], hands: two([0.74, 1.38, 0.14], [-0.4, 0.62, 0.08]) }, { ...down, head: [0, 0, 11], hands: two([0.62, 1.58, 0.14], [-0.4, 0.62, 0.08]) }], time: 0.62, turn: FRONT, best: 0 },
@@ -188,7 +189,7 @@ export const MOVES = {
   juggle: { keys: [{ ...down, head: [-6, 0, 0], hands: two([0.32, 0.92, 0.36], [-0.32, 0.78, 0.36]) }, { ...down, head: [-6, 0, 0], hands: two([0.32, 0.78, 0.36], [-0.32, 0.92, 0.36]) }], time: 0.9, turn: 0, props: ['balls'], best: 0 },
 } satisfies Record<string, Move>;
 
-export type MoveName = keyof typeof MOVES;
+export type MoveName = keyof typeof SINGLE | 'skateJuggle' | 'runJuggle' | 'balanceJuggle' | 'wallJuggle' | 'wallPunch' | 'kneesPunch' | 'squatPress' | 'lungeCurl' | 'balancePress' | 'balanceStaff' | 'warriorSword';
 
 const CALM: readonly MoveName[] = ['chat', 'listen', 'prayer', 'sunSalutation', 'chairPose', 'tree', 'warriorOne', 'warriorTwo', 'triangle', 'butterfly', 'easySeat', 'nostrils', 'seatedTwist', 'boat', 'legsUp', 'corpse'];
 /** Mo works with a determined face, and does yoga with a relaxed one. */
@@ -226,3 +227,40 @@ export function poseAt(move: Move, t: number, out: number[] = []): number[] {
   for (let n = 0; n < POSE_SIZE; n++) out[n] = a[n]! + (b[n]! - a[n]!) * k;
   return out;
 }
+
+/**
+ * Two moves at once: the legs and the body of one, the arms and what they hold of the other.
+ * `legRounds` and `armRounds` say how often each repeats in one loop of `time` seconds.
+ */
+function mix(legs: Move, arms: Move, { time, steps, legRounds = 1, armRounds = 1, turn = legs.turn }: { time: number; steps: number; legRounds?: number; armRounds?: number; turn?: number }): Move {
+  const BACK = 0.55; // From hip to shoulders.
+  const keys = Array.from({ length: steps }, (_, i): Key => {
+    const l = poseAt(legs, (i / steps) * legRounds), a = poseAt(arms, (i / steps) * armRounds);
+    const lean = (l[3]! - a[3]!) * (Math.PI / 180), yaw = (l[5]! - a[5]!) * (Math.PI / 180);
+    // The hands go where the shoulders went, so the arms keep their shape on another body.
+    const hand = (at: number): V3 => {
+      const x = a[at]! - a[0]!, z = a[at + 2]! - a[2]!;
+      return [l[0]! + x * Math.cos(yaw) + z * Math.sin(yaw), a[at + 1]! + l[1]! - a[1]! - BACK * (1 - Math.cos(lean)), l[2]! + z * Math.cos(yaw) - x * Math.sin(yaw) + BACK * Math.sin(lean)];
+    };
+    return {
+      hip: [l[0]!, l[1]!, l[2]!], lean: l[3]!, roll: l[4]!, yaw: l[5]!, head: [a[6]!, l[7]!, l[8]!], hands: two(hand(9), hand(12)),
+      feet: two([l[15]!, l[16]!, l[17]!], [l[18]!, l[19]!, l[20]!]), toes: [l[21]!, l[22]!], knees: [l[23]!, l[24]!],
+    };
+  });
+  return { keys, time, turn, best: 0, props: [...(legs.props ?? []), ...(arms.props ?? [])], ...(legs.flow && { flow: true }), ...(arms.spin && { spin: true }) };
+}
+
+export const MOVES: Record<MoveName, Move> = {
+  ...SINGLE,
+  skateJuggle: mix(SINGLE.skate, SINGLE.juggle, { time: 1.8, steps: 4, armRounds: 2 }),
+  runJuggle: mix(SINGLE.run, SINGLE.juggle, { time: 0.9, steps: 4, turn: 34 }),
+  balanceJuggle: mix(SINGLE.balance, SINGLE.juggle, { time: 1.8, steps: 4, armRounds: 2, turn: 0 }),
+  wallJuggle: mix(SINGLE.wallSit, SINGLE.juggle, { time: 1.8, steps: 4, armRounds: 2, turn: 34 }),
+  wallPunch: mix(SINGLE.wallSit, SINGLE.punch, { time: 1.6, steps: 4, armRounds: 2, turn: 44 }),
+  kneesPunch: mix(SINGLE.highKnees, SINGLE.punch, { time: 0.8, steps: 2 }),
+  squatPress: { ...mix(SINGLE.squat, SINGLE.press, { time: 2.4, steps: 2, turn: 34 }), best: 1 },
+  lungeCurl: { ...mix(SINGLE.splitSquat, SINGLE.curl, { time: 2.4, steps: 2 }), best: 1 },
+  balancePress: { ...mix(SINGLE.balance, SINGLE.press, { time: 2.4, steps: 2 }), best: 1 },
+  balanceStaff: mix(SINGLE.balance, SINGLE.staff, { time: 1.6, steps: 2 }),
+  warriorSword: mix(SINGLE.warriorTwo, SINGLE.spin, { time: 3, steps: 2 }),
+};

@@ -88,6 +88,17 @@ export const PICTURES: Record<MoveName, number> = {
   'spin': require('@assets/mo/spin.webp'),
   'staff': require('@assets/mo/staff.webp'),
   'juggle': require('@assets/mo/juggle.webp'),
+  'skateJuggle': require('@assets/mo/skateJuggle.webp'),
+  'runJuggle': require('@assets/mo/runJuggle.webp'),
+  'balanceJuggle': require('@assets/mo/balanceJuggle.webp'),
+  'wallJuggle': require('@assets/mo/wallJuggle.webp'),
+  'wallPunch': require('@assets/mo/wallPunch.webp'),
+  'kneesPunch': require('@assets/mo/kneesPunch.webp'),
+  'squatPress': require('@assets/mo/squatPress.webp'),
+  'lungeCurl': require('@assets/mo/lungeCurl.webp'),
+  'balancePress': require('@assets/mo/balancePress.webp'),
+  'balanceStaff': require('@assets/mo/balanceStaff.webp'),
+  'warriorSword': require('@assets/mo/warriorSword.webp'),
 };
 
 export const FACES: Record<Mood, number> = {

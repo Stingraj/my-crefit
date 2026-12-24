@@ -37,6 +37,19 @@ describe('counting what was done', () => {
     expect(ask('How many workouts have I done this week?')).toBe('This week you saved 2 sessions.');
     expect(ask('How many days have I trained this week?')).toBe('This week you trained on 2 days.');
   });
+  it('counts the days and times of what was asked, not of everything', () => {
+    expect(ask('How many days did I run this week?')).toBe('This week you ran on 1 day.');
+    expect(ask('How many times did I run this week?')).toBe('This week you ran 1 time.');
+    expect(ask('How many days did I do push-ups this week?')).toBe('This week you did push-ups on 1 day.');
+    expect(ask('How many days did I skate this week?')).toBe('This week no skate is saved.');
+    expect(ask('How many days have I trained?')).toMatch(/^So far you trained on \d+ days\.$/);
+    for (const text of ['How many days did I do yoga?', 'How many days did I do gardening this week?', 'How many times did I eat pizza?']) expect(topicOf(text)).not.toBe('count');
+  });
+  it('knows other times, and never answers for the wrong one', () => {
+    expect(ask('How many push-ups did I do in the last three days?')).toBe('In the last 3 days you did 65 push-ups in 3 sets. That’s 45 push-ups and 20 diamond push-ups.');
+    expect(ask('How far did I run in the last 2 weeks?')).toBe('In the last 2 weeks you ran 9.2 km.');
+    for (const text of ['How far did I run in March?', 'How many push-ups did I do since Tuesday?', 'How far did I run a year ago?', 'How many push-ups have I done in the past few days?']) expect(topicOf(text)).not.toBe('count');
+  });
   it('leaves other questions to the coach', () => {
     for (const text of ['How many push-ups should I do today?', 'How much protein do I need?', 'How long should I sleep?', 'How much water have I had?']) expect(topicOf(text)).not.toBe('count');
   });

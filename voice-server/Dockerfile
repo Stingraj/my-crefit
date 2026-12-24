@@ -11,8 +11,8 @@ COPY get_model.py .
 RUN python get_model.py model
 
 COPY words.py speech.py server.py ./
-RUN useradd --system --no-create-home voice
-USER voice
+RUN useradd --system --no-create-home mo
+USER mo
 
 # VOICE_KEY has to be set. PORT is 8080 unless the host sets another one.
 EXPOSE 8080

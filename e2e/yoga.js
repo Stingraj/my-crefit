@@ -15,7 +15,7 @@ const start = async (browser, options) => {
 
 async function practise(browser) {
   const p = await start(browser);
-  await p.tab('Train'); await p.tap('Yoga', 'radio');
+  await p.workouts(); await p.tap('Yoga', 'radio');
   for (const title of ['First yoga', 'Sun salutations', 'Strong yoga', 'Evening yoga', 'Breathe and rest']) ok(await p.see(title), `${title} is offered`);
   ok(!await p.see('Leg day', 500), 'the filter shows only yoga'); await p.shot('110-yoga-filter', true);
 
@@ -45,8 +45,8 @@ async function coach(browser) {
   await ask('how to do surya namaskar', /One round counts as one rep/, 'Mo explains the sun salutation');
   await ask('I’m pregnant, can I do yoga?', /please ask one before you train/, 'a pregnancy goes to a doctor first');
   await ask('What should I eat before yoga?', /eat something small with quick energy/, 'a food question stays a food question');
-  await p.tab('Train'); await p.tap('Yoga', 'radio'); await p.shot('118-yoga-dark', true);
-  await p.page.goto(`${URL}/train`); await p.tap('Yoga', 'radio'); await p.tap(/^First yoga/); await p.tap('Start workout'); await p.see(/^Exercise 1 of/);
+  await p.workouts(); await p.tap('Yoga', 'radio'); await p.shot('118-yoga-dark', true);
+  await p.page.goto(`${URL}/train`); await p.tap('Workouts', 'radio'); await p.tap('Yoga', 'radio'); await p.tap(/^First yoga/); await p.tap('Start workout'); await p.see(/^Exercise 1 of/);
   await p.tap('Something hurts'); await p.tap('Knee', 'checkbox'); await p.tap(/^Save and skip/); await p.see(/^Exercise 1 of/);
   const seen = new Set();
   for (let guard = 0; guard < 12; guard++) {
@@ -61,7 +61,8 @@ async function coach(browser) {
 async function calf(browser) {
   const p = await start(browser);
   await p.tap('Profile and settings'); await p.tap(/^Pain and health/); await p.tap('Shin or calf', 'checkbox'); await p.tap(/^Save/);
-  await p.see(/Shin or calf/); await p.page.goto(`${URL}/workout/yoga-first`);
+  await p.page.waitForURL(/\/profile$/); // The form closes when it is saved.
+  await p.page.goto(`${URL}/workout/yoga-first`);
   ok(await p.see('Left out for you') && await p.see('It loads your shin or calf'), 'a sore calf takes downward dog out of the first session'); await p.shot('120-sore-calf', true);
   await p.page.goto(`${URL}/exercise/yoga-warrior-one`); ok(await p.see('This loads your shin or calf. Leave it out for now.'), 'warrior one warns about it'); await p.shot('121-warrior-calf');
   await p.page.goto(`${URL}/exercise/mob-cobra`); ok(await p.see('Leave this out during a pregnancy.'), 'cobra has its warning');

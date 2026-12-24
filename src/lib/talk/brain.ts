@@ -1,6 +1,6 @@
 import type { VoiceId } from '@/content/voices';
 import type { ChatMessage } from '@/db';
-import { coachFacts, reply, shareable, staysPrivate, type Card } from '@/domain/chat';
+import { coachFacts, reply, shareable, keepsToRules, type Card } from '@/domain/chat';
 import { cutSentences } from '@/domain/speech';
 import { answersItself, maySay } from '@/domain/talk';
 import type { History } from '@/domain/today';
@@ -27,7 +27,7 @@ async function* spoken(text: string) { for (const sentence of cutSentences(text,
 export function answer({ text, history, messages, voice, signal }: Question, ask: AskAloud | null): Answer {
   const fixed = reply(text, history, new Date());
   const look: Look = { card: fixed.card, mood: fixed.mood, move: fixed.move };
-  if (!ask || staysPrivate(text, history.library) || answersItself(text, history)) return { look, sentences: spoken(fixed.body), source: () => 'rules' };
+  if (!ask || keepsToRules(text, history.library) || answersItself(text, history)) return { look, sentences: spoken(fixed.body), source: () => 'rules' };
 
   let source: ChatMessage['source'] = 'ai';
   const byRules = (instead?: string) => { source = 'rules'; return spoken(fixed.topic === 'unknown' && instead ? instead : fixed.body); };

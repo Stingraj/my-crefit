@@ -15,7 +15,7 @@ export function AiChoice({ name }: { name: string }) {
   const signedIn = !!useAccount().email;
   const turnAi = async (on: boolean) => {
     if (!on) { setAi(false); setAsking('idle'); return; }
-    if (!await confirm('Turn on AI answers?', 'When you ask something, typed or spoken, your question, your last messages and your training, food, sleep and health records are sent to Anthropic’s Claude to write the answer. Your name and email are not sent. Your chat stays in your account.', 'Turn on')) return;
+    if (!await confirm('Turn on AI answers?', 'When you ask something, typed or spoken, your question, your last messages and your training, record book, food, sleep and health records are sent to Anthropic’s Claude to write the answer. Your name and email are not sent. Your chat stays in your account.', 'Turn on')) return;
     setAsking('busy');
     const ready = await aiReady();
     setAsking(ready ? 'idle' : 'missing');
