@@ -82,6 +82,16 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   return 'unknown';
 }
 
+/** Messages with a fixed safe answer. They never go to the AI. */
+const PRIVATE: readonly Topic[] = ['emergency', 'support', 'pain'];
+export const staysPrivate = (text: string, library: Library = STANDARD) => PRIVATE.includes(topicOf(text, library));
+
+/** The last messages the AI may read: without private ones, without greetings (the answer has your name in it), and without the answers to them. */
+export function shareable<M extends { role: 'user' | 'coach'; body: string }>(messages: readonly M[], library: Library = STANDARD): M[] {
+  let hidden = false;
+  return messages.filter((m) => { if (m.role === 'user') hidden = [...PRIVATE, 'hello'].includes(topicOf(m.body, library)); return !hidden; }).slice(-6);
+}
+
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const minutesIn = (text: string) => { const words: Record<string, number> = { five: 5, ten: 10, fifteen: 15, twenty: 20 }; const m = /(\d+|ten|five|fifteen|twenty)\s*-?\s*(?:mins?|minutes?)/i.exec(text); return m ? (words[m[1]!.toLowerCase()] ?? Number(m[1])) : null; };
 

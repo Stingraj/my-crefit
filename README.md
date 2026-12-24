@@ -1,8 +1,8 @@
 # MOTION
 
-Train your body. Master your skills.
+Your coach for training, food and sleep.
 
-MOTION is a training app for iPhone and Android. It finds your level with a short Body Check, gives you one session for today, teaches each exercise, and moves you up a ladder from Foundation to Elite when your own records show you are ready.
+MOTION is a training app for iPhone and Android with a 3D coach called Mo. It finds your level with a short Body Check and gives you one session for today. Mo shows every exercise. You log food, water and sleep next to your training, and a bad night makes the next session lighter. When your own records show you are ready, you move up a ladder from Foundation to Elite.
 
 Everything is saved on the phone first, so it works without internet and without an account. An account adds a private copy that follows you to another phone.
 
@@ -56,18 +56,38 @@ The publishable key is meant to be inside the app. Never put a secret key in thi
 
 Supabase's built-in email service is only for testing. Before a public release, connect your own email provider there.
 
+## Let Claude answer in the coach chat (optional)
+
+The chat answers from your own records with fixed rules, and needs nothing for that. With this step, Claude answers the questions the rules don't know. It needs an account in MOTION, internet and your own Claude API key, and Anthropic bills you for each answer. One person can ask 40 questions a day.
+
+1. Connect accounts as described above.
+2. Save your key on the server and publish the function:
+
+   ```bash
+   npx supabase secrets set ANTHROPIC_API_KEY=your-key
+   ```
+
+   ```bash
+   npx supabase functions deploy coach
+   ```
+
+3. In the app, sign in, open Profile and choose "With AI" under "Your coach".
+
+The key stays on the server and never reaches the app. Each question goes to Claude with your last messages and a summary of your training, food, sleep and health records, such as painful areas. Your name and email are not added. Messages about pain, an emergency or self-harm always get a fixed safe answer, and neither they nor the answers are sent. An answer with a number that isn't in your records is replaced by the fixed rules. The model needs 30 days of data retention at Anthropic.
+
 ## Test it
 
 | Command | What it checks | Needs |
 |---|---|---|
 | `npm run typecheck` | Types | |
-| `npm test` | Levels, coach rules, dates, storage and sync | |
+| `npm test` | Levels, coach rules, food, sleep, chat, dates, storage and sync | |
 | `npm run test:db` | That one person can't read or change another's data | Docker, `npx supabase start` |
 | `node e2e/phase1.js` | The whole app, tapped through like a new user | `npm run web`, Playwright |
 | `node e2e/phase2.js` | Past workouts, corrections, own tricks, workouts with weights, trends, all without internet | The same |
 | `node e2e/account.js` | No internet, password reset, logging a run | The same, with local Supabase connected |
+| `node e2e/mo.js` | That Mo only asks for what a phone's 3D can do, and stands still with reduced motion | `npm run web`, Playwright |
 
-For the last three, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
+For `phase1.js` with accounts and `account.js`, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are
 
@@ -75,12 +95,16 @@ For the last three, `.env.local` points to the local Supabase; `npx supabase sta
 |---|---|
 | `src/app` | The screens. The file name is the address |
 | `src/domain` | The rules: levels, evidence, what to train today. No screen code, fully tested |
-| `src/content/path.ts` | Every ladder, exercise and lesson |
-| `src/athlete` | The figure, drawn from joint angles |
+| `src/content` | Ladders, the exercise library, ready workouts and foods |
+| `src/mo` | Mo, the 3D coach: his body, his moves and how he is drawn |
 | `src/design` | Colours, type, spacing and the shared controls |
 | `src/db` | Storage on the phone |
 | `src/sync` | Accounts and the copy in Supabase |
 | `src/device` | The camera and GPS checks |
 | `supabase/migrations` | The database and its access rules |
+| `supabase/functions/coach` | Asks Claude, with the key on the server |
+| `assets/mo` | Pictures of Mo for lists, and `mo.glb` for other 3D programs |
 
-The Anek typeface is used under the SIL Open Font License (`assets/fonts/OFL.txt`).
+After changing Mo's body or a move, make his pictures again with `node scripts/mo.js assets`. `node scripts/mo.js sheet out.png` puts every move on one page to check by eye.
+
+Mo is drawn with three.js (MIT licence). The Bricolage Grotesque and Inter typefaces are used under the SIL Open Font License (`assets/fonts/OFL.txt`).
