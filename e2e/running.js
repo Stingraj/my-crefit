@@ -192,5 +192,5 @@ async function careful(browser) {
 }
 
 const WALKS = { season, midnight, flight, shoes, nextPlan, gps, careful };
-const only = process.env.ONLY?.split(',');
+const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 run((browser) => Promise.all(Object.entries(WALKS).filter(([name]) => !only || only.includes(name)).map(([name, walk]) => walk(browser).catch((e) => { throw new Error(`${name}: ${e.message}`); }))));
