@@ -1,16 +1,18 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DistanceChart } from '@/components/DistanceChart';
 import { RouteMap } from '@/components/RouteMap';
 import { Splits } from '@/components/Splits';
 import { Waiting } from '@/components/State';
-import { useRepo, type Run } from '@/db';
+import { getRepo, useRepo, type Run } from '@/db';
 import { space } from '@/design/tokens';
-import { goBack, Screen, Section, Text } from '@/design/ui';
+import { Button, goBack, Screen, Section, Text } from '@/design/ui';
 import { clock, dayLabel } from '@/domain/dates';
 import { formatPace } from '@/domain/evidence';
 import { heightSeries, paceSeries, splits, summary } from '@/domain/route';
+import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
 export default function RunScreen() {
@@ -28,9 +30,16 @@ function RunPage({ run }: { run: Run }) {
   const total = summary(points);
   const pace = paceSeries(points), heights = heightSeries(points), rows = splits(points);
   const values = heights.map((h) => h.value);
+  const [failed, setFailed] = useState(false);
+
+  const remove = async () => {
+    if (!await confirm('Delete this run?', 'Its route, splits and charts are deleted from this phone for good.', 'Delete')) return;
+    setFailed(false);
+    try { await (await getRepo()).deleteRun(run.id); goBack(); } catch { setFailed(true); }
+  };
 
   return (
-    <Screen onBack={goBack} title={run.title}>
+    <Screen onBack={goBack} title={run.title} right={<Button kind="text" title="Rename" onPress={() => router.push(`/run/rename?id=${run.id}`)} />}>
       <Text tone="soft">{dayLabel(run.day, today)}{run.sample ? '. This is a sample run, so it doesn’t count.' : ''}</Text>
       <View style={styles.figures}>
         <Figure value={`${(total.metres / 1000).toFixed(1)} km`} name="Distance" />
@@ -58,6 +67,9 @@ function RunPage({ run }: { run: Run }) {
           </Section>
         </>
       )}
+
+      <Button kind="danger" style={{ marginTop: space.xl }} title="Delete this run" onPress={() => void remove()} />
+      {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">The run wasn’t deleted. Try again.</Text> : null}
     </Screen>
   );
 }

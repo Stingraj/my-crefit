@@ -57,6 +57,30 @@ async function offline(browser) {
     ok(quarter !== before && later !== quarter && unit.test(later) && /After \d\.\d km/.test(later), `tapping the ${chart} chart reads that point: ${later.replace(/\s+/g, ' ')}`);
   }
   await p.shot('81-run-charts');
+
+  // A new name.
+  await p.tap('Rename');
+  const save = visible(p.page.getByRole('button', { name: 'Save', exact: true }));
+  await p.fill('Name', '   ');
+  ok(await save.isDisabled(), 'an empty name can’t be saved');
+  await p.fill('Name', 'x'.repeat(80));
+  ok((await visible(p.page.getByLabel('Name', { exact: true })).inputValue()).length === 60, 'a name stops at 60 characters');
+  await p.fill('Name', 'Forgotten'); await p.tap('Go back');
+  ok(await p.see('Morning run'), 'going back keeps the old name');
+  await p.tap('Rename'); await p.fill('Name', ' Sunday loop '); await p.shot('83-run-rename'); await p.tap('Save');
+  ok(await p.see('Sunday loop'), 'the new name shows without internet');
+  await p.tap('Go back'); await p.tap(/^Open the sample run/);
+  ok(await p.see('Sunday loop'), 'the new name is still there when the run is opened again');
+
+  // Deleting.
+  p.answer = false; await p.tap('Delete this run'); await p.page.waitForTimeout(400);
+  ok(p.asked.at(-1)?.startsWith('Delete this run?') && await p.see('Sunday loop'), 'deleting asks first, and “Cancel” keeps the run');
+  p.answer = true; await p.tap('Delete this run');
+  ok(await p.see('Coming next'), 'deleting goes back');
+  ok(!await p.page.getByText('Sunday loop').filter({ visible: true }).count(), 'the run is gone');
+  await p.tap(/^Open the sample run/);
+  ok(await p.see('Morning run'), 'the sample can be made again');
+  ok(!p.requests.some((url) => /supabase/.test(url)), 'nothing was sent to a server');
 }
 
 /** Streets below the route. */
