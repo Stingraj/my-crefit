@@ -1,6 +1,6 @@
 # Status
 
-Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.1: the combined app after a full review of every feature.
+Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.5.0: the combined app with running plans, made safer.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For runs and skates, the walk-through used a simulated GPS signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -14,6 +14,10 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.4.1: the 
 | Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
 | Training | Guided sessions: sets, reps, holds, distance, tries, weights, rest timer, spoken cues. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
+| Running plans | A first 5 km in 8 weeks, 10 km in 9 or a half marathon in 12, on 2 to 4 weekdays you choose. Today shows the run and starts it, with GPS or typed in. A run on another day of the week still counts. Miss most of a week, or its long run, and it repeats |
+| Safe running plans | A long run is never planned at more than a quarter above your longest single run of the last six weeks. After a break the plan starts lower, down to build-up weeks of 3 km. The 10 km plan needs a recent run of 3 km and the half marathon one of 5 km and an age of 16. Pain in the hip, knee, shin, calf, foot or ankle, a Body Check test that hurt there, or a health warning pauses the plan. No fast run beside the long run, and no leg training the day before or after it |
+| Running goals | A weekly distance goal, up to three challenges a month, and 21 badges worked out from your saved runs |
+| Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
 | Exercise library | Eight categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Thirteen, from 10-minute sessions to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
@@ -58,8 +62,8 @@ The camera check does not count reps.
 |---|---|
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Cooking steps, foods you want to avoid, ordering from a shop inside the app, logging with a barcode or a photo |
-| 6 | 75 Hard and other challenges, achievements, Mo's accessories, reminders |
-| 7 | Weekly plans, trick video library, health data |
+| 6 | 75 Hard and other long challenges, achievements outside running, Mo's accessories, reminders |
+| 7 | Weekly plans for strength, trick video library, health data |
 
 ## Blocked or waiting
 
@@ -88,3 +92,8 @@ The camera check does not count reps.
 - A very slow car ride in heavy traffic can still look like running. You can correct or delete the run afterwards.
 - Changing how many days a week you train also changes how earlier weeks count for the streak.
 - Warnings about pain and health are simple rules. They are not medical advice.
+- A run saved with only its time counts for the running plan, but adds no kilometres to goals, badges or shoes.
+- Running plans don’t aim at a fixed race date.
+- The rules for running plans are careful general rules, not medical advice, and no coach or doctor has checked them. They only know the runs that are saved in the app.
+- A long run has to be one run. Two halves on the same day don’t count as one.
+- If two phones run different versions of the app, the older one can remove which shoes a run was done in. Fix this before accounts go live.

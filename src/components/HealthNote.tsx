@@ -2,7 +2,8 @@ import type { Exercise } from '@/content/library';
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Card, Text } from '@/design/ui';
-import { sorePlaces, type History } from '@/domain/today';
+import { sorePlaces } from '@/domain/sore';
+import type { History } from '@/domain/today';
 import { tooHard } from '@/domain/workouts';
 
 /** Speaks up when an exercise works something that hurts, or is more than a health condition allows. */

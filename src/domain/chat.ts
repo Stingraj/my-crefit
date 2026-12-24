@@ -8,7 +8,8 @@ import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood } from './food';
 import { foodToday } from './shopping';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
-import { allProgress, decide, neglected, sorePlaces, trainedDays, type History } from './today';
+import { partName, sorePlaces } from './sore';
+import { allProgress, decide, neglected, trainedDays, type History } from './today';
 import { buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts';
 
 /** Something to tap below an answer. */
@@ -52,7 +53,7 @@ export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets' | 'l
   return word ? h.library.find(word) : null;
 }
 
-const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder|kandh|bhujam/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar|nadumu/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne|mokaa?lu/, 'knee'], [/ankle|foot|feet|heel/, 'ankle']];
+const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder|kandh|bhujam/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar|nadumu/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne|mokaa?lu/, 'knee'], [/shin|calf|calves|pindli/, 'shin'], [/ankle|foot|feet|heel|sole|achilles/, 'ankle']];
 
 /*
  * Words for what is serious, also misspelled, in Hindi and in Telugu. A list like this always misses
@@ -155,8 +156,8 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       if (/\bsore(ness)?\b/i.test(text) && !/\b(pain|hurts?|injur|swollen|sharp|dard)/i.test(text)) {
         return say('Sore muscles a day or two after training are normal. Move lightly, drink, eat enough and sleep. If it’s sharp, in a joint, or lasts more than a few days, that’s pain and not soreness. Then rest it and see a doctor.', { kind: 'workout', id: 'desk' }, 'worried', 'think');
       }
-      if (part && profile.pain_areas.includes(part)) return say(`Your ${part} is marked as painful, so I leave out everything that loads it. If it gets worse, swells, or lasts more than two weeks, see a doctor or physiotherapist.`, { kind: 'today' }, 'worried', 'think');
-      return say(`Don’t train through pain. ${part ? `Mark your ${part} in your profile and I’ll leave out everything that loads it.` : 'Mark where it hurts in your profile and I’ll leave out everything that loads it.'} If it’s strong, swollen, or doesn’t get better in a few days, see a doctor or physiotherapist.`, { kind: 'profile' }, 'worried', 'think');
+      if (part && profile.pain_areas.includes(part)) return say(`Your ${partName(part)} is marked as painful, so I leave out everything that loads it. If it gets worse, swells, or lasts more than two weeks, see a doctor or physiotherapist.`, { kind: 'today' }, 'worried', 'think');
+      return say(`Don’t train through pain. ${part ? `Mark your ${partName(part)} in your profile and I’ll leave out everything that loads it.` : 'Mark where it hurts in your profile and I’ll leave out everything that loads it.'} If it’s strong, swollen, or doesn’t get better in a few days, see a doctor or physiotherapist.`, { kind: 'profile' }, 'worried', 'think');
     }
 
     case 'ill':
@@ -306,7 +307,7 @@ export function coachFacts(h: History): string[] {
     `Today is ${today}.`,
     `Goals: ${profile.goals.join(', ') || 'none chosen'}. Experience: ${profile.experience}. Time: ${profile.minutes_per_day} minutes a day, ${profile.days_per_week} days a week.`,
     `Equipment: ${profile.equipment.join(', ') || 'none'}. Diet: ${profile.diet}.${profile.food_budget_inr ? ` Food budget: ${profile.food_budget_inr} rupees a day.` : ''}`,
-    profile.pain_areas.length ? `Painful areas, never load them: ${profile.pain_areas.join(', ')}.` : 'No painful areas marked.',
+    profile.pain_areas.length ? `Painful areas, never load them: ${profile.pain_areas.map(partName).join(', ')}.` : 'No painful areas marked.',
     ...(profile.medical_flag ? ['A health condition limits training. Only light work is allowed.'] : []),
     `Coach decision today: ${advice.kind}. ${advice.message}`,
     ...advice.plan.map((p) => { const s = h.library.find(p.step_id)!; return `Planned: ${p.sets} sets of ${formatAmount(s, p.amount)} ${s.title}.`; }),

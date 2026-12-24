@@ -35,4 +35,4 @@ export const SAVED_PROFILE: Profile = {
 };
 
 /** Someone with a profile and nothing saved yet. */
-export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], kitchen: EMPTY_KITCHEN };
+export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [], running: { plans: [], goals: [], challenges: [], shoes: [] }, kitchen: EMPTY_KITCHEN };

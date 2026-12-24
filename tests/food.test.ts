@@ -15,7 +15,7 @@ const TODAY = '2026-03-06';
 const me: Profile = { ...SAVED_PROFILE, height_cm: 170, birth_year: 1996, sex: 'male' };
 const DIETS: Diet[] = ['vegan', 'vegetarian', 'eggs', 'non_vegetarian'];
 const history = (h: Partial<History> = {}): History => ({ ...EMPTY_HISTORY, profile: me, weights: [{ id: 'w', day: '2026-03-01', kg: 65 }], today: TODAY, ...h });
-const session = (id: string, minutes: number, day = TODAY): Session => ({ id, day, title: id, plan: [], started_at: `${day}T08:00:00.000Z`, finished_at: new Date(Date.parse(`${day}T08:00:00.000Z`) + minutes * 60_000).toISOString(), feeling: null });
+const session = (id: string, minutes: number, day = TODAY): Session => ({ id, day, title: id, plan: [], started_at: `${day}T08:00:00.000Z`, finished_at: new Date(Date.parse(`${day}T08:00:00.000Z`) + minutes * 60_000).toISOString(), shoe_id: null, feeling: null });
 const set = (session_id: string, step_id: string, values: Partial<TrainingSet>, day = TODAY): TrainingSet => ({ ...EMPTY_SET, id: `${session_id}-${step_id}-${Math.random()}`, session_id, position: 0, step_id, day, ...values });
 const meal = (values: Partial<Meal> = {}): Meal => ({ id: 'm', day: TODAY, meal: 'lunch', food_id: null, name: 'Thali', servings: 1, kcal: 700, protein: 20, carbs: 110, fat: 20, created_at: `${TODAY}T07:00:00.000Z`, ...values });
 const kitchen = (k: Partial<Kitchen> = {}): Kitchen => ({ ...EMPTY_KITCHEN, ...k });

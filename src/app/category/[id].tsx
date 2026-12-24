@@ -8,7 +8,7 @@ import { Trips } from '@/components/Trips';
 import { CATEGORIES, type CategoryId } from '@/content/library';
 import { LEVELS } from '@/content/path';
 import { space } from '@/design/tokens';
-import { Button, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { dayLabel } from '@/domain/dates';
 import { bestOf, formatBest } from '@/domain/evidence';
 import { outdoorRecords, tripsOf, WORDS } from '@/domain/outings';
@@ -34,6 +34,7 @@ export default function CategoryScreen() {
       <Text tone="soft">{category.summary}</Text>
 
       {id === 'running' ? <Outdoors kind="run" history={history} /> : id === 'skating' ? <Outdoors kind="skate" history={history} /> : null}
+      {id === 'running' ? <Card style={{ marginTop: space.l, paddingVertical: space.xs }}><Row title="Plans and goals" detail="Running plan, weekly goal, challenges, badges and shoes" last onPress={() => router.push('/running')} /></Card> : null}
 
       {ladders.length ? <Section title="Your path"><View style={{ gap: space.m }}>{ladders.map((ladder) => <LadderCard key={ladder.id} ladder={ladder} history={history} />)}</View></Section> : null}
 

@@ -7,20 +7,21 @@ import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
 import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
-import { sessionMinutes, sessionReview } from '@/domain/today';
+import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
 import type { Kind } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
 import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
+import { RunReview } from './RunReview';
 import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
 const KINDS: readonly Kind[] = ['run', 'skate'];
 
 /** What one finished session changed, worked out from its saved sets. */
-export function SessionReview({ session, sets, library, sessions, outings }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[] }) {
+export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
   const theme = useTheme();
   const today = useToday();
   const { data: shapes } = useRepo((repo) => repo.shapes());
@@ -69,6 +70,7 @@ export function SessionReview({ session, sets, library, sessions, outings }: { s
           return <Row key={r.id} title={r.title} detail={r.detail} left={step ? <Thumb move={step.move} /> : undefined} right={r.record ? <Icon name="trophy" color={theme.hue.train.text} /> : undefined} last={i === review.length - 1} onPress={step ? () => router.push(`/exercise/${r.id}`) : undefined} />;
         })}
       </Section>
+      <RunReview session={session} sets={sets} library={library} sessions={sessions} running={running} today={today} />
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
