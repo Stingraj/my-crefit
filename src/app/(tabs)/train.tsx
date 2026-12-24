@@ -6,7 +6,7 @@ import { Thumb } from '@/components/Hero';
 import { LadderCard } from '@/components/LadderCard';
 import { Waiting } from '@/components/State';
 import { WorkoutCard } from '@/components/workout';
-import { CATEGORIES } from '@/content/library';
+import { CATEGORIES, inCategory } from '@/content/library';
 import { WORKOUTS, type Focus } from '@/content/workouts';
 import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
@@ -23,8 +23,8 @@ import { MoPicture } from '@/mo/Mo';
 
 type View_ = 'workouts' | 'exercises' | 'skills';
 const VIEWS: { value: View_; label: string }[] = [{ value: 'workouts', label: 'Workouts' }, { value: 'exercises', label: 'Exercises' }, { value: 'skills', label: 'Skills' }];
-const FILTERS: (Focus | 'All' | 'Short')[] = ['All', 'Short', 'Strength', 'Cardio', 'Core', 'Mobility'];
-const SHORT = ['quick-10', 'hiit-15', 'morning', 'wind-down', 'desk'];
+const FILTERS: (Focus | 'All' | 'Short')[] = ['All', 'Short', 'Yoga', 'Strength', 'Cardio', 'Core', 'Mobility'];
+const SHORT = ['quick-10', 'hiit-15', 'morning', 'wind-down', 'desk', 'yoga-breath'];
 
 export default function Train() {
   // In the address, so other screens can open the right view.
@@ -74,7 +74,7 @@ function Exercises({ history }: { history: History }) {
   const theme = useTheme();
   const { library, sets, today } = history;
   const lastDay = new Map<string, string>();
-  for (const set of sets) { const e = library.find(set.step_id); if (e && (lastDay.get(e.category) ?? '') < set.day) lastDay.set(e.category, set.day); }
+  for (const set of sets) { const e = library.find(set.step_id); for (const c of CATEGORIES) if (e && inCategory(e, c.id) && (lastDay.get(c.id) ?? '') < set.day) lastDay.set(c.id, set.day); }
   return (
     <>
       <View style={styles.grid}>

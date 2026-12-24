@@ -65,6 +65,27 @@ describe('coach chat', () => {
     for (const text of STARTERS) { const answer = ask(text); expect(answer.topic).not.toBe('unknown'); expect(answer.body.length).toBeGreaterThan(20); expect(MOVES).toHaveProperty(answer.move); }
   });
 
+  it('finds yoga that fits what you ask for', () => {
+    const card = (text: string, h?: Partial<History>) => ask(text, h).card;
+    expect(card('Suggest some yoga')).toEqual({ kind: 'workout', id: 'yoga-first' });
+    const before = { sets: [set('yoga-tree', '2026-03-03', { seconds: 30 }), set('mob-cat-cow', '2026-03-05', { reps: 10 })] };
+    expect(card('Suggest some yoga', before)).toEqual({ kind: 'workout', id: 'yoga-sun' });
+    expect(ask('Suggest some yoga', before).body).toContain('yoga on 2 days this week');
+    expect(card('yoga before bed')).toEqual({ kind: 'workout', id: 'yoga-evening' });
+    expect(card('pranayama')).toEqual({ kind: 'workout', id: 'yoga-breath' });
+    expect(card('a strong yoga workout for today')).toEqual({ kind: 'workout', id: 'yoga-strong' });
+    expect(card('yoga, I only have 5 minutes')).toEqual({ kind: 'workout', id: 'yoga-breath' });
+  });
+
+  it('knows poses by both names', () => {
+    for (const [text, id] of [['How do I do Vrikshasana?', 'yoga-tree'], ['tree pose', 'yoga-tree'], ['how to do surya namaskar', 'yoga-sun'], ['bhujangasana', 'mob-cobra'], ['shavasana', 'yoga-rest']]) {
+      expect([text, ask(text!).card]).toEqual([text, { kind: 'exercise', id }]);
+    }
+    expect(topicOf('I’m pregnant, can I do yoga?')).toBe('ill');
+    expect(topicOf('my back hurts after yoga')).toBe('pain');
+    expect(topicOf('short of breath during pranayama')).toBe('emergency');
+  });
+
   it('explains the exercise you named, not the one you are working on', () => {
     // 22 push-ups in the Body Check puts them on the archer push-up.
     for (const [text, title] of [['How do I do a push up?', 'Push-up'], ['how to do an archer push-up', 'Archer push-up'], ['how do I do a squat', 'Squat'], ['show me the plank', 'Forearm plank']] as const) {

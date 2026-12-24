@@ -108,7 +108,7 @@ const BLOCKS = { box: FUR.wood, wall: FUR.wall, mat: FUR.mat } as const;
 const PLACES: Partial<Record<MoveName, { size: V3; at: V3 }>> = {
   wallSit: { size: [1.2, 1.9, 0.06], at: [0, 0.95, -0.46] }, wallHandstand: { size: [1.2, 2.15, 0.06], at: [0, 1.07, 0.42] }, sidePlank: { size: [1.9, 0.03, 0.9], at: [0, -0.016, 0] },
   inclinePushup: { size: [0.9, 0.4, 0.36], at: [0, 0.2, 0.54] }, dip: { size: [0.9, 0.4, 0.4], at: [0, 0.2, -0.22] }, stepUp: { size: [0.8, 0.24, 0.5], at: [0, 0.12, 0.34] },
-  bench: { size: [0.44, 0.28, 1.06], at: [0, 0.14, -0.2] },
+  bench: { size: [0.44, 0.28, 1.06], at: [0, 0.14, -0.2] }, legsUp: { size: [1.2, 1.3, 0.06], at: [0, 0.65, 0.44] },
 };
 
 function disc(color: string, r: number): THREE.Mesh {
@@ -378,7 +378,7 @@ export class Stage {
     this.headGroup.position.copy(j.head);
     const free = Math.abs(this.pose[3]!) < 40 ? 1 : 0.3;
     this.headGroup.quaternion.setFromEuler(new THREE.Euler(-this.look.y * 0.22 * free, this.look.x * 0.42 * free, 0, 'YXZ')).multiply(j.headTurn);
-    this.face.mood = name === 'sleep' ? 'asleep' : this.act && !still ? 'joy' : this.mood;
+    this.face.mood = name === 'sleep' || name === 'corpse' ? 'asleep' : this.act && !still ? 'joy' : this.mood;
     this.face.update(dt, time, this.look, still);
 
     this.limb(this.hoses.armL, j.armL); this.limb(this.hoses.armR, j.armR);

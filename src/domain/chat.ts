@@ -1,5 +1,5 @@
 import { FOOD_BY_ID } from '@/content/foods';
-import { STANDARD, type Exercise, type Library } from '@/content/library';
+import { inCategory, STANDARD, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type BodyPart } from '@/content/path';
 import { findWorkout } from '@/content/workouts';
 import type { MoveName } from '@/mo/moves';
@@ -16,21 +16,22 @@ export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
   | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
-export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Plan my week', 'Show my records', 'How much water?'];
+export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'How much water?'];
 
 /** "Push-ups" and "push up" are the same thing. */
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 const OTHER_NAMES: [string, string][] = [
   ['plank', 'core-1'], ['bicepcurl', 'str-curl'], ['dumbbellrow', 'str-row'], ['shoulderpress', 'str-press'], ['jumprope', 'bal-rope'], ['skipping', 'bal-rope'], ['farmerswalk', 'str-carry'],
+  ['savasana', 'yoga-rest'], ['corpsepose', 'yoga-rest'], ['sunsalutation', 'yoga-sun'], ['warriorpose', 'yoga-warrior-one'], ['virabhadrasana', 'yoga-warrior-one'], ['downwardfacingdog', 'mob-down-dog'], ['downdog', 'mob-down-dog'],
 ];
 const NAMES = new WeakMap<Library, [string, string][]>();
 /** Every name in the library, the user's own exercises too. */
 function namesIn(library: Library): [string, string][] {
   let names = NAMES.get(library);
-  if (!names) NAMES.set(library, names = [...library.all.map((e): [string, string] => [squash(e.title), e.id]), ...OTHER_NAMES]);
+  if (!names) NAMES.set(library, names = [...library.all.map((e): [string, string] => [squash(e.title), e.id]), ...library.all.flatMap((e): [string, string][] => (e.asana ? [[squash(e.asana), e.id]] : [])), ...OTHER_NAMES]);
   return names;
 }
 const LADDER_WORDS: [RegExp, string][] = [
@@ -98,6 +99,7 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (PAIN.some(is)) return 'pain';
   if (ILL.some(is)) return 'ill';
   if (isCrash(t)) return 'crash';
+  if (is(/\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exercises?)\b/)) return exerciseIn(text, { checks: [], sets: [], library })?.asana ? 'howto' : 'yoga';
   if (is(/\b(when|what time|kab)\b.*\b(sleep|bed)\b|\bbed ?time\b/)) return 'bedtime';
   if (is(/\b(\d+|ten|five|fifteen|twenty)\s*-?\s*(mins?|minutes?)\b|\b(no|not much|short on|less|little) time\b|\bbusy\b|\bin a hurry\b/)) return 'time';
   if (is(/\b(sleep|slept|tired|exhausted|sleepy|insomnia|rested|neend|thak\w*|nap)\b/)) return 'sleep';
@@ -172,6 +174,18 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const built = buildWorkout(findWorkout(id)!, h);
       return built.plan.length ? say(`A short session still counts. ${findWorkout(id)!.title} takes about ${built.minutes} minutes and needs no equipment.`, { kind: 'workout', id }, 'joy', 'jumpingJack')
         : say('With what hurts right now, rest is the better plan. A slow walk is fine if it feels good.', null, 'worried', 'think');
+    }
+
+    case 'yoga': {
+      const minutes = minutesIn(text);
+      const isYoga = (stepId: string) => { const e = h.library.find(stepId); return !!e && inCategory(e, 'yoga'); };
+      const days = [...new Set(h.sets.filter((s) => isYoga(s.step_id)).map((s) => s.day))];
+      const week = weekOf(today).filter((d) => days.includes(d)).length;
+      const id = (minutes && minutes <= 7) || /pranayam|breath|meditat|calm/i.test(text) ? 'yoga-breath' : /evening|night|\bbed|sleep|relax|slow/i.test(text) ? 'yoga-evening'
+        : /strong|strength|hard|power/i.test(text) ? 'yoga-strong' : days.length || /morning|\bsun\b/i.test(text) ? 'yoga-sun' : 'yoga-first';
+      const def = findWorkout(id)!;
+      const { minutes: takes, left } = buildWorkout(def, h);
+      return say(`${week ? `You did yoga on ${week} ${week === 1 ? 'day' : 'days'} this week. ` : ''}${def.title} takes about ${takes} minutes. ${def.about}${left.length ? ` I left out ${list(left.map((l) => l.title.toLowerCase()))} for you.` : ''}`, { kind: 'workout', id }, 'happy', def.move);
     }
 
     case 'bedtime': {
@@ -285,7 +299,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
     }
     case 'thanks': return say('Any time. I’m proud of you for showing up.', null, 'joy', 'cheer');
     case 'who': return say(`I’m ${profile.coach_name}, your coach in MOTION. I’m a program and not a person. I answer from fixed training rules and from what you save here, and I’m not a doctor.`, null, 'happy', 'wave');
-    default: return say('I didn’t get that one. I know training, food, sleep, water, your records and how to do an exercise. Try one of these:', null, 'worried', 'think');
+    default: return say('I didn’t get that one. I know training, yoga, food, sleep, water, your records and how to do an exercise. Try one of these:', null, 'worried', 'think');
   }
 }
 

@@ -14,13 +14,13 @@ const tidy = (step: Exercise, amount: number) => (step.measure === 'hold' ? Math
 
 /**
  * How much to do in one set.
- * Ladder steps, skills, distances and your own exercises keep the target you see on their page. Other exercises start from
+ * Ladder steps, skills, distances, yoga poses and your own exercises keep the target you see on their page. Other exercises start from
  * your experience and grow with your records: about 80% of your best set, but never more than double the usual amount.
  * A run is never much longer than what you ran lately.
  */
 export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets' | 'library' | 'today'>): number {
   if (step.category === 'running' && step.measure === 'distance' && step.rule.sets === 1 && !step.own) { const { metres } = nextRun(h); return metres >= step.rule.amount ? step.rule.amount : metres; }
-  if (step.ladder || step.skill || step.own || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
+  if (step.ladder || step.skill || step.own || step.category === 'yoga' || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
   const usual = step.rule.amount * START[h.profile.experience];
   const best = bestOf(step, h.sets)?.amount ?? 0;
   return tidy(step, Math.min(step.rule.amount * 2, Math.max(usual, best * 0.8)));

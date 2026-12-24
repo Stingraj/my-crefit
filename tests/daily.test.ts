@@ -5,7 +5,7 @@ import type { Diet, Meal, Profile, TrainingSet } from '@/db/repo';
 import { series } from '@/domain/charts';
 import { addUp, asMeal, mealIdeas, missingForTarget, targetOf, trainingFood } from '@/domain/food';
 import { bedtimeFor, cyclesOf, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night } from '@/domain/sleep';
-import { decide, type History } from '@/domain/today';
+import { decide, itemMinutes, type History } from '@/domain/today';
 import { buildWorkout, planKcal, targetFor } from '@/domain/workouts';
 import { MOVES } from '@/mo/moves';
 
@@ -92,6 +92,45 @@ describe('exercises and workouts', () => {
   it('keeps to light work with a health limit', () => {
     const h = history({ profile: { ...SAVED_PROFILE, medical_flag: true, equipment: ['weights', 'bar'] } });
     for (const def of WORKOUTS) for (const item of buildWorkout(def, h).plan) expect(kindOf(find(item.step_id))).toMatch(/core|mobility/);
+  });
+
+  it('has yoga for everyone: a beginner, a sore body and a health limit', () => {
+    const yoga = WORKOUTS.filter((w) => w.focus === 'Yoga');
+    expect(yoga.length).toBe(5);
+    for (const def of yoga) {
+      for (const slot of def.slots) expect(find((slot as { exercise: string }).exercise).asana).toBeTruthy();
+      const { plan, minutes, left } = buildWorkout(def, history({ profile: { ...SAVED_PROFILE, equipment: [], experience: 'new' } }));
+      expect([def.id, left]).toEqual([def.id, []]);
+      expect(minutes).toBeGreaterThanOrEqual(5);
+      expect(minutes).toBeLessThanOrEqual(30);
+      // It always ends lying down.
+      expect(plan.at(-1)!.step_id).toBe('yoga-rest');
+    }
+    for (const part of ['wrist', 'shoulder', 'elbow', 'back', 'hip', 'knee', 'ankle'] as const) {
+      const h = history({ profile: { ...SAVED_PROFILE, pain_areas: [part] } });
+      for (const def of yoga) expect([part, def.id, buildWorkout(def, h).plan.length > 1]).toEqual([part, def.id, true]);
+    }
+    const limited = history({ profile: { ...SAVED_PROFILE, medical_flag: true } });
+    for (const def of yoga) expect([def.id, buildWorkout(def, limited).plan.length > 1]).toEqual([def.id, true]);
+  });
+
+  it('leaves out poses that bend a sore knee all the way', () => {
+    const h = history({ profile: { ...SAVED_PROFILE, pain_areas: ['knee'] } });
+    const poses = WORKOUTS.filter((w) => w.focus === 'Yoga').flatMap((w) => buildWorkout(w, h).plan.map((p) => p.step_id));
+    for (const id of ['mob-child-pose', 'yoga-butterfly', 'yoga-chair', 'yoga-warrior-two']) expect(poses).not.toContain(id);
+  });
+
+  it('keeps the time of a pose, however long it was held before', () => {
+    const rest = find('yoga-rest');
+    expect(targetFor(rest, history({ profile: { ...SAVED_PROFILE, experience: 'new' } }))).toBe(rest.rule.amount);
+    expect(targetFor(rest, history({ sets: [set('yoga-rest', '2026-03-01', { seconds: 900 })] }))).toBe(rest.rule.amount);
+  });
+
+  it('gives a round of sun salutations the time it takes', () => {
+    const sun = find('yoga-sun');
+    // Twelve calm steps, not the four seconds of a push-up.
+    expect(itemMinutes({ step_id: sun.id, sets: 1, amount: 6, rest: 0 }, STANDARD)).toBeGreaterThan(3);
+    expect(itemMinutes({ step_id: 'push-2', sets: 1, amount: 15, rest: 0 }, STANDARD)).toBe(1);
   });
 
   it('takes a set off after a bad night, but not from gentle workouts', () => {

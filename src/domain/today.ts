@@ -129,7 +129,7 @@ export function itemMinutes(item: PlanItem, library: Library): number {
   const step = library.find(item.step_id);
   if (!step) return 0;
   const sides = step.perSide ? 2 : 1;
-  const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * 4 : step.measure === 'distance' ? item.amount * SECONDS_PER_METRE : (step.rule.tries ?? 10) * 30;
+  const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * (step.repSeconds ?? 4) : step.measure === 'distance' ? item.amount * SECONDS_PER_METRE : (step.rule.tries ?? 10) * 30;
   return (item.sets * (work * sides + item.rest)) / 60;
 }
 
