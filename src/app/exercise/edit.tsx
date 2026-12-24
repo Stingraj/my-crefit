@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -26,8 +26,10 @@ export default function EditExercise() {
   if (!data) return <Waiting error={error} retry={retry} />;
   const old = id ? data.own.find((e) => e.id === id && !e.deleted_at) : undefined;
   if (id && !old) return <Screen onBack={goBack} title="Not found"><Text>This exercise was removed.</Text></Screen>;
+  // A combo has a form of its own, because most of it follows from its parts.
+  if (old?.parts?.length) return <Redirect href={`/combos/edit?id=${old.id}`} />;
   const measure: Measure = skill ? 'attempts' : 'reps';
-  const { id: _id, deleted_at: _gone, ...values } = old ?? { id: '', deleted_at: null, title: '', category: CATEGORIES.some((c) => c.id === category) ? category! : 'calisthenics' as CategoryId, measure, level: 0 as LevelIndex, rule: START_RULE[measure], is_skill: !!skill, per_side: false, weighted: false, loads: [], how: '' };
+  const { id: _id, deleted_at: _gone, ...values } = old ?? { id: '', deleted_at: null, title: '', category: category !== 'combos' && CATEGORIES.some((c) => c.id === category) ? category! : 'calisthenics' as CategoryId, measure, level: 0 as LevelIndex, rule: START_RULE[measure], is_skill: !!skill, per_side: false, weighted: false, loads: [], how: '' };
   return <Form id={old?.id ?? null} start={values} used={!!id && data.used.has(id)} />;
 }
 
@@ -63,7 +65,7 @@ function Form({ id, start, used }: { id: string | null; start: Draft; used: bool
       <View style={{ marginTop: space.s }}><Field label="Name" value={draft.title} onChangeText={(title) => set({ title })} maxLength={60} placeholder={draft.is_skill ? 'Varial kickflip' : 'Bulgarian split squat'} autoFocus={!id} /></View>
 
       <Section title="What kind is it?">
-        <Choice columns={2} options={CATEGORIES.map((c) => ({ value: c.id, label: c.title }))} selected={[draft.category]} onToggle={(category) => set({ category })} />
+        <Choice columns={2} options={CATEGORIES.filter((c) => c.id !== 'combos').map((c) => ({ value: c.id, label: c.title }))} selected={[draft.category]} onToggle={(category) => set({ category })} />
       </Section>
 
       <Section title="How do you count it?">

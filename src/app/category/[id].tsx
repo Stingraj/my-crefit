@@ -49,7 +49,7 @@ export default function CategoryScreen() {
           return <Row key={e.id} left={<Thumb move={e.move} />} title={e.title} detail={e.own ? 'Made by you' : id === 'yoga' ? e.asana : LEVELS[e.level]} value={best ? formatBest(e, best) : undefined} last={i === exercises.length - 1} onPress={() => router.push(`/exercise/${e.id}`)} />;
         })}
       </Section>
-      <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title={tricks ? 'Add your own trick' : 'Create an exercise'} onPress={() => router.push(tricks ? `/exercise/edit?category=${id}&skill=1` : `/exercise/edit?category=${id}`)} />
+      <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title={tricks ? 'Add your own trick' : id === 'combos' ? 'Make your own combo' : 'Create an exercise'} onPress={() => router.push(id === 'combos' ? '/combos/edit' : tricks ? `/exercise/edit?category=${id}&skill=1` : `/exercise/edit?category=${id}`)} />
     </Screen>
   );
 }

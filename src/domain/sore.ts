@@ -1,4 +1,4 @@
-import type { Exercise } from '@/content/library';
+import { areasOf, type Exercise } from '@/content/library';
 import type { BodyPart } from '@/content/path';
 
 import { latestResults, placements, worksWhatHurt, type Area } from './bodyCheck';
@@ -15,10 +15,10 @@ export function sorePlaces(h: Pick<History, 'profile' | 'checks'>) {
   return {
     parts, areas,
     /** Why an exercise is left out, or null when nothing speaks against it. */
-    why(step: Pick<Exercise, 'loads' | 'ladder' | 'area'>): string | null {
+    why(step: Pick<Exercise, 'loads' | 'ladder' | 'area' | 'areas'>): string | null {
       const part = step.loads.find((l) => parts.has(l));
       if (part) return `loads your ${partName(part)}`;
-      return areas.has((step.ladder ?? step.area) as Area) || worksWhatHurt(step.loads, results) ? 'works what hurt in your Body Check' : null;
+      return areasOf(step).some((a) => areas.has(a as Area)) || worksWhatHurt(step.loads, results) ? 'works what hurt in your Body Check' : null;
     },
   };
 }

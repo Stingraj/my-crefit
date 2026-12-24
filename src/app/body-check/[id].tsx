@@ -50,7 +50,7 @@ export default function BodyCheckResult() {
           <Text tone="soft">Marked in orange. Work here lifts everything else fastest.</Text>
           {weak.map((area, i) => (
             <Row key={area} title={AREA_NAMES[area]} detail={MEANING[area]} last={i === weak.length - 1}
-              onPress={area === 'skill' ? () => router.dismissTo('/train') : () => router.push(`/ladder/${LADDER_BY_ID[area].id}`)} />
+              onPress={area === 'skill' ? () => router.dismissTo({ pathname: '/train', params: { view: 'skills' } }) : () => router.push(`/ladder/${LADDER_BY_ID[area].id}`)} />
           ))}
         </Section>
       ) : null}

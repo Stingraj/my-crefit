@@ -1,4 +1,4 @@
-import { kindOf, type CategoryId, type Exercise, type Kind, type Library } from '@/content/library';
+import { kindOf, needsOf, type CategoryId, type Exercise, type Kind, type Library } from '@/content/library';
 import type { WorkoutDef } from '@/content/workouts';
 import type { PlanItem } from '@/db/repo';
 
@@ -32,8 +32,10 @@ export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medic
 
 export type Built = { plan: PlanItem[]; minutes: number; intensity: Intensity; /** Exercises that were left out, and why. */ left: { title: string; why: string }[] };
 
-function allowed(step: Exercise, h: History): string | null {
-  if (step.needs && !h.profile.equipment.includes(step.needs)) return step.needs === 'weights' ? 'needs dumbbells' : step.needs === 'bar' ? 'needs a bar' : 'needs equipment';
+/** Why an exercise is not for this person now, or null when nothing speaks against it. */
+export function allowed(step: Exercise, h: Pick<History, 'profile' | 'checks'>): string | null {
+  const missing = needsOf(step).find((n) => !h.profile.equipment.includes(n));
+  if (missing) return missing === 'weights' ? 'needs dumbbells' : missing === 'bar' ? 'needs a bar' : 'needs equipment';
   return sorePlaces(h).why(step) ?? (!tooHard(step, h.profile) ? null : step.doctorFirst ? 'needs your doctor’s okay first' : 'is too hard with your health condition');
 }
 

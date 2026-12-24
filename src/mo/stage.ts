@@ -122,8 +122,9 @@ function propParts(prop: Prop): THREE.BufferGeometry | null {
 }
 /** Boxes, walls and mats stand somewhere else for each move. */
 const BLOCKS = { box: FUR.wood, wall: FUR.wall, mat: FUR.mat } as const;
+const SEAT_WALL = { size: [1.2, 1.9, 0.06], at: [0, 0.95, -0.46] } as const;
 const PLACES: Partial<Record<MoveName, { size: V3; at: V3 }>> = {
-  wallSit: { size: [1.2, 1.9, 0.06], at: [0, 0.95, -0.46] }, wallHandstand: { size: [1.2, 2.15, 0.06], at: [0, 1.07, 0.42] }, sidePlank: { size: [1.9, 0.03, 0.9], at: [0, -0.016, 0] },
+  wallSit: SEAT_WALL, wallJuggle: SEAT_WALL, wallPunch: SEAT_WALL, wallHandstand: { size: [1.2, 2.15, 0.06], at: [0, 1.07, 0.42] }, sidePlank: { size: [1.9, 0.03, 0.9], at: [0, -0.016, 0] },
   inclinePushup: { size: [0.9, 0.4, 0.36], at: [0, 0.2, 0.54] }, dip: { size: [0.9, 0.4, 0.4], at: [0, 0.2, -0.22] }, stepUp: { size: [0.8, 0.24, 0.5], at: [0, 0.12, 0.34] },
   bench: { size: [0.44, 0.28, 1.06], at: [0, 0.14, -0.2] }, legsUp: { size: [1.2, 1.3, 0.06], at: [0, 0.65, 0.44] },
 };
@@ -549,7 +550,8 @@ export class Stage {
     if (balls?.visible) balls.children.forEach((one, i) => {
       // Each ball flies from hand to hand, one third of a round after the last.
       const t = (this.still ? 0.08 : time / 1.35) + i / 3, half = (t % 1) * 2, side = half < 1 ? 1 : -1, fly = half % 1;
-      one.position.set(side * (0.32 - 0.64 * fly), 0.95 + 0.75 * 4 * fly * (1 - fly), 0.46);
+      const [from, to] = side > 0 ? [l, r] : [r, l];
+      one.position.set(from.x + (to.x - from.x) * fly, (l.y + r.y) / 2 + 0.1 + 0.75 * 4 * fly * (1 - fly), from.z + (to.z - from.z) * fly + 0.1);
     });
   }
 

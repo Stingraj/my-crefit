@@ -36,7 +36,7 @@ const threeDays = async (p) => { for (const day of ['Tue', 'Thu', 'Wed']) await 
 const row = (p, name) => p.page.getByRole('button', { name }).filter({ visible: true }).last();
 /** Types in a run from some weeks ago, plus one day. A plan for 10 km or more needs one to begin from. */
 const ranBefore = async (p, km, weeks = 0) => {
-  await p.tab('Train'); await p.tap('Log a past workout');
+  await p.workouts(); await p.tap('Log a past workout');
   for (let i = 0; i < weeks; i++) await p.tap('A week earlier');
   await p.tap('Add an exercise'); await p.fill('Search', 'easy run'); await p.tap(/^Easy run/);
   await p.fill('Easy run set 1, kilometres', km); await p.fill('Easy run set 1, minutes', km * 7);
@@ -48,7 +48,7 @@ const hurts = async (p, part, shot) => {
   await row(p, new RegExp(`^Pain and health.*${part}`)).waitFor(); await p.tap('Go back');
 };
 const plan = async (p, title) => {
-  await p.tab('Train'); await p.tap(/^Running plan/); await p.tap('Choose a plan');
+  await p.workouts(); await p.tap(/^Running plan/); await p.tap('Choose a plan');
   await p.tap(title, 'radio'); await threeDays(p); await p.tap('Start this plan'); await p.see(/week 1 of/);
 };
 /** Saves a run of so many kilometres in the open session and finishes it. */
@@ -57,10 +57,10 @@ const save = async (p, km) => { await p.fill('distance', km); await p.tap('Save 
 /** From choosing a plan to a missed week. India. */
 async function season(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-03-03T07:00:00+05:30'); // a Tuesday
-  await p.tab('Train'); await p.tap(/^Running plan/); await p.shot('80-running-empty');
+  await p.workouts(); await p.tap(/^Running plan/); await p.shot('80-running-empty');
   await p.tap('Choose a plan'); await p.tap('First 10 km', 'radio');
   ok(await p.see(/needs one run of 3 km or more from the last six weeks\. There is none yet/) && await p.page.getByRole('button', { name: 'Start this plan' }).filter({ visible: true }).isDisabled(), 'without a run, 10 km can’t be started'); await p.shot('80-not-ready', true);
-  await p.tap('Go back'); await p.tap('Go back'); await ranBefore(p, 10, 1); await p.tab('Train'); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await p.tap('First 10 km', 'radio'); ok(await p.see('That leaves 1 of your 3 training days for strength.'), 'the suggested days leave room for strength'); await threeDays(p); ok(await p.see(/Your first run is today\. .*you finish on 3 May/), 'the plan says when it ends');
+  await p.tap('Go back'); await p.tap('Go back'); await ranBefore(p, 10, 1); await p.workouts(); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await p.tap('First 10 km', 'radio'); ok(await p.see('That leaves 1 of your 3 training days for strength.'), 'the suggested days leave room for strength'); await threeDays(p); ok(await p.see(/Your first run is today\. .*you finish on 3 May/), 'the plan says when it ends');
   await p.shot('81-choose-plan', true);
   await p.tap('First half marathon', 'radio'); await p.tap('Tue', 'checkbox'); ok(await p.see('The half marathon needs at least 3 running days.'), 'the half marathon needs three running days');
   await p.tap('Tue', 'checkbox'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan');
@@ -92,7 +92,7 @@ async function midnight(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-05-26T19:00:00+05:30'); // a Tuesday
   await ranBefore(p, 10, 4);
   await plan(p, 'First 10 km'); await p.tap('Go back'); await p.tab('Today'); await p.tap(/^Start run/); await save(p, 3); await p.tap('Done');
-  await p.at('2026-05-31T22:00:00+05:30'); await p.tab('Train'); await p.tap(/^First 10 km, week 1 of 9/); await p.see('Add a challenge'); await p.page.waitForTimeout(500);
+  await p.at('2026-05-31T22:00:00+05:30'); await p.workouts(); await p.tap(/^First 10 km, week 1 of 9/); await p.see('Add a challenge'); await p.page.waitForTimeout(500);
   await p.tap(/^Running this week/); await p.fill('kilometres', 8); await p.tap('Save goal'); ok(await p.see('Running this week: 3 of 8 km'), 'the weekly goal is set');
   await p.tap('Add a challenge'); await p.tap('One long run', 'radio'); await p.fill('kilometres', 5); await p.tap('Save challenge');
   ok(await p.see('Longest so far 3 km, last day'), 'the challenge knows it is the last day'); await p.tap('Go back'); await p.tab('Today');
@@ -129,29 +129,29 @@ async function flight(browser) {
 /** Two pairs of shoes, badges and corrections. */
 async function shoes(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-03-03T07:00:00+05:30');
-  await p.tab('Train'); await p.tap(/^Running plan/);
+  await p.workouts(); await p.tap(/^Running plan/);
   await p.tap('Add a pair'); await p.fill('Name', 'Blue road shoes'); await p.fill('kilometres before', 698);
   await p.fill('kilometres until the reminder', 0.5); await p.page.keyboard.press('Tab'); ok(await p.page.getByLabel('kilometres until the reminder', { exact: true }).inputValue() === '1', 'a reminder is never set below 1 km'); await p.fill('kilometres until the reminder', 700); await p.shot('98-shoe', true); await p.tap('Save shoes');
   ok(await p.see('In use. New runs count for this pair'), 'the new pair is in use'); await p.tap('Go back'); await p.tab('Today'); await p.tap('Log something'); await p.tap('Log a run');
   await p.fill('minutes', 40); await p.fill('distance', 6); await p.tap('Save this run'); await p.tap('Finish session'); ok(await p.see(/Blue road shoes has 704 km on it/), 'worn shoes are pointed out'); await p.shot('99-shoes-review', true); await p.tap('Done');
-  await p.tab('Train'); await p.tap(/^Running plan/); ok(await p.see('Time to look at the soles'), 'the reminder is on the running screen');
+  await p.workouts(); await p.tap(/^Running plan/); ok(await p.see('Time to look at the soles'), 'the reminder is on the running screen');
   await p.tap('Add a pair'); await p.fill('Name', 'Red trail shoes'); await p.tap('Save shoes'); await p.see('Red trail shoes'); await p.tap('Go back');
   await p.tab('Progress'); await p.page.getByRole('button', { name: /today, 1 set/i }).filter({ visible: true }).last().click(); await p.tap('Red trail shoes', 'radio'); await p.tap('Done');
-  await p.tab('Train'); await p.tap(/^Running plan/); ok(/6 km/.test(await row(p, /^Red trail shoes/).innerText()) && /698 km/.test(await row(p, /^Blue road shoes/).innerText()), 'a run can move to the other pair');
+  await p.workouts(); await p.tap(/^Running plan/); ok(/6 km/.test(await row(p, /^Red trail shoes/).innerText()) && /698 km/.test(await row(p, /^Blue road shoes/).innerText()), 'a run can move to the other pair');
   await p.tap(/^Blue road shoes/); await p.tap('Retire this pair'); ok(await p.see('Retired'), 'a pair can be retired'); await p.shot('100-shoes', true);
   await p.tap(/^All badges/); ok(await p.see(/^2 of 21 earned/), 'the badges are counted'); await p.shot('101-badges', true); await p.tap('Go back'); await p.tap('Go back');
   await p.tab('Progress'); await p.page.getByRole('button', { name: /today, 1 set/i }).filter({ visible: true }).last().click(); await p.tap('Delete this session');
-  await p.tab('Train'); await p.tap(/^Running plan/); ok(/0 of 21/.test(await row(p, /^All badges/).innerText()), 'without the run its badges are gone');
+  await p.workouts(); await p.tap(/^Running plan/); ok(/0 of 21/.test(await row(p, /^All badges/).innerText()), 'without the run its badges are gone');
 }
 
 /** The first 5 km, and the next plan chosen the same evening. India. */
 async function nextPlan(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-03-08T19:00:00+05:30'); // a Sunday
-  await p.tab('Train'); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await threeDays(p); ok(await p.see(/Your first run is on Tuesday\./), 'the plan screen says when it begins'); await p.tap('Start this plan'); await p.see(/week 1 of/); await p.tap('Go back'); await p.tab('Today');
+  await p.workouts(); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await threeDays(p); ok(await p.see(/Your first run is on Tuesday\./), 'the plan screen says when it begins'); await p.tap('Start this plan'); await p.see(/week 1 of/); await p.tap('Go back'); await p.tab('Today');
   ok(await p.see('Your plan starts on Tuesday') && await p.see('No run today', 100) === false, 'chosen on a Sunday evening, the plan waits for a whole week'); await p.shot('102-waiting', true);
   await p.at('2026-03-09T08:00:00+05:30'); ok(await p.see(/^Next: walk and run/) && !(await p.count(/were missed/)), 'on Monday nothing was missed');
   await p.at('2026-03-10T08:00:00+05:30'); await p.tap('Log something'); await p.tap('Log a run'); await p.fill('distance', 5); await p.fill('minutes', 40); await p.tap('Save this run'); await p.tap('Finish session'); await p.see('How did it feel?'); await p.tap('Done');
-  await p.tab('Train'); await p.tap(/^First 5 km, week 1/); await p.tap('Change plan or running days'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan');
+  await p.workouts(); await p.tap(/^First 5 km, week 1/); await p.tap('Change plan or running days'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan');
   ok(await p.see('First 10 km, week 1 of 9') && !(await done(p)) && p.asked.some((q) => q.startsWith('Switch to First 10 km?')), 'a run from before the switch does not count for the new plan'); await p.shot('103-next-plan', true);
   await p.tap('Change plan or running days'); await p.tap('Sat', 'checkbox'); await p.tap('Save running days'); ok(await p.see('Saturday'), 'running days can change in the middle of a week');
 }
@@ -174,14 +174,14 @@ async function gps(browser) {
 /** What keeps the plans safe: a build-up, a missed long run, moving the long run, and pain in the shin. India. */
 async function careful(browser) {
   const p = await runner(browser, 'Asia/Kolkata', '2026-03-03T07:00:00+05:30'); // a Tuesday
-  await ranBefore(p, 5, 1); await p.tab('Train'); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await p.tap('First half marathon', 'radio');
+  await ranBefore(p, 5, 1); await p.workouts(); await p.tap(/^Running plan/); await p.tap('Choose a plan'); await p.tap('First half marathon', 'radio');
   ok(await p.see(/^3 build-up weeks come before week 1/) && await p.see(/^Long run, 6 km/), 'from 5 km, the half marathon starts with build-up weeks'); await p.shot('106-build-ups', true);
   await p.tap('Start this plan'); ok(await p.see('First half marathon, build-up week'), 'the plan starts with a build-up week'); await p.shot('107-build-up', true);
   await p.tap('Go back'); await p.tab('Today'); ok(await p.see('Build-up week'), 'Today says so too');
-  await p.tab('Train'); await p.tap(/^First half marathon/); await p.tap('Change plan or running days'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan'); await p.see('First 10 km, week 1 of 9'); await p.tap('Go back');
+  await p.workouts(); await p.tap(/^First half marathon/); await p.tap('Change plan or running days'); await p.tap('First 10 km', 'radio'); await p.tap('Start this plan'); await p.see('First 10 km, week 1 of 9'); await p.tap('Go back');
   const logRun = async (km) => { await p.tab('Today'); await p.tap('Log something'); await p.tap('Log a run'); await save(p, km); await p.tap('Done'); };
   await logRun(3); await p.at('2026-03-05T08:00:00+05:30'); await logRun(3);
-  await p.at('2026-03-06T08:00:00+05:30'); await p.tab('Train'); await p.tap(/^First 10 km/); await p.tap('Change plan or running days');
+  await p.at('2026-03-06T08:00:00+05:30'); await p.workouts(); await p.tap(/^First 10 km/); await p.tap('Change plan or running days');
   await p.tap('Tue', 'radio');
   await p.tap('Save running days'); ok(await p.see('Long run, 5 km'), 'moving the long run to a day that is over keeps this week’s long run'); await p.shot('108-long-moved', true); await p.tap('Go back');
   await p.at('2026-03-10T08:00:00+05:30'); await p.tab('Today');

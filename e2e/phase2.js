@@ -27,13 +27,13 @@ async function offlinePhone(browser) {
 async function records(browser) {
   const p = await offlinePhone(browser);
   const log = async (weeks, reps) => {
-    await p.tab('Train'); await p.tap('Log a past workout');
+    await p.workouts(); await p.tap('Log a past workout');
     for (let i = 0; i < weeks; i++) await p.tap('A week earlier');
     await p.tap('Add an exercise'); await p.fill('Search', 'diamond'); await p.tap(/^Diamond push-up/);
     await p.fill('Diamond push-up set 1, reps', reps[0]);
     for (let i = 1; i < reps.length; i++) { await p.tap('Add a set'); await p.fill(`Diamond push-up set ${i + 1}, reps`, reps[i]); }
   };
-  await p.tab('Train'); await p.tap('Log a past workout'); await p.tap('Go back'); ok(!p.asked.length, 'an untouched form closes without a question');
+  await p.workouts(); await p.tap('Log a past workout'); await p.tap('Go back'); ok(!p.asked.length, 'an untouched form closes without a question');
   await p.tap('Log a past workout'); await p.tap('A week earlier'); await p.tap('Add an exercise'); await p.tap('Go back');
   ok(await p.see('How long did it take?'), 'leaving the exercise list returns to the form'); await p.tap('Go back');
   ok(p.asked.some((q) => q.startsWith('Leave without saving?')), 'a changed form asks before it is lost');
@@ -111,7 +111,7 @@ async function workouts(browser) {
 
   await p.context.setOffline(false);
   await p.page.reload(); await p.see('You trained today.', 60000);
-  await p.tab('Train'); ok(await p.see('Heavy day', 20000), 'everything written offline is there after a restart');
+  await p.workouts(); ok(await p.see('Heavy day', 20000), 'everything written offline is there after a restart');
   await p.page.emulateMedia({ colorScheme: 'dark' }); ok(await p.dark(), 'the night look follows the phone');
   await p.shot('80-train-dark'); await p.tab('Progress'); await p.shot('81-progress-dark'); await p.tap(/^Bench press/); await p.shot('82-record-dark');
 }

@@ -13,11 +13,12 @@ import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { latestWeight } from '@/domain/food';
 import { readiness } from '@/domain/sleep';
 import { sorePlaces } from '@/domain/sore';
+import { bodyPlan } from '@/domain/body';
 import { decide } from '@/domain/today';
 import { buildWorkout, planKcal, planMinutes, tooHard } from '@/domain/workouts';
 import { useHistory } from '@/lib/history';
 
-/** Three kinds share this screen: today's plan, a ready workout that is fitted to you, and one you built yourself. */
+/** Four kinds share this screen: today's plan, what your body is missing this week, a ready workout that is fitted to you, and one you built yourself. */
 export default function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const theme = useTheme();
@@ -29,14 +30,15 @@ export default function WorkoutScreen() {
   const { library, profile } = history;
   const def = findWorkout(id);
   const advice = id === 'today' ? decide(history) : null;
+  const body = id === 'body' ? bodyPlan(history) : null;
   const own = mine.find((w) => w.id === id);
-  if (!def && !advice && !own) return <Screen onBack={goBack} title="Not found"><Text>This workout was deleted, or there never was one at this address.</Text></Screen>;
+  if (!def && !advice && !body && !own) return <Screen onBack={goBack} title="Not found"><Text>This workout was deleted, or there never was one at this address.</Text></Screen>;
 
   const ownPlan = own?.plan.filter((p) => library.find(p.step_id)) ?? [];
-  const built = def ? buildWorkout(def, history) : advice ? { plan: advice.plan, minutes: advice.minutes, intensity: advice.intensity, left: [] }
+  const built = def ? buildWorkout(def, history) : body ? body : advice ? { plan: advice.plan, minutes: advice.minutes, intensity: advice.intensity, left: [] }
     : { plan: ownPlan, minutes: planMinutes(ownPlan, library), intensity: readiness(history.nights.find((n) => n.day === history.today)), left: [] };
   const { plan, minutes, left, intensity } = built;
-  const title = def?.title ?? advice?.title ?? own!.title;
+  const title = def?.title ?? advice?.title ?? (body ? 'What your body is missing' : null) ?? own!.title;
   const kcal = planKcal(plan, latestWeight(history.weights), library);
   const shown = chosen ?? plan[0]?.step_id ?? null;
   const step = shown ? library.find(shown) : null;
@@ -57,7 +59,7 @@ export default function WorkoutScreen() {
         </Hero>
       }>
       <Text kind="title" style={{ marginTop: space.xl }}>{title}</Text>
-      <Text tone="soft" style={{ marginTop: space.xs, marginBottom: space.l }}>{def?.about ?? advice?.message ?? 'Built by you. The numbers stay as you set them.'}</Text>
+      <Text tone="soft" style={{ marginTop: space.xs, marginBottom: space.l }}>{def?.about ?? advice?.message ?? (body ? 'One session for the areas that had too little in the last seven days.' : null) ?? 'Built by you. The numbers stay as you set them.'}</Text>
       {plan.length ? (
         <>
           <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Exercises', value: String(plan.length) }, kcal ? { label: 'Energy', value: `~${kcal}`, unit: 'kcal' } : { label: 'Effort', value: def?.effort ?? (advice?.kind === 'rest' ? 'Easy' : 'Yours') }]} />
@@ -68,7 +70,7 @@ export default function WorkoutScreen() {
           <Section title="Exercises"><PlanList plan={plan} history={history} chosen={shown} onChoose={setChosen} /></Section>
           <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Tap an exercise and Mo shows it.{own || def?.focus === 'Yoga' ? '' : ' Targets grow with your records.'}</Text>
         </>
-      ) : <Card><Text>{advice ? 'There is nothing to train right now.' : own ? 'The exercises of this workout aren’t on this phone. Edit it to choose others.' : 'Everything in this workout needs equipment you don’t have, or loads something that hurts.'}</Text></Card>}
+      ) : <Card><Text>{body ? 'Nothing is missing that you should train today.' : advice ? 'There is nothing to train right now.' : own ? 'The exercises of this workout aren’t on this phone. Edit it to choose others.' : 'Everything in this workout needs equipment you don’t have, or loads something that hurts.'}</Text></Card>}
       {left.length ? <Section title="Left out for you" card>{left.map((l, i) => <Row key={l.title} title={l.title} detail={`It ${l.why}`} last={i === left.length - 1} />)}</Section> : null}
       {left.length ? <Button kind="text" title="Change equipment or pain areas" onPress={() => router.push('/profile')} /> : null}
       {advice ? <Button kind="text" style={{ marginTop: space.m }} title="Why this plan?" onPress={() => router.push('/why')} /> : null}
