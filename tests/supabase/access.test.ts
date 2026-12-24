@@ -23,7 +23,7 @@ async function trainedPhone(client: SupabaseClient) {
   const challenge = await phone.repo.startDayChallenge({ title: '30 days', days: 30, rule: 'carry', tasks: [{ id: 'read', kind: 'hand', amount: 1, title: 'Read 10 pages' }], started_on: '2026-03-04' });
   await phone.repo.tickTask(challenge, '2026-03-04', 'read', true);
   const session = await phone.repo.startSession('Push', [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }]);
-  await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12 });
+  await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12, camera_count: 11 });
   await phone.repo.finishSession(session, 'right');
   await phone.repo.addWater(250);
   await phone.repo.saveNight({ day: '2026-03-04', bed_time: '23:00', wake_time: '06:30', quality: 3 });

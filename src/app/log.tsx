@@ -36,7 +36,7 @@ type DraftSet = SetValues & { key: string; id?: string };
 type Group = { exercise: Exercise; sets: DraftSet[] };
 let made = 0;
 const newKey = () => `new-${++made}`;
-const values = ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds }: SetValues): SetValues => ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds });
+const values = ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds, camera_count }: SetValues): SetValues => ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds, camera_count });
 
 const firstSet = (e: Exercise): DraftSet => ({
   ...EMPTY_SET, key: newKey(),

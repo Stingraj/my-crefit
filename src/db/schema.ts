@@ -178,6 +178,7 @@ const MIGRATIONS: Migration[] = [
   { ...LATEST, day_challenges: CHALLENGES },
   // Some test apps had the record book before the challenges.
   { ...LATEST, day_challenges: CHALLENGES, official_records: COMBOS },
+  { 'training_sets.camera_count': 'ALTER TABLE training_sets ADD COLUMN camera_count INTEGER;' },
 ];
 
 /** Tables that sync, parents before children. */
