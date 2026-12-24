@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Exercise } from '@/content/library';
 import type { Focus, WorkoutDef } from '@/content/workouts';
 import { getRepo, type PlanItem } from '@/db';
 import { useTheme } from '@/design/theme';
-import { radius, space, type Theme } from '@/design/tokens';
+import { gutter, radius, space, type, type Theme } from '@/design/tokens';
 import { Icon, IconButton, Press, Text } from '@/design/ui';
 import { bestOf, formatAmount, formatBest } from '@/domain/evidence';
 import type { History } from '@/domain/today';
@@ -79,15 +79,21 @@ export function PlanList({ plan, history, chosen, onChoose }: { plan: PlanItem[]
   );
 }
 
-/** Up to three numbers side by side. */
+/** A figure is about this much of its font size wide. */
+const DIGIT = 0.6;
+
+/** Up to three numbers side by side. They get smaller together when the longest, such as 1:02:30, would break. */
 export function Facts({ items }: { items: { label: string; value: string; unit?: string }[] }) {
   const theme = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const inside = (width - 2 * gutter - space.s * (items.length - 1)) / items.length - 2 * space.m - 2;
+  const fits = inside / (Math.max(...items.map((f) => f.value.length)) * DIGIT * Math.min(fontScale, 1.15));
   return (
     <View style={{ flexDirection: 'row', gap: space.s }}>
       {items.map((f) => (
         <View key={f.label} accessible accessibilityLabel={`${f.label}: ${f.value} ${f.unit ?? ''}`} style={[styles.fact, { backgroundColor: theme.card, borderColor: theme.track }]}>
           <Text kind="small" tone="soft">{f.label}</Text>
-          <Text kind="figure">{f.value}{f.unit ? <Text kind="label" tone="soft"> {f.unit}</Text> : null}</Text>
+          <Text kind="figure" style={{ fontSize: Math.min(type.figure.fontSize, fits) }}>{f.value}{f.unit ? <Text kind="label" tone="soft"> {f.unit}</Text> : null}</Text>
         </View>
       ))}
     </View>

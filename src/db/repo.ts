@@ -1,7 +1,12 @@
 import type { TestId } from '@/domain/bodyCheck';
 import type { Day } from '@/domain/dates';
-import { toDay } from '@/domain/dates';
+import { toDay, weekOf } from '@/domain/dates';
 import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
+import { monthOf, type Challenge, type ChallengeKind } from '@/domain/rewards';
+import { withDays, type RunPlan } from '@/domain/runPlan';
+import { currentShoe, type DistanceGoal, type Shoe } from '@/domain/running';
+import type { Running } from '@/domain/today';
+import type { RaceId } from '@/content/runPlans';
 import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
@@ -26,8 +31,12 @@ export type Profile = {
   coach_name: string; sleep_goal_min: number; wake_time: string;
 };
 
-export type PlanItem = { step_id: string; sets: number; amount: number; rest: number };
-export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; started_at: string; finished_at: string | null; feeling: string | null };
+export type PlanItem = { step_id: string; sets: number; amount: number; rest: number;
+  /** What to do, when it differs from the lesson of the exercise. */
+  note?: string };
+export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; started_at: string; finished_at: string | null; feeling: string | null;
+  /** The pair in use when it started. Only means something when the session has a run in it. */
+  shoe_id: string | null };
 export type TrainingSet = SetEntry & { id: string; session_id: string; position: number };
 /** `kcal` and the nutrients are for all servings together. */
 export type Meal = { id: string; day: Day; meal: MealSlot; food_id: string | null; name: string; servings: number; kcal: number; protein: number; carbs: number; fat: number; created_at: string };
@@ -125,6 +134,10 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
 
   const sixHoursAgo = () => new Date(now().getTime() - 6 * 3_600_000).toISOString();
 
+  const shoes = () => live<Shoe>('shoes', 'ORDER BY created_at');
+  /** The pair that was in use on a day. A run typed in afterwards doesn't go to a pair that is newer than the run. */
+  const shoeInUse = async (day = toDay(now())) => currentShoe((await shoes()).filter((s) => toDay(new Date(s.worn_at)) <= day))?.id ?? null;
+
   const repo = {
     async profile(): Promise<Profile | null> {
       return (await live<Profile>('profiles', 'ORDER BY updated_at DESC LIMIT 1'))[0] ?? null;
@@ -172,7 +185,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       return (await live<Session>('training_sessions', 'AND finished_at IS NULL AND (day = ? OR started_at > ?) ORDER BY started_at DESC LIMIT 1', [toDay(now()), sixHoursAgo()]))[0] ?? null;
     },
     async startSession(title: string, plan: PlanItem[]): Promise<string> {
-      const id = await insert('training_sessions', { day: toDay(now()), title, plan, started_at: now().toISOString() });
+      const id = await insert('training_sessions', { day: toDay(now()), title, plan, started_at: now().toISOString(), shoe_id: await shoeInUse() });
       changed();
       return id;
     },
@@ -221,10 +234,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const time = old ? new Date(old.started_at) : draft.day === toDay(now()) ? new Date(now().getTime() - draft.minutes * 60_000) : new Date(`${draft.day}T12:00:00`);
       const started = old && old.day !== draft.day ? new Date(`${draft.day}T${time.toTimeString().slice(0, 8)}`) : time;
       const session = { title: draft.title, day: draft.day, started_at: started.toISOString(), finished_at: new Date(started.getTime() + draft.minutes * 60_000).toISOString() };
+      const shoe = await shoeInUse(draft.day);
       let saved = id ?? '';
       await db.transaction(async (tx) => {
         if (id) await update('training_sessions', id, session, tx);
-        else saved = await insert('training_sessions', session, tx);
+        else saved = await insert('training_sessions', { ...session, shoe_id: shoe }, tx);
         const kept = new Set(draft.sets.map((s) => s.id));
         for (const set of before) if (!kept.has(set.id)) await removeSet(set.id, tx);
         for (const [position, { id: setId, ...values }] of draft.sets.entries()) {
@@ -252,6 +266,73 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     },
     async deleteSet(id: string) {
       await db.transaction((tx) => removeSet(id, tx));
+      changed();
+    },
+
+    /** What the user chose for running. How far along they are is worked out from the sets. */
+    async running(): Promise<Running> {
+      const [plans, goals, challenges, pairs] = await Promise.all([
+        live<RunPlan>('run_plans', 'ORDER BY created_at DESC'), live<DistanceGoal>('distance_goals', 'ORDER BY from_day, updated_at'), live<Challenge>('run_challenges', 'ORDER BY updated_at'), shoes(),
+      ]);
+      return { plans, goals, challenges, shoes: pairs };
+    },
+    /** Starts a plan, usually today, and ends the one before it. */
+    async startRunPlan(race: RaceId, days: number[], long: number, from = toDay(now())) {
+      const today = toDay(now());
+      const old = (await live<RunPlan>('run_plans')).filter((p) => !p.ended_on);
+      await db.transaction(async (tx) => {
+        for (const plan of old) await update('run_plans', plan.id, { ended_on: today }, tx);
+        await insert('run_plans', { race, started_on: from, schedule: [{ from, days, long }], ended_on: null }, tx);
+      });
+      changed();
+    },
+    /** New running days count from today, or from tomorrow when today's run is done (`ran`). What lies behind stays as it was planned. */
+    async changeRunDays(id: string, days: number[], long: number, ran = false) {
+      const [plan] = await live<RunPlan>('run_plans', 'AND id = ?', [id]);
+      if (!plan) throw new Error('This plan was deleted.');
+      await update('run_plans', id, { schedule: withDays(plan, toDay(now()), days, long, ran) });
+      changed();
+    },
+    /** Ends every open plan. There can be two when two phones each started one. */
+    async endRunPlan() {
+      for (const plan of await live<RunPlan>('run_plans')) if (!plan.ended_on) await update('run_plans', plan.id, { ended_on: toDay(now()) });
+      changed();
+    },
+    /** The goal from this week on. 0 means no goal. */
+    async saveWeeklyGoal(metres: number) {
+      const from_day = weekOf(toDay(now()))[0]!;
+      const [first] = await live<{ id: string }>('distance_goals', 'AND from_day = ? ORDER BY updated_at DESC', [from_day]);
+      await save('distance_goals', first?.id ?? null, { from_day, metres });
+    },
+    /** One challenge of each kind for this month. */
+    async saveChallenge(kind: ChallengeKind, target: number) {
+      const month = monthOf(toDay(now()));
+      const [first] = await live<{ id: string }>('run_challenges', 'AND month = ? AND kind = ? ORDER BY updated_at DESC', [month, kind]);
+      await save('run_challenges', first?.id ?? null, { month, kind, target });
+    },
+    /** Removes a challenge, together with a second one of its kind from another phone. */
+    async deleteChallenge(id: string) {
+      const all = await live<Challenge>('run_challenges');
+      const gone = all.find((c) => c.id === id);
+      for (const c of all) if (gone && c.month === gone.month && c.kind === gone.kind) await remove('run_challenges', c.id);
+      changed();
+    },
+    /** A new pair is put to use at once. */
+    saveShoe: (id: string | null, values: Pick<Shoe, 'name' | 'start_metres' | 'limit_metres'>) => save('shoes', id, id ? values : { ...values, worn_at: now().toISOString(), retired_on: null }),
+    async wearShoe(id: string) {
+      await update('shoes', id, { worn_at: now().toISOString(), retired_on: null });
+      changed();
+    },
+    async retireShoe(id: string) {
+      await update('shoes', id, { retired_on: toDay(now()) });
+      changed();
+    },
+    async deleteShoe(id: string) {
+      await remove('shoes', id);
+      changed();
+    },
+    async setSessionShoe(sessionId: string, shoeId: string | null) {
+      await update('training_sessions', sessionId, { shoe_id: shoeId });
       changed();
     },
 
@@ -359,10 +440,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const guided = track.session_id ? await repo.session(track.session_id) : null;
       const before = guided && !guided.finished_at ? await repo.sets(guided.id) : [];
       let sessionId = guided && !guided.finished_at ? guided.id : '';
+      const shoe = await shoeInUse();
       await db.transaction(async (tx) => {
         const day = sessionId ? guided!.day : toDay(new Date(track.started_at));
         // The time in between pauses is left out, so training time stays honest.
-        if (!sessionId) sessionId = await insert('training_sessions', { day, title, plan: [], started_at: new Date(track.started_at).toISOString(), finished_at: new Date(track.started_at + summary.seconds * 1000).toISOString() }, tx);
+        if (!sessionId) sessionId = await insert('training_sessions', { day, title, plan: [], started_at: new Date(track.started_at).toISOString(), finished_at: new Date(track.started_at + summary.seconds * 1000).toISOString(), shoe_id: shoe }, tx);
         const set = await insert('training_sets', { ...EMPTY_SET, session_id: sessionId, step_id: track.step_id, day, position: before.length, metres: summary.metres || null, seconds: summary.seconds }, tx);
         await insert('outings', { id: set, session_id: sessionId, kind: track.kind, ...summary }, tx);
         for (const [i, tries] of track.tries.entries()) await insert('training_sets', { ...EMPTY_SET, ...tries, session_id: sessionId, day, position: before.length + 1 + i }, tx);

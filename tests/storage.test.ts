@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
-import { DAILY_COACH, OUTINGS } from '@/db/schema';
+import { DAILY_COACH, migrate, OUTINGS } from '@/db/schema';
 import { bestOf, qualifyingDays } from '@/domain/evidence';
+import { challengeState } from '@/domain/rewards';
+import { currentPlan, planState } from '@/domain/runPlan';
+import { currentShoe, goalOn, runsOf, shoeMetres } from '@/domain/running';
 import { sessionMinutes, sessionReview } from '@/domain/today';
 
 import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
@@ -333,5 +336,194 @@ describe('own exercises, workouts and notes', () => {
     expect(JSON.stringify(await repo.exportAll())).not.toContain('v1.mp4');
     await repo.wipe();
     expect(await repo.videos()).toEqual([]);
+  });
+});
+
+describe('running', () => {
+  const run = async ({ repo }: Awaited<ReturnType<typeof openTestDb>>, metres: number) => {
+    const id = await repo.startSession('Easy run', [{ step_id: 'run-easy', sets: 1, amount: metres, rest: 0 }]);
+    await repo.addSet({ ...EMPTY_SET, session_id: id, step_id: 'run-easy', position: 0, metres });
+    await repo.finishSession(id, 'right');
+    return id;
+  };
+
+  it('starts one plan at a time, from the day it was chosen', async () => {
+    const { repo, clock } = await openTestDb(); // Wednesday 4 March
+    await repo.startRunPlan('5k', [1, 3, 6], 6);
+    clock.now = new Date('2026-03-06T09:00:00');
+    await repo.startRunPlan('10k', [1, 5], 5);
+    const { plans } = await repo.running();
+    expect(plans).toMatchObject([
+      { race: '10k', started_on: '2026-03-06', ended_on: null, schedule: [{ from: '2026-03-06', days: [1, 5], long: 5 }] },
+      { race: '5k', started_on: '2026-03-04', ended_on: '2026-03-06' },
+    ]);
+    await repo.endRunPlan();
+    expect(currentPlan((await repo.running()).plans)).toBeNull();
+  });
+
+  it('counts a run recorded with GPS for the plan, the week and the shoes', async () => {
+    const { repo, clock } = await openTestDb(); // Wednesday 4 March
+    const shoe = await repo.saveShoe(null, { name: 'Blue', start_metres: 0, limit_metres: 700_000 });
+    await repo.startRunPlan('10k', [2, 4, 6], 6);
+    // From ten to midnight until 00:07, at 3 metres a second.
+    const start = Date.parse('2026-03-04T23:50:00');
+    clock.now = new Date(start);
+    await repo.startTrack('run', 'run-easy');
+    await repo.addFixes(Array.from({ length: 1021 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
+    clock.now = new Date(start + 1_020_000);
+    const id = await repo.finishTrack('Easy run', false);
+    expect(await repo.session(id)).toMatchObject({ day: '2026-03-04', shoe_id: shoe });
+    const [sessions, sets, running] = [await repo.sessions(), await repo.sets(), await repo.running()];
+    expect(shoeMetres(running.shoes[0]!, sessions, sets, STANDARD)).toBeGreaterThan(3000);
+    expect(planState(running.plans[0]!, runsOf(sets, STANDARD), '2026-03-05').runs[0]!.doneOn).toBe('2026-03-04');
+  });
+
+  it('can start a plan tomorrow, when today’s run belongs to the one before', async () => {
+    const { repo } = await openTestDb();
+    await repo.startRunPlan('10k', [1, 3, 6], 6, '2026-03-05');
+    expect((await repo.running()).plans[0]).toMatchObject({ started_on: '2026-03-05', schedule: [{ from: '2026-03-05', days: [1, 3, 6], long: 6 }] });
+  });
+
+  it('keeps the old running days for earlier weeks', async () => {
+    const { repo, clock } = await openTestDb();
+    await repo.startRunPlan('10k', [1, 3, 6], 6);
+    const id = (await repo.running()).plans[0]!.id;
+    clock.now = new Date('2026-03-18T09:00:00');
+    await repo.changeRunDays(id, [2, 5], 5);
+    clock.now = new Date('2026-03-20T09:00:00'); // changed again in the same week
+    await repo.changeRunDays(id, [0, 2, 4], 4);
+    // This week keeps the Tuesday that already passed. The chosen days begin on Monday.
+    expect((await repo.running()).plans[0]!.schedule).toEqual([{ from: '2026-03-04', days: [1, 3, 6], long: 6 }, { from: '2026-03-20', days: [1, 4], long: 4 }, { from: '2026-03-23', days: [0, 2, 4], long: 4 }]);
+  });
+
+  it('keeps the long run where it is when it was done today and the days change', async () => {
+    const { repo, clock } = await openTestDb();
+    clock.now = new Date('2026-03-02T09:00:00');
+    await repo.startRunPlan('10k', [1, 3, 6], 1);
+    const id = (await repo.running()).plans[0]!.id;
+    clock.now = new Date('2026-03-03T19:00:00');
+    await repo.changeRunDays(id, [1, 3, 6], 6, true);
+    expect((await repo.running()).plans[0]!.schedule.slice(-2)).toEqual([{ from: '2026-03-03', days: [1, 3, 6], long: 1 }, { from: '2026-03-09', days: [1, 3, 6], long: 6 }]);
+  });
+
+  it('puts no run on shoes that are newer than the run', async () => {
+    const { repo } = await openTestDb(); // Wednesday 4 March
+    const shoe = await repo.saveShoe(null, { name: 'Blue', start_metres: 0, limit_metres: 700_000 });
+    const type = (day: string) => repo.saveSession(null, { title: 'Run', day, minutes: 40, sets: [{ ...EMPTY_SET, step_id: 'run-easy', metres: 6000 }] });
+    expect((await repo.session(await type('2026-02-20')))!.shoe_id).toBeNull();
+    expect((await repo.session(await type('2026-03-04')))!.shoe_id).toBe(shoe);
+  });
+
+  it('changes this week’s goal and leaves earlier weeks alone', async () => {
+    const { repo, clock, db } = await openTestDb();
+    await repo.saveWeeklyGoal(10_000);
+    await repo.saveWeeklyGoal(12_000);
+    expect(await db.all('SELECT id FROM distance_goals')).toHaveLength(1);
+    clock.now = new Date('2026-03-15T23:59:00'); // Sunday, still the week of 9 March
+    await repo.saveWeeklyGoal(15_000);
+    const { goals } = await repo.running();
+    expect(['2026-03-04', '2026-03-08', '2026-03-09', '2026-04-01'].map((d) => goalOn(goals, d))).toEqual([12_000, 12_000, 15_000, 15_000]);
+    await repo.saveWeeklyGoal(0);
+    expect(goalOn((await repo.running()).goals, '2026-03-15')).toBeNull();
+  });
+
+  it('counts a run over the end of a month for the month it started in', async () => {
+    const phone = await openTestDb();
+    phone.clock.now = new Date('2026-03-31T23:50:00');
+    await phone.repo.saveChallenge('distance', 6000);
+    const id = await phone.repo.startSession('Easy run', []);
+    phone.clock.now = new Date('2026-04-01T00:20:00');
+    await phone.repo.addSet({ ...EMPTY_SET, session_id: id, step_id: 'run-easy', position: 0, metres: 6000 });
+    const { challenges } = await phone.repo.running();
+    const runs = runsOf(await phone.repo.sets(), STANDARD);
+    expect(challenges).toMatchObject([{ month: '2026-03-01', kind: 'distance' }]);
+    expect(challengeState(challenges[0]!, runs, '2026-04-01')).toMatchObject({ status: 'done', doneOn: '2026-03-31' });
+    // April starts with nothing.
+    expect(challengeState({ ...challenges[0]!, month: '2026-04-01' }, runs, '2026-04-01')).toMatchObject({ done: 0, status: 'active' });
+  });
+
+  it('keeps one challenge of each kind in a month', async () => {
+    const { repo } = await openTestDb();
+    await repo.saveChallenge('distance', 30_000);
+    await repo.saveChallenge('distance', 40_000);
+    await repo.saveChallenge('runs', 9);
+    const { challenges } = await repo.running();
+    expect(challenges.map((c) => [c.kind, c.target])).toEqual([['distance', 40_000], ['runs', 9]]);
+    await repo.deleteChallenge(challenges[0]!.id);
+    expect((await repo.running()).challenges).toHaveLength(1);
+  });
+
+  it('puts every run on the pair in use, and lets you move it', async () => {
+    const phone = await openTestDb();
+    const { repo, clock } = phone;
+    const before = await run(phone, 9000); // before there was a pair
+    const red = await repo.saveShoe(null, { name: 'Red', start_metres: 100_000, limit_metres: 700_000 });
+    await run(phone, 5000);
+    clock.now = new Date('2026-03-05T09:00:00');
+    const blue = await repo.saveShoe(null, { name: 'Blue', start_metres: 0, limit_metres: 600_000 });
+    const third = await run(phone, 3000);
+    const typed = await repo.saveSession(null, { title: 'Yesterday', day: '2026-03-04', minutes: 20, sets: [{ ...EMPTY_SET, step_id: 'run-easy', metres: 2000 }] });
+    const total = async (id: string) => shoeMetres((await repo.running()).shoes.find((s) => s.id === id)!, await repo.sessions(), await repo.sets(), STANDARD);
+    // Yesterday's run was on the pair of yesterday.
+    expect([await total(red), await total(blue)]).toEqual([107_000, 3000]);
+
+    await repo.setSessionShoe(third, red);
+    await repo.setSessionShoe(before, red);
+    await repo.setSessionShoe(typed, null);
+    expect([await total(red), await total(blue)]).toEqual([117_000, 0]);
+    // Correcting a run keeps its pair.
+    await repo.saveSession(third, { title: 'Easy run', day: '2026-03-05', minutes: 20, sets: [{ ...EMPTY_SET, step_id: 'run-easy', metres: 4000 }] });
+    expect(await total(red)).toBe(118_000);
+    await repo.deleteSession(before);
+    expect(await total(red)).toBe(109_000);
+  });
+
+  it('goes back to the other pair when one is retired, and can bring it back', async () => {
+    const { repo, clock } = await openTestDb();
+    const red = await repo.saveShoe(null, { name: 'Red', start_metres: 0, limit_metres: 700_000 });
+    clock.now = new Date('2026-03-05T09:00:00');
+    const blue = await repo.saveShoe(null, { name: 'Blue', start_metres: 0, limit_metres: 700_000 });
+    const current = async () => currentShoe((await repo.running()).shoes)?.id;
+    expect(await current()).toBe(blue);
+    clock.now = new Date('2026-03-06T09:00:00');
+    await repo.retireShoe(blue);
+    expect(await current()).toBe(red);
+    await repo.wearShoe(blue);
+    expect(await current()).toBe(blue);
+    expect((await repo.running()).shoes.find((s) => s.id === blue)!.retired_on).toBeNull();
+    await repo.deleteShoe(blue);
+    expect((await repo.running()).shoes.map((s) => s.id)).toEqual([red]);
+  });
+
+  it('is part of the export and of the wipe', async () => {
+    const { repo } = await openTestDb();
+    await repo.startRunPlan('5k', [1, 6], 6);
+    await repo.saveWeeklyGoal(10_000);
+    await repo.saveChallenge('runs', 8);
+    await repo.saveShoe(null, { name: 'Red', start_metres: 0, limit_metres: 700_000 });
+    const data = await repo.exportAll() as unknown as Record<string, unknown[]>;
+    expect(['run_plans', 'distance_goals', 'run_challenges', 'shoes'].map((t) => data[t]!.length)).toEqual([1, 1, 1, 1]);
+    await repo.wipe();
+    expect(await repo.running()).toEqual({ plans: [], goals: [], challenges: [], shoes: [] });
+  });
+
+  it('adds the new tables to a phone that already has data', async () => {
+    const phone = await openTestDb();
+    await run(phone, 5000);
+    // Back to how the last version left it.
+    await phone.db.exec('DROP TABLE shoes; DROP TABLE run_plans; DROP TABLE distance_goals; DROP TABLE run_challenges; ALTER TABLE training_sessions DROP COLUMN shoe_id; ALTER TABLE tracks DROP COLUMN auto_pause; ALTER TABLE tracks DROP COLUMN spoken; PRAGMA user_version = 2');
+    await migrate(phone.db);
+    expect(await phone.repo.sessions()).toMatchObject([{ title: 'Easy run', shoe_id: null }]);
+    await phone.repo.startRunPlan('10k', [1, 3, 6], 6);
+    const { plans } = await phone.repo.running();
+    expect(planState(plans[0]!, runsOf(await phone.repo.sets(), STANDARD), '2026-03-04').runs.some((r) => r.doneOn === '2026-03-04')).toBe(true);
+  });
+
+  it('goes on with a recording when the app is updated in the middle of it', async () => {
+    const phone = await openTestDb();
+    const id = await phone.repo.startTrack('run', 'run-easy');
+    await phone.db.exec('ALTER TABLE tracks DROP COLUMN auto_pause; ALTER TABLE tracks DROP COLUMN spoken; PRAGMA user_version = 5');
+    await migrate(phone.db);
+    expect(await phone.repo.track()).toMatchObject({ id, kind: 'run', auto_pause: false, spoken: 0, stopped_at: null });
   });
 });

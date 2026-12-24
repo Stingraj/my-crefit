@@ -77,6 +77,12 @@ function Screens() {
           <Stack.Screen name="outings/[kind]" />
           <Stack.Screen name="log" options={{ gestureEnabled: false }} />
           <Stack.Screen name="video/[id]" />
+          <Stack.Screen name="running/index" />
+          <Stack.Screen name="running/badges" />
+          <Stack.Screen name="running/plan" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="running/goal" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="running/challenge" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="running/shoe" options={{ gestureEnabled: false }} />
           <Stack.Screen name="sleep" />
           <Stack.Screen name="food/add" />
           <Stack.Screen name="why" />

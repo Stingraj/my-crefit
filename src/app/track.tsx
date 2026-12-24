@@ -19,6 +19,7 @@ import { clock } from '@/domain/dates';
 import { allProgress, describePlan, planItem, type History } from '@/domain/today';
 import { formatAmount, km } from '@/domain/evidence';
 import { kmh, outdoorKind, pace, WORDS } from '@/domain/outings';
+import { logStep, runToday } from '@/domain/runPlan';
 import { countedSeconds, hasSignal, isAway, isResting, KINDS, speedNow, topSpeed, usesSpeed, type Kind } from '@/domain/track';
 import { targetFor } from '@/domain/workouts';
 import { confirm } from '@/lib/confirm';
@@ -34,8 +35,12 @@ export default function TrackScreen() {
   const [closing, setClosing] = useState(false);
   if (!history || track === undefined || closing) return <Waiting error={error} retry={retry} />;
   const progress = allProgress(history);
-  // Walks and rides have no path with steps.
-  const current = (kind: Kind) => { const id = WORDS[kind].ladder; return id ? history.library.find(progress[id].ladder.steps[progress[id].current].id) : null; };
+  const day = runToday(history);
+  const current = (kind: Kind) => {
+    if (kind === 'run' && day) return history.library.find(logStep(day));
+    const id = WORDS[kind].ladder; // Walks and rides have no path with steps.
+    return id ? history.library.find(progress[id].ladder.steps[progress[id].current].id) : null;
+  };
   if (track) return <Recording key={track.id} track={track} history={history} trick={current('skate')!} onClosing={setClosing} />;
   return <Ready first={KINDS.find((k) => k === params.kind) ?? 'run'} history={history} current={current} fixed={params.step} session={params.session ?? null} />;
 }
@@ -56,7 +61,7 @@ function Ready({ first, history, current, fixed, session }: { first: Kind; histo
   const ladderStep = current(kind);
   const choices = fixed ? [library.find(fixed)!] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep?.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
   const [picked, setPicked] = useState('');
-  const step = (choices.find((e) => e.id === picked) ?? choices[0]!).id;
+  const step = (choices.find((e) => e.id === picked) ?? choices.find((e) => e.id === ladderStep?.id) ?? choices[0]!).id;
 
   // Someone may come back from the phone's settings with a different answer.
   useEffect(() => {
@@ -153,6 +158,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const live = useTrace(track);
+  const { data: session } = useRepo(async (repo) => (track.session_id ? repo.session(track.session_id) : null), track.id);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [picking, setPicking] = useState(false);
@@ -174,7 +180,9 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
   const average = pace(trace.metres, seconds);
   const top = kind === 'skate' ? topSpeed(trace) : null;
   const resting = isResting(trace, legs);
-  const aim = step ? guided?.plan.find((p) => p.step_id === step.id)?.amount ?? targetFor(step, history) : 0;
+  // A planned run has its own distance or time.
+  const planned = guided?.plan.find((p) => p.step_id === track.step_id);
+  const aim = step ? planned?.amount ?? targetFor(step, history) : 0;
   const target = step?.measure === 'distance' ? trace.metres / aim : step?.measure === 'hold' ? seconds / aim : null;
 
   const attempt = async (work: () => Promise<unknown>, message: string) => {
@@ -234,6 +242,7 @@ function Recording({ track, history, trick, onClosing }: { track: Track; history
           <Text kind="label" tone="soft" center>kilometres</Text>
         </View>
         {target !== null && step ? <Stroke value={target} label={`${step.title}, target ${formatAmount(step, aim)}`} /> : null}
+        {planned?.note ? <Text center>{planned.note}</Text> : null}
         <View style={styles.figures}>
           <Figure value={clock(Math.floor(seconds))} label="time" />
           {!usesSpeed(kind) ? (

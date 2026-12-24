@@ -7,7 +7,7 @@ import type { Db } from './types';
  * decides which copy is newer, `deleted_at` marks a removal so it can sync, and
  * `dirty` (phone only) marks rows that still have to be uploaded.
  *
- * Records, streaks and levels are not stored. They are calculated from these rows.
+ * Records, streaks, levels, badges and progress through a running plan are not stored. They are calculated from these rows.
  */
 const synced = `id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, dirty INTEGER NOT NULL DEFAULT 1`;
 
@@ -56,6 +56,15 @@ export const DAILY_COACH = `
 
   CREATE TABLE chat_messages (${synced}, role TEXT NOT NULL, body TEXT NOT NULL, card TEXT NOT NULL DEFAULT 'null', source TEXT NOT NULL DEFAULT 'rules');
   CREATE INDEX chat_messages_time ON chat_messages(created_at);
+  `;
+
+/** Running plans, goals, challenges and shoes. */
+export const RUNNING = `
+  CREATE TABLE shoes (${synced}, name TEXT NOT NULL, start_metres INTEGER NOT NULL DEFAULT 0, limit_metres INTEGER NOT NULL, worn_at TEXT NOT NULL, retired_on TEXT);
+  ALTER TABLE training_sessions ADD COLUMN shoe_id TEXT;
+  CREATE TABLE run_plans (${synced}, race TEXT NOT NULL, started_on TEXT NOT NULL, schedule TEXT NOT NULL, ended_on TEXT);
+  CREATE TABLE distance_goals (${synced}, from_day TEXT NOT NULL, metres INTEGER NOT NULL);
+  CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
   `;
 
 /** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
@@ -112,6 +121,7 @@ const MIGRATIONS: Migration[] = [
   { outings: OUTINGS },
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
+  { shoes: RUNNING },
   // Whether standing still stops the clock, and how many kilometres the voice has already said.
   `
   ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0;
@@ -124,6 +134,7 @@ export const SYNCED = {
   profiles: { json: ['goals', 'equipment', 'pain_areas', 'skill_names'], bool: ['medical_flag'] },
   body_checks: { json: [], bool: [] },
   body_check_results: { json: [], bool: ['pain'] },
+  shoes: { json: [], bool: [] },
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
   water_logs: { json: [], bool: [] },
@@ -135,6 +146,9 @@ export const SYNCED = {
   skill_goals: { json: ['rule'], bool: [] },
   workouts: { json: ['plan'], bool: [] },
   notes: { json: [], bool: [] },
+  run_plans: { json: ['schedule'], bool: [] },
+  distance_goals: { json: [], bool: [] },
+  run_challenges: { json: [], bool: [] },
   outings: { json: ['splits', 'efforts'], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 

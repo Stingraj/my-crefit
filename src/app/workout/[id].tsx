@@ -12,7 +12,8 @@ import { radius, space } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { latestWeight } from '@/domain/food';
 import { readiness } from '@/domain/sleep';
-import { decide, sorePlaces } from '@/domain/today';
+import { sorePlaces } from '@/domain/sore';
+import { decide } from '@/domain/today';
 import { buildWorkout, planKcal, planMinutes, tooHard } from '@/domain/workouts';
 import { useHistory } from '@/lib/history';
 

@@ -38,7 +38,7 @@ export const DIETS: { value: Diet; label: string }[] = [
 ];
 export const PARTS: { value: BodyPart; label: string }[] = [
   { value: 'wrist', label: 'Wrist' }, { value: 'elbow', label: 'Elbow' }, { value: 'shoulder', label: 'Shoulder' }, { value: 'back', label: 'Back' },
-  { value: 'hip', label: 'Hip' }, { value: 'knee', label: 'Knee' }, { value: 'ankle', label: 'Ankle' },
+  { value: 'hip', label: 'Hip' }, { value: 'knee', label: 'Knee' }, { value: 'shin', label: 'Shin or calf' }, { value: 'ankle', label: 'Foot or ankle' },
 ];
 const BUDGETS = [100, 150, 200, 250, 300, 400];
 

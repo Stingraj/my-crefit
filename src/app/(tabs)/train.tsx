@@ -11,9 +11,11 @@ import { WORKOUTS, type Focus } from '@/content/workouts';
 import { useRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
-import { Button, Chip, Chips, Press, Row, Screen, Section, Segments, Text } from '@/design/ui';
+import { Button, Card, Chip, Chips, Press, Row, Screen, Section, Segments, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
 import { stageOf } from '@/domain/evidence';
+import { runToday } from '@/domain/runPlan';
+import { planLine } from '@/domain/runText';
 import type { History } from '@/domain/today';
 import { planMinutes } from '@/domain/workouts';
 import { useHistory } from '@/lib/history';
@@ -42,10 +44,16 @@ function Workouts({ history }: { history: History }) {
   const { library } = history;
   const { data: own } = useRepo((repo) => repo.workouts());
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const running = runToday(history);
   const shown = WORKOUTS.filter((w) => filter === 'All' || (filter === 'Short' ? SHORT.includes(w.id) : w.focus === filter));
   return (
     <>
       <View style={{ marginTop: space.m }}><Chips>{FILTERS.map((f) => <Chip key={f} label={f} on={f === filter} onPress={() => setFilter(f)} />)}</Chips></View>
+      {filter === 'All' || filter === 'Cardio' ? (
+        <Card style={{ marginTop: space.m, paddingVertical: space.xs }}>
+          <Row left={<Thumb move="run" size={60} />} title={running ? planLine(running.plan, running.state) : 'Running plan'} detail={running ? 'Your week, goal, challenges, badges and shoes' : 'First 5 km, 10 km or half marathon, on the days you choose'} last onPress={() => router.push('/running')} />
+        </Card>
+      ) : null}
       <View style={{ gap: space.m, marginTop: space.m }}>{shown.map((def) => <WorkoutCard key={def.id} def={def} history={history} />)}</View>
       <Text kind="small" tone="soft" style={{ marginTop: space.l }}>Times and targets follow your level, equipment and last night’s sleep. Energy is an estimate from your weight.</Text>
 
