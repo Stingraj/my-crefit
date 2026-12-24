@@ -52,11 +52,16 @@ export type Note = { id: string; step_id: string; day: Day; body: string };
 export type Video = { id: string; step_id: string; day: Day; file: string; created_at: string };
 /** A finished session as it is typed in or corrected by hand. Sets without an id are new. */
 export type SessionDraft = { title: string; day: Day; minutes: number; sets: (Omit<TrainingSet, 'id' | 'session_id' | 'position' | 'day'> & { id?: string })[] };
-/** A run or skate that is being recorded on this phone. */
+/** A run, walk, ride or skate that is being recorded on this phone. */
 export type Track = {
   id: string; kind: Kind; step_id: string; /** The guided session it belongs to, if any. */ session_id: string | null; started_at: number;
   /** Set when recording ended without the user, for example because the phone closed the app. */
-  stopped_at: number | null; legs: Leg[]; tries: { step_id: string; attempts: number; successes: number }[];
+  stopped_at: number | null;
+  /** Standing still stops the clock. */
+  auto_pause: boolean;
+  /** Full kilometres the voice has already said. */
+  spoken: number;
+  legs: Leg[]; tries: { step_id: string; attempts: number; successes: number }[];
 };
 export type Outing = Summary & { id: string; session_id: string; kind: Kind };
 /** Whether followers can see a session. The two in between wait for the next sync. */
@@ -363,23 +368,23 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
     },
 
-    /** The run or skate that is being recorded. There is never more than one. */
+    /** What is being recorded. There is never more than one. */
     async track(): Promise<Track | null> {
-      const [track] = await db.all<Omit<Track, 'legs' | 'tries'>>('SELECT * FROM tracks ORDER BY started_at LIMIT 1');
+      const [track] = await db.all<Omit<Track, 'legs' | 'tries' | 'auto_pause'> & { auto_pause: number }>('SELECT * FROM tracks ORDER BY started_at LIMIT 1');
       if (!track) return null;
       return {
-        ...track, legs: await db.all<Leg>('SELECT started_at, ended_at FROM track_legs WHERE track_id = ? ORDER BY leg', [track.id]),
+        ...track, auto_pause: track.auto_pause === 1, legs: await db.all<Leg>('SELECT started_at, ended_at FROM track_legs WHERE track_id = ? ORDER BY leg', [track.id]),
         tries: await db.all('SELECT step_id, COUNT(*) AS attempts, SUM(clean) AS successes FROM track_tries WHERE track_id = ? GROUP BY step_id ORDER BY MIN(id)', [track.id]),
       };
     },
     /** Starts recording, or returns the recording that is already open. */
-    async startTrack(kind: Kind, stepId: string, sessionId: string | null = null): Promise<string> {
+    async startTrack(kind: Kind, stepId: string, sessionId: string | null = null, autoPause = false): Promise<string> {
       const open = await repo.track();
       if (open) return open.id;
       const id = tools.newId();
       const at = now().getTime();
       await db.transaction(async (tx) => {
-        await tx.run('INSERT INTO tracks (id, kind, step_id, session_id, started_at) VALUES (?, ?, ?, ?, ?)', [id, kind, stepId, sessionId, at]);
+        await tx.run('INSERT INTO tracks (id, kind, step_id, session_id, started_at, auto_pause) VALUES (?, ?, ?, ?, ?, ?)', [id, kind, stepId, sessionId, at, Number(autoPause)]);
         await tx.run('INSERT INTO track_legs (track_id, leg, started_at) VALUES (?, 0, ?)', [id, at]);
       });
       changed();
@@ -404,6 +409,10 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     /** Positions saved after a given one, so a screen only has to read what is new. */
     async fixes(trackId: string, after = 0): Promise<(LegFix & { id: number })[]> {
       return db.all('SELECT id, leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? AND id > ? ORDER BY id', [trackId, after]);
+    },
+    /** Remembers which kilometres were said, so none is said twice after a restart. */
+    async setSpoken(trackId: string, kilometres: number) {
+      await db.run('UPDATE tracks SET spoken = ? WHERE id = ?', [kilometres, trackId]);
     },
     async pauseTrack() {
       await db.run('UPDATE track_legs SET ended_at = ? WHERE ended_at IS NULL', [now().getTime()]);
@@ -457,7 +466,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       if (!track) throw new Error('Nothing is being recorded.');
       const end = now().getTime();
       const legs = track.legs.map((leg) => ({ ...leg, ended_at: leg.ended_at ?? end }));
-      const trace = extend(newTrace(track.kind), await db.all<LegFix>('SELECT leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? ORDER BY leg, at, id', [track.id])); // Batches can arrive out of order.
+      const trace = extend(newTrace(track.kind, track.auto_pause), await db.all<LegFix>('SELECT leg, at, latitude, longitude, accuracy, altitude, altitude_accuracy, speed FROM track_points WHERE track_id = ? ORDER BY leg, at, id', [track.id])); // Batches can arrive out of order.
       const summary = summarise(trace, legs, end);
       const route = keepRoute ? routeOf(trace, legs) : [];
       const guided = track.session_id ? await repo.session(track.session_id) : null;

@@ -529,11 +529,19 @@ describe('running', () => {
     const phone = await openTestDb();
     await run(phone, 5000);
     // Back to how the last version left it.
-    await phone.db.exec('DROP TABLE shoes; DROP TABLE run_plans; DROP TABLE distance_goals; DROP TABLE run_challenges; ALTER TABLE training_sessions DROP COLUMN shoe_id; PRAGMA user_version = 2');
+    await phone.db.exec('DROP TABLE shoes; DROP TABLE run_plans; DROP TABLE distance_goals; DROP TABLE run_challenges; ALTER TABLE training_sessions DROP COLUMN shoe_id; ALTER TABLE tracks DROP COLUMN auto_pause; ALTER TABLE tracks DROP COLUMN spoken; PRAGMA user_version = 2');
     await migrate(phone.db);
     expect(await phone.repo.sessions()).toMatchObject([{ title: 'Easy run', shoe_id: null }]);
     await phone.repo.startRunPlan('10k', [1, 3, 6], 6);
     const { plans } = await phone.repo.running();
     expect(planState(plans[0]!, runsOf(await phone.repo.sets(), STANDARD), '2026-03-04').runs.some((r) => r.doneOn === '2026-03-04')).toBe(true);
+  });
+
+  it('goes on with a recording when the app is updated in the middle of it', async () => {
+    const phone = await openTestDb();
+    const id = await phone.repo.startTrack('run', 'run-easy');
+    await phone.db.exec('ALTER TABLE tracks DROP COLUMN auto_pause; ALTER TABLE tracks DROP COLUMN spoken; PRAGMA user_version = 5');
+    await migrate(phone.db);
+    expect(await phone.repo.track()).toMatchObject({ id, kind: 'run', auto_pause: false, spoken: 0, stopped_at: null });
   });
 });

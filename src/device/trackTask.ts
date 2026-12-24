@@ -2,8 +2,9 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 
 import { getRepo } from '@/db';
+import { sayKilometres } from '@/lib/voice';
 
-/** Receives positions while a run or skate is recorded, also with the screen locked or without any screen at all. */
+/** Receives positions while something is recorded, also with the screen locked or without any screen at all. */
 export const TRACK = 'motion-track';
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TRACK, async ({ data, error }) => {
@@ -14,5 +15,6 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TRACK, async ({
     altitude: coords.altitude, altitude_accuracy: coords.altitudeAccuracy, speed: coords.speed,
   })));
   // Nothing is being recorded any more, so the phone must not keep measuring.
-  if (!(await repo.track())) await Location.stopLocationUpdatesAsync(TRACK).catch(() => undefined);
+  if (await repo.track()) await sayKilometres();
+  else await Location.stopLocationUpdatesAsync(TRACK).catch(() => undefined);
 });

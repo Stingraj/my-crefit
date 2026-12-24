@@ -146,7 +146,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       async signOut({ removeData }) {
         if (removeData) {
-          if (await (await getRepo()).track()) return 'You’re still recording a run or skate. Finish it first, so it isn’t lost.';
+          if (await (await getRepo()).track()) return 'You’re still recording with GPS. Finish that first, so it isn’t lost.';
           await syncNow();
           if (await unsyncedRows(await openDb())) return 'Some training isn’t uploaded yet. Connect to the internet and try again, or keep the data on this phone.';
         }

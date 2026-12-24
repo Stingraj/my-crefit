@@ -1,6 +1,7 @@
 /** In a browser, positions only arrive while the page is open. Good for trying the app, not for a real run. */
 import { getRepo } from '@/db';
 import type { Fix, Kind } from '@/domain/track';
+import { sayKilometres } from '@/lib/voice';
 
 export type Access = 'ok' | 'ask' | 'denied' | 'approximate' | 'off';
 export type Spot = { latitude: number; longitude: number; accuracy: number | null };
@@ -33,7 +34,7 @@ async function save() {
     while (waiting.length) {
       const batch = waiting;
       waiting = [];
-      await repo.addFixes(batch);
+      if (await repo.addFixes(batch)) void sayKilometres();
     }
   } finally { saving = false; }
 }

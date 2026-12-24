@@ -72,6 +72,7 @@ async function trouble(browser) {
   await p.page.evaluate(() => { delete localStorage.refuse; localStorage.asked = '1'; window.gps.allowed = true; });
   await p.tab('Today'); await p.tap('Start a run'); await p.go('Start run'); await p.gps({ speed: 0 }); await p.ahead(60);
   await p.tap('Pause'); await p.go('Resume'); await p.gps({ speed: 3 }); await p.ahead(400); const before = await p.distance(); ok(before > 1, `running before the app closes (${before})`);
+  await p.gps({ signal: false }); await p.page.clock.fastForward(90_000); // Closed for longer than the app fills in by itself.
   await p.page.goto(URL); ok(await p.see('Back to your run', 20000), 'an interrupted run is still there after a restart');
   await p.tap(/^Back to your run/); ok(await p.see(/Recording stopped at .*because your phone closed MOTION/), 'the app says when recording stopped');
   ok(await p.page.getByRole('img', { name: 'Map of your run so far' }).locator('path[d*="L"]').waitFor({ timeout: 15000 }).then(() => true, () => false), 'the route so far is drawn after an interruption'); await p.shot('92-stopped');
@@ -86,7 +87,7 @@ async function trouble(browser) {
   ok(await p.see('Start a run'), 'a run without distance is not saved as if it had one');
 
   await p.tap('Profile and settings'); await p.tap(/^Location and routes/); ok(await p.see('1 route is saved on this phone.'), 'Profile counts the saved routes'); await p.shot('93-privacy', true);
-  await p.tap('Save the route of new runs and skates', 'checkbox'); await p.tap('Delete this route'); ok(await p.see('No route is saved on this phone.'), 'all routes can be deleted');
+  await p.tap('Save the route when I record', 'checkbox'); await p.tap('Delete this route'); ok(await p.see('No route is saved on this phone.'), 'all routes can be deleted');
   await p.tap('Go back'); await p.tap('Go back');
   await p.tap('Start a run'); await p.see(/GPS is ready/); await p.tap('Easy run', 'radio'); await p.go('Start run'); await p.gps({ speed: 3 }); await p.ahead(400); await p.tap('Pause'); await p.tap('Finish run');
   ok(await p.see('Distance') && !(await p.page.getByLabel(/^Map of your run/).filter({ visible: true }).count()), 'with routes switched off, only the numbers are saved');

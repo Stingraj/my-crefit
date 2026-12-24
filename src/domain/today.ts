@@ -1,4 +1,4 @@
-import { STANDARD, type Exercise, type Library } from '@/content/library';
+import type { CategoryId, Exercise, Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
@@ -58,10 +58,11 @@ export function allProgress(h: Pick<History, 'checks' | 'sets' | 'library'>): Re
   return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
 }
 
-const RESTFUL = new Set(STANDARD.all.filter((e) => e.restful).map((e) => e.id));
-/** Days with training. Five minutes of breathing are good for you, but don't take the place of a session. */
-export function trainedDays(sets: readonly TrainingSet[]): Day[] {
-  return [...new Set(sets.filter((s) => !RESTFUL.has(s.step_id)).map((s) => s.day))].sort();
+/** Sets that make a training day. Five minutes of breathing or a walk are good for you, but don't take the place of a session. */
+const training = (sets: readonly TrainingSet[], library: Library) => sets.filter((s) => { const e = library.find(s.step_id); return !e?.restful && e?.category !== 'walking'; });
+/** Days with training. The coach, the week on Today, the streak and Progress all count these. */
+export function trainedDays(sets: readonly TrainingSet[], library: Library): Day[] {
+  return [...new Set(training(sets, library).map((s) => s.day))].sort();
 }
 
 /** A ladder's name, or what the user renamed it to. */
@@ -110,13 +111,15 @@ export const lighten = (plan: readonly PlanItem[], library: Library): PlanItem[]
 
 /** A slow, easy pace: seven minutes for a kilometre. */
 const SECONDS_PER_METRE = 0.42;
+/** An everyday walk is about 5 kilometres an hour, an everyday bike ride about 15. */
+const OTHER_PACE: Partial<Record<CategoryId, number>> = { walking: 0.72, cycling: 0.24 };
 
 /** Rough time for one plan item: work plus rest. */
 export function itemMinutes(item: PlanItem, library: Library): number {
   const step = library.find(item.step_id);
   if (!step) return 0;
   const sides = step.perSide ? 2 : 1;
-  const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * (step.repSeconds ?? 4) : step.measure === 'distance' ? item.amount * SECONDS_PER_METRE : (step.rule.tries ?? 10) * 30;
+  const work = step.measure === 'hold' ? item.amount : step.measure === 'reps' ? item.amount * (step.repSeconds ?? 4) : step.measure === 'distance' ? item.amount * (OTHER_PACE[step.category] ?? SECONDS_PER_METRE) : (step.rule.tries ?? 10) * 30;
   return (item.sets * (work * sides + item.rest)) / 60;
 }
 
@@ -135,7 +138,7 @@ export function planItem(step: Exercise): PlanItem {
 export function decide(h: History): Advice {
   const { profile, today } = h;
   const check = h.checks[0];
-  const days = trainedDays(h.sets);
+  const days = trainedDays(h.sets, h.library);
   const progress = allProgress(h);
   const run = runToday(h);
   const night = h.nights.find((n) => n.day === today);
@@ -143,8 +146,8 @@ export function decide(h: History): Advice {
   const nothing = { plan: [], minutes: 0, focus: null, facts: [], reasons: [], intensity } as const;
 
   if (days.includes(today)) {
-    const session = h.sessions.find((s) => s.day === today);
-    const mine = h.sets.filter((s) => s.day === today);
+    const mine = training(h.sets.filter((s) => s.day === today), h.library);
+    const session = h.sessions.find((s) => s.id === mine.at(-1)!.session_id);
     return {
       ...nothing, kind: 'done', title: 'Done for today', plan: [],
       message: run?.due ? 'You trained today. Today’s run is still open, if you have the energy.' : 'You trained today. Eat, drink and sleep, and come back tomorrow.',

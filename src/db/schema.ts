@@ -133,6 +133,14 @@ const MIGRATIONS: Migration[] = [
   { activity_shares: ACTIVITY_SHARES, sleep_logs: DAILY_COACH },
 
   { shoes: RUNNING },
+ claude/hopeful-einstein-2x9vdq
+  // Whether standing still stops the clock, and how many kilometres the voice has already said.
+  `
+  ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;
+  `,
+
+ claude/relaxed-gauss-vybf06
  claude/relaxed-gauss-vybf06
 ];
 
