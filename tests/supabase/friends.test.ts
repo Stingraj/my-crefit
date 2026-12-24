@@ -431,6 +431,71 @@ describe('reports', () => {
   });
 });
 
+describe('someone who means harm', () => {
+  it('can’t get rid of what they wrote: a report after a block, a delete or an unfollow still has it', async () => {
+    const [asha, ravi, meera] = await members('Asha', 'Ravi', 'Meera');
+    await connect(ravi, asha);
+    await connect(meera, asha);
+    const activity = await trainAndShare(asha);
+    for (const text of ['First insult', 'Second insult']) await ravi.social.comment(activity, text);
+    await ravi.social.deleteComment((await asha.social.comments(activity))[0]!.id);
+    await asha.social.block(ravi.id);
+    expect(await asha.social.report('person', ravi.id, 'harassment', '')).toBe(true);
+    await meera.social.comment(activity, 'Third insult');
+    await meera.social.unfollow(asha.id);
+    expect(await asha.social.comments(activity)).toEqual([]);
+    expect(await asha.social.report('person', meera.id, 'harassment', '')).toBe(true);
+    const copies = asOwner<{ copy: string }>(`select copy from private.reports where reporter_id = '${asha.id}' order by created_at`).map((r) => r.copy);
+    expect(copies).toEqual([`${ravi.username}, Ravi\nFirst insult\nSecond insult`, `${meera.username}, Meera\nThird insult`]);
+    for (const table of ['kept_comments', 'declined']) expect((await asha.client.schema('private').from(table).select('*')).error).not.toBeNull();
+    // Deleting an account still works, and takes the kept words along.
+    expect((await ravi.client.rpc('delete_my_account')).error).toBeNull();
+    expect(asOwner(`select id from private.kept_comments where writer_id = '${ravi.id}'`)).toEqual([]);
+  });
+
+  it('can’t ask again right after a no, but can after taking a request back', async () => {
+    const [asha, ravi] = await members('Asha', 'Ravi');
+    expect(await ravi.social.request(asha.id)).toBe('pending');
+    await ravi.social.unfollow(asha.id);
+    expect(await ravi.social.request(asha.id)).toBe('pending');
+    await asha.social.remove(ravi.id);
+    expect(await ravi.social.request(asha.id)).toBe('wait');
+    expect((await asha.social.people()).requests).toEqual([]);
+    expect(await asha.social.request(ravi.id)).toBe('pending'); // The other way round is open.
+    asOwner(`update private.declined set at = now() - interval '31 days' where follower_id = '${ravi.id}' returning at`);
+    expect(await ravi.social.request(asha.id)).toBe('pending');
+  });
+
+  it('can’t flood a session with comments, or keep one on top with a date in the future', async () => {
+    const [asha, ravi] = await members('Asha', 'Ravi');
+    await connect(ravi, asha);
+    const activity = await trainAndShare(asha, '2099-01-01');
+    const day = (await ravi.social.activity(activity))!.day;
+    expect(Date.parse(day) - Date.now()).toBeLessThanOrEqual(24 * 60 * 60 * 1000);
+    const many = await ravi.client.from('comments').insert(Array.from({ length: 1000 }, (_, i) => ({ activity_id: activity, body: `Spam ${i}` })));
+    expect(many.error?.message).toBe('Too many comments');
+    for (let i = 0; i < 20; i++) await ravi.social.comment(activity, `Hello ${i}`);
+    await expect(ravi.social.comment(activity, 'One more')).rejects.toThrow('Too many comments');
+  });
+});
+
+describe('leaving Friends', () => {
+  it('takes everything others could see, and nothing else', async () => {
+    const [asha, ravi] = await members('Asha', 'Ravi');
+    await connect(ravi, asha);
+    await connect(asha, ravi);
+    const hers = await trainAndShare(asha);
+    const his = await trainAndShare(ravi);
+    await asha.social.comment(his, 'Strong!');
+    expect((await ravi.client.from('people').delete().eq('user_id', asha.id).select()).data).toEqual([]); // Not someone else.
+    await asha.social.leave();
+    expect(await waysToSee(ravi.client, ravi.id, asha.id, hers)).toEqual([]);
+    expect(await ravi.social.people()).toEqual({ requests: [], following: [], followers: [] });
+    expect(await ravi.social.activity(his)).toMatchObject({ comments: 0 });
+    expect((await asha.client.from('training_sessions').select('id')).data).toHaveLength(1);
+  });
+});
+
 describe('deleting an account', () => {
   it('removes the person from their friends’ screens', async () => {
     const [asha, ravi] = await members('Asha', 'Ravi');

@@ -102,6 +102,8 @@ run(async (browser) => {
   // Blocking
   await asha.page.goto(`${URL}/friends/person/${ravi.username}`); await asha.see(/follows you/); await asha.shot('78-person');
   await asha.tap('Block Ravi'); ok(await asha.see('Blocked') && asha.asked.some((m) => m.startsWith('Block Ravi?')), 'blocking asks first'); await asha.shot('79-blocked', true);
+  await asha.page.getByRole('button', { name: 'Report', exact: true }).last().click(); await asha.see('Report Ravi'); await asha.tap('Harassment or bullying', 'radio'); await asha.tap('Send report');
+  ok(await asha.see('Report saved'), 'you can still report someone you blocked'); await asha.tap('Done');
   await ravi.friends(); ok(await ravi.see('Nothing shared yet'), 'the blocked person sees nothing in the feed');
   await ravi.page.goto(`${URL}/friends/activity/${session}`); ok(await ravi.see('This session isn’t shared with you.'), 'nor with the link');
   await ravi.page.goto(`${URL}/friends/person/${asha.username}`); ok(await ravi.see('Nobody has this username.'), 'nor by username');
@@ -120,7 +122,18 @@ run(async (browser) => {
   ok(await asha.see('Only you can see this session.', 15000), 'sharing stops');
   await meera.friends(); ok(await meera.see('Nothing shared yet'), 'and it is gone for followers');
 
+  // A no counts for a while
+  await ask(stranger, meera); await stranger.tap('Ask to follow'); await stranger.see('Waiting for Meera to approve you.');
+  await meera.page.goto(`${URL}/friends/person/${stranger.username}`); await meera.tap('Decline'); await meera.see('Ask to follow');
+  await ask(stranger, meera); await stranger.tap('Ask to follow');
+  ok(await stranger.see(/said no to your last request/), 'after a no you can’t ask again right away'); await stranger.shot('82-said-no');
+
   // Dark
   await ask(stranger, meera); ok(await stranger.dark(), 'Friends follows the dark look'); await stranger.shot('80-person-dark');
   await stranger.friends('people'); await stranger.shot('81-people-dark');
+
+  // Leaving
+  await meera.page.goto(`${URL}/friends/me`); await meera.see('Leave Friends'); await meera.shot('83-leave'); await meera.tap('Leave Friends');
+  ok(await meera.see(/^(Good|Still)/) && meera.asked.some((m) => m.startsWith('Leave Friends?')), 'leaving Friends asks first and goes back to Today');
+  await meera.page.goto(`${URL}/friends`); ok(await meera.see('Choose a username'), 'and the username is gone');
 });

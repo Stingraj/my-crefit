@@ -254,6 +254,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
       changed();
     },
+    async stopSharingAll() {
+      const at = now().toISOString();
+      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
+      changed();
+    },
 
     /** Exercises added while training. */
     async changePlan(id: string, plan: PlanItem[]) {
