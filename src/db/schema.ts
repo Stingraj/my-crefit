@@ -70,6 +70,21 @@ const MIGRATIONS: string[] = [
   CREATE TABLE chat_messages (${synced}, role TEXT NOT NULL, body TEXT NOT NULL, card TEXT NOT NULL DEFAULT 'null', source TEXT NOT NULL DEFAULT 'rules');
   CREATE INDEX chat_messages_time ON chat_messages(created_at);
   `,
+  // Recorded activities. Only the totals sync.
+  `
+  CREATE TABLE activities (${synced},
+    day TEXT NOT NULL, sport TEXT NOT NULL, auto_pause INTEGER NOT NULL DEFAULT 1, started_at TEXT NOT NULL, finished_at TEXT,
+    metres INTEGER NOT NULL DEFAULT 0, moving_seconds INTEGER NOT NULL DEFAULT 0, lost_seconds INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX activities_day ON activities(day);
+
+  -- The route and the button presses stay on this phone. \`at\` is in milliseconds. The totals are worked out from these rows.
+  CREATE TABLE activity_points (
+    activity_id TEXT NOT NULL REFERENCES activities(id), at INTEGER NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL, accuracy REAL, altitude REAL,
+    PRIMARY KEY (activity_id, at)) WITHOUT ROWID;
+  CREATE TABLE activity_presses (
+    activity_id TEXT NOT NULL REFERENCES activities(id), at INTEGER NOT NULL, press TEXT NOT NULL,
+    PRIMARY KEY (activity_id, at)) WITHOUT ROWID;
+  `,
 ];
 
 /** Tables that sync, parents before children. */
@@ -84,7 +99,11 @@ export const SYNCED = {
   meal_logs: { json: [], bool: [] },
   weight_logs: { json: [], bool: [] },
   chat_messages: { json: ['card'], bool: [] },
+  activities: { json: [], bool: ['auto_pause'] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
+
+/** Tables with personal data that never leave the phone by themselves. They belong in the export and in "Delete everything". */
+export const PHONE_ONLY = ['activity_points', 'activity_presses'] as const;
 
 export type SyncedTable = keyof typeof SYNCED;
 export const SYNCED_TABLES = Object.keys(SYNCED) as SyncedTable[];

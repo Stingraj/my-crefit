@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { SYNCED_TABLES } from '@/db/schema';
+import { newTrack } from '@/domain/track';
 import { syncOnce } from '@/sync/engine';
 import { supabaseRemote } from '@/sync/remote';
 
@@ -40,6 +41,9 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.addMeal({ meal: 'lunch', food_id: 'dal-rice', name: 'Dal and rice', servings: 1, kcal: 420, protein: 14, carbs: 70, fat: 8 });
   await phone.repo.saveWeight(69.5);
   await phone.repo.addChat({ role: 'coach', body: 'Hello', card: { kind: 'sleep' }, source: 'rules' });
+  const run = await phone.repo.startActivity('run', true);
+  await phone.repo.addPoints(run, [{ at: 1, latitude: 12.9763, longitude: 77.5929, accuracy: 5, altitude: null }]);
+  await phone.repo.finishActivity(run, { ...newTrack('run', true), counted: 5012.4, movingMs: 1_724_000 });
   const { cursors } = await syncOnce(phone.db, supabaseRemote(client), {});
   return { ...phone, session, cursors };
 }
@@ -61,6 +65,7 @@ describe('server access', () => {
     expect(await fresh.repo.meals()).toMatchObject([{ name: 'Dal and rice', kcal: 420, protein: 14 }]);
     expect(await fresh.repo.weights()).toMatchObject([{ kg: 69.5 }]);
     expect(await fresh.repo.chat()).toMatchObject([{ body: 'Hello', card: { kind: 'sleep' } }]);
+    expect(await fresh.repo.activities()).toMatchObject([{ sport: 'run', auto_pause: true, metres: 5012, moving_seconds: 1724, day: '2026-03-04' }]);
   });
 
   it('hides every table from other accounts and from visitors', async () => {

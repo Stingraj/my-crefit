@@ -39,8 +39,8 @@ Map, splits, elevation, renaming, sharing (Activity page). Runs counting towards
 | Rule | Value |
 |---|---|
 | Weak position | Accuracy worse than 40 m: ignored |
-| Impossible jump | Faster than 12 m/s (run, walk), 30 m/s (ride), 22 m/s (skate): ignored. If four in a row agree with each other, recording goes on from there and the jump itself isn't counted |
-| Small movements | Distance is added once you are 8 m from the last counted position, or the GPS error if that is larger, up to 25 m. Otherwise GPS shaking adds metres |
+| Impossible jump | Faster than 12 m/s (run, walk), 30 m/s (ride), 22 m/s (skate): ignored. After four in a row, recording goes on from there and the jump itself isn't counted |
+| Small movements | Distance is added once you are 14 m from the last counted position, or the GPS error if that is larger, up to 25 m. Otherwise GPS shaking adds metres. A real corner inside such a step is counted. Measured on 300 kinds of simulated shaking: 299 within 1% over 5 km. A corner every 80 m: 99.9% |
 | Auto-pause | Ten seconds within 7 m (run), 4 m (walk), 10 m (ride), 6 m (skate). Those ten seconds are taken back. Moving out of that circle resumes, from the moment you left |
 | Gap up to 60 seconds | Straight line, time counts |
 | Longer gap | Neither distance nor time counts, and the app says how long it was |

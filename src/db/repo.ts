@@ -4,9 +4,10 @@ import { toDay } from '@/domain/dates';
 import type { SetEntry } from '@/domain/evidence';
 import type { Night, Quality } from '@/domain/sleep';
 import type { Card } from '@/domain/chat';
+import { metresOf, replay, type Position, type Press, type Sport, type Track, type TrackEvent } from '@/domain/track';
 import type { BodyPart, Equipment, LadderId } from '@/content/path';
 
-import { SYNCED, type SyncedTable } from './schema';
+import { PHONE_ONLY, SYNCED, type SyncedTable } from './schema';
 import type { Db, Row, Value } from './types';
 
 export type Goal = 'strength' | 'skills' | 'running' | 'mobility' | 'consistency';
@@ -32,6 +33,8 @@ export type Meal = { id: string; day: Day; meal: MealSlot; food_id: string | nul
 export type Weight = { id: string; day: Day; kg: number };
 export type WaterDay = { day: Day; ml: number };
 export type ChatMessage = { id: string; role: 'user' | 'coach'; body: string; card: Card | null; source: 'rules' | 'ai'; created_at: string };
+/** A recorded run, walk, ride or skate. The totals are filled in when it is finished. */
+export type Activity = { id: string; day: Day; sport: Sport; auto_pause: boolean; started_at: string; finished_at: string | null; metres: number; moving_seconds: number; lost_seconds: number };
 export type BodyCheck = { id: string; day: Day; finished_at: string | null; results: { test: TestId; value: number | null; pain: boolean }[] };
 
 /** Turns a stored row into app values: JSON text into objects, 0 and 1 into booleans. */
@@ -73,10 +76,10 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     return id;
   }
 
-  async function update(table: SyncedTable, id: string, values: Record<string, unknown>) {
+  async function update(table: SyncedTable, id: string, values: Record<string, unknown>, to: Db = db) {
     const row = encode(table, { ...values, updated_at: now().toISOString(), dirty: 1 });
     const keys = Object.keys(row);
-    await db.run(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => row[k]!), id]);
+    await to.run(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => row[k]!), id]);
   }
 
   const live = async <T>(table: SyncedTable, rest = '', params: Value[] = []) =>
@@ -260,17 +263,86 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
     },
 
+    /** Finished activities, newest first. */
+    async activities(limit = -1): Promise<Activity[]> {
+      return live<Activity>('activities', 'AND finished_at IS NOT NULL ORDER BY started_at DESC LIMIT ?', [limit]);
+    },
+    async activity(id: string): Promise<Activity | null> {
+      return (await live<Activity>('activities', 'AND id = ?', [id]))[0] ?? null;
+    },
+    /** The activity this phone is recording. One from another phone has no button presses here. */
+    async openActivity(): Promise<Activity | null> {
+      return (await live<Activity>('activities', `AND finished_at IS NULL
+        AND EXISTS (SELECT 1 FROM activity_presses p WHERE p.activity_id = activities.id) ORDER BY started_at DESC LIMIT 1`))[0] ?? null;
+    },
+    async startActivity(sport: Sport, autoPause: boolean): Promise<string> {
+      const at = now();
+      let id = '';
+      await db.transaction(async (tx) => {
+        id = await insert('activities', { day: toDay(at), sport, auto_pause: autoPause, started_at: at.toISOString() }, tx);
+        await tx.run("INSERT INTO activity_presses (activity_id, at, press) VALUES (?, ?, 'start')", [id, at.getTime()]);
+      });
+      changed();
+      return id;
+    },
+    /** The same position twice is saved once. Doesn't refresh the screens, because this happens every second. */
+    async addPoints(id: string, points: readonly Position[]) {
+      await db.transaction(async (tx) => {
+        for (const p of points) await tx.run('INSERT OR IGNORE INTO activity_points (activity_id, at, latitude, longitude, accuracy, altitude) VALUES (?, ?, ?, ?, ?, ?)', [id, p.at, p.latitude, p.longitude, p.accuracy, p.altitude]);
+      });
+    },
+    /** A press never comes before the one it follows, even if the phone's clock was set back. */
+    async addPress(id: string, press: Press['press']): Promise<Press> {
+      const [last] = await db.all<{ at: number | null }>('SELECT MAX(at) AS at FROM activity_presses WHERE activity_id = ?', [id]);
+      const at = Math.max(now().getTime(), (last?.at ?? 0) + 1);
+      await db.run('INSERT INTO activity_presses (activity_id, at, press) VALUES (?, ?, ?)', [id, at, press]);
+      return { at, press };
+    },
+    /** Everything the totals of an activity are worked out from, in order. */
+    async trackEvents(id: string): Promise<TrackEvent[]> {
+      const points = await db.all<Position>('SELECT at, latitude, longitude, accuracy, altitude FROM activity_points WHERE activity_id = ? ORDER BY at', [id]);
+      const presses = await db.all<Press>('SELECT at, press FROM activity_presses WHERE activity_id = ? ORDER BY at', [id]);
+      return [...points, ...presses].sort((a, b) => a.at - b.at);
+    },
+    async finishActivity(id: string, track: Track, at = now()) {
+      await update('activities', id, { finished_at: at.toISOString(), metres: Math.round(metresOf(track)), moving_seconds: Math.round(track.movingMs / 1000), lost_seconds: Math.round(track.lostMs / 1000) });
+      changed();
+    },
+    /** Removes the activity everywhere, and its route from this phone for good. */
+    async deleteActivity(id: string) {
+      await db.transaction(async (tx) => {
+        for (const table of PHONE_ONLY) await tx.run(`DELETE FROM ${table} WHERE activity_id = ?`, [id]);
+        await update('activities', id, { deleted_at: now().toISOString() }, tx);
+      });
+      changed();
+    },
+    /** Finishes an activity that gave no sign of life for six hours at its last position. Also drops routes of activities that were deleted on another phone. */
+    async closeOldActivities() {
+      for (const table of PHONE_ONLY) await db.run(`DELETE FROM ${table} WHERE activity_id IN (SELECT id FROM activities WHERE deleted_at IS NOT NULL)`);
+      for (let open = await repo.openActivity(); open; open = await repo.openActivity()) {
+        const events = await repo.trackEvents(open.id);
+        const { at } = events.at(-1)!;
+        if (at > now().getTime() - 6 * 3_600_000) return;
+        const track = replay(open.sport, open.auto_pause, [...events, { press: 'finish', at }]);
+        if (metresOf(track) < 1) { await repo.deleteActivity(open.id); continue; }
+        await repo.addPress(open.id, 'finish');
+        await repo.finishActivity(open.id, track, new Date(at));
+      }
+    },
+
     /** Everything the app knows about the user, for the export in Profile. */
     async exportAll() {
       const out: Record<string, unknown[]> = {};
       for (const table of Object.keys(SYNCED) as SyncedTable[]) {
         out[table] = (await live<Record<string, unknown>>(table)).map(({ dirty: _dirty, deleted_at: _deleted, ...row }) => row);
       }
+      for (const table of PHONE_ONLY) out[table] = await db.all(`SELECT * FROM ${table} WHERE activity_id IN (SELECT id FROM activities WHERE deleted_at IS NULL) ORDER BY activity_id, at`);
       return { app: 'MOTION', exported_at: now().toISOString(), ...out };
     },
     /** Removes all personal data from this phone. Does not touch the account. */
     async wipe() {
       await db.transaction(async (tx) => {
+        for (const table of PHONE_ONLY) await tx.run(`DELETE FROM ${table}`);
         for (const table of (Object.keys(SYNCED) as SyncedTable[]).reverse()) await tx.run(`DELETE FROM ${table}`);
         await tx.run('DELETE FROM gps_check_points');
         await tx.run('DELETE FROM settings');
