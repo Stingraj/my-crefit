@@ -3,7 +3,7 @@ import { findStep } from '@/content/path';
 import type { Profile, Session, TrainingSet } from '@/db/repo';
 import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
-import { decide, neglected, nextPractice, sessionMinutes, sessionReview, type History } from '@/domain/today';
+import { decide, followTime, neglected, nextPractice, sessionMinutes, sessionReview, type History } from '@/domain/today';
 
 import { EMPTY_SET, PROFILE } from './support/db';
 
@@ -76,6 +76,48 @@ describe('coach', () => {
     const session = { id: '2026-03-01', started_at: '2026-03-01T09:00:00Z', finished_at: '2026-03-01T09:00:30Z' };
     expect(sessionMinutes(session, [set('engine-1', '2026-03-01', { seconds: 1200 })])).toBe(20);
     expect(sessionMinutes({ ...session, finished_at: '2026-03-01T09:30:00Z' }, [set('pull-1', '2026-03-01', { seconds: 40 })])).toBe(30);
+  });
+
+  it('lets the length of a session follow a corrected time', () => {
+    const minutes = (n: number) => ({ seconds: n * 60 });
+    expect(followTime({ minutes: 60, sets: [minutes(60)] }, [minutes(30)])).toBe(30);
+    expect(followTime({ minutes: 30, sets: [minutes(30)] }, [minutes(60)])).toBe(60);
+    // A workout with a run in it only loses what was taken off the run.
+    expect(followTime({ minutes: 45, sets: [minutes(20), { seconds: null }] }, [minutes(10), { seconds: null }])).toBe(35);
+    expect(followTime({ minutes: 45, sets: [minutes(20), { seconds: null }] }, [{ seconds: null }])).toBe(25);
+    expect(followTime({ minutes: 45, sets: [{ seconds: null }] }, [{ seconds: null }, { seconds: null }])).toBe(45);
+    expect(followTime({ minutes: 1, sets: [{ seconds: 20 }] }, [{ seconds: 10 }])).toBe(1);
+    // Typed in afterwards: a timed run takes its own time, anything else starts at half an hour.
+    expect(followTime(null, [], false)).toBe(30);
+    expect(followTime(null, [{ seconds: 1330 }], true)).toBe(22);
+    expect(followTime(null, [{ seconds: null }], true)).toBe(30);
+    expect(followTime(null, [{ seconds: 600 }, { seconds: null }], true)).toBe(30);
+    expect(followTime(null, [{ seconds: 1330 }], false)).toBe(30);
+    expect(followTime(null, [{ seconds: 3600 }, { seconds: null }], false)).toBe(60);
+  });
+
+  it('counts every run, whatever it was logged as', () => {
+    const runner: Profile = { ...profile, goals: ['running'], minutes_per_day: 90, days_per_week: 6 };
+    const easy = [set('run-easy', '2026-03-01', { metres: 6000, seconds: 2160 }), set('run-easy', '2026-02-26', { metres: 3200 })];
+    const checks = [check({ ...FIT, overhead_squat: 3, overhead_reach: 2, forward_fold: 2, balance_left: 60, balance_right: 60, push_ups: 45, plank: 130, pull_ups: 12 })];
+    const advice = decide(history({ profile: runner, checks, sets: easy }));
+    expect(advice.focus).toBe('engine');
+    expect(advice.message).toBe('5 km without stopping: 1 of 2 days done. One more good day and you move up.');
+    expect(advice.facts.map((f) => f.text)).toContain('Longest run: 6 km');
+    const short = decide(history({ profile: runner, checks, sets: easy.slice(1) }));
+    expect(short.message).toBe('Your best towards 5 km is 3.2 km. Try the full distance today, at a pace you can hold.');
+    const proven = decide(history({ profile: runner, checks, sets: [...easy, set('run-tempo', '2026-02-24', { metres: 5000 })] }));
+    expect(proven.plan.map((p) => p.step_id)).not.toContain('engine-2');
+    const today = decide(history({ profile: runner, checks, sets: [...easy, set('run-easy', TODAY, { metres: 4000 })] }));
+    expect(today).toMatchObject({ kind: 'done' });
+    expect(today.facts.map((f) => f.text)).toEqual(['1 set recorded today', '4 km in 1 run this week', 'Longest run: 6 km']);
+  });
+
+  it('lets running rest after the user’s own run', () => {
+    const own = { id: 'own-run', title: 'Lake loop', category: 'running' as const, measure: 'distance' as const, level: 0 as const, rule: { sets: 1, amount: 4000, days: 3 }, is_skill: false, per_side: false, weighted: false, loads: [], how: '', deleted_at: null };
+    const h = history({ profile: { ...profile, goals: ['running'], days_per_week: 6 }, library: buildLibrary([own]), sets: [set('own-run', '2026-03-05', { metres: 4000 })] });
+    expect(decide(h).plan.some((p) => p.step_id.startsWith('engine'))).toBe(false);
+    expect(neglected({ ...h, sets: [set('push-2', '2026-02-01', { reps: 10 }), set('engine-2', '2026-02-01', { metres: 5000 }), ...h.sets] }).map((x) => x.ladder)).toEqual(['push']);
   });
 
   it('reviews a session against earlier ones', () => {

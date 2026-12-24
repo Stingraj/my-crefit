@@ -11,7 +11,8 @@ import { space } from '@/design/tokens';
 import { Button, Field, goBack, IconButton, Screen, Section, Stepper, Text } from '@/design/ui';
 import { addDays, dayLabel } from '@/domain/dates';
 import { EMPTY_SET } from '@/domain/evidence';
-import { sessionMinutes } from '@/domain/today';
+import { isWholeRun } from '@/domain/runs';
+import { followTime, sessionMinutes } from '@/domain/today';
 import { readLibrary, useToday } from '@/lib/history';
 import { useLeaveForm } from '@/lib/leave';
 
@@ -40,11 +41,13 @@ const isEmpty = (e: Exercise, set: SetValues) => (e.measure === 'reps' ? !set.re
 function Editor({ session, sets, library, today }: { session: Session | null; sets: TrainingSet[]; library: Library; today: string }) {
   const [title, setTitle] = useState(session?.title ?? '');
   const [day, setDay] = useState(session?.day ?? addDays(today, -1));
-  const [minutes, setMinutes] = useState(session ? sessionMinutes(session, sets) : 30);
+  // Follows the recorded times until it is set by hand.
+  const [ownMinutes, setMinutes] = useState<number | null>(null);
   const [groups, setGroups] = useState<Group[]>(() => [...new Set(sets.map((s) => s.step_id))].flatMap((stepId) => {
     const exercise = library.find(stepId);
     return exercise ? [{ exercise, sets: sets.filter((s) => s.step_id === stepId).map((s) => ({ ...values(s), key: s.id, id: s.id })) }] : [];
   }));
+  const minutes = ownMinutes ?? followTime(session && { minutes: sessionMinutes(session, sets), sets: sets.filter((s) => library.find(s.step_id)) }, groups.flatMap((g) => g.sets), groups.every((g) => isWholeRun(g.exercise)));
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);

@@ -22,15 +22,15 @@ const CLOSE = 1.05;
 export const isRun = (exercise: Pick<Exercise, 'category'> | null) => exercise?.category === 'running';
 
 /** One steady run, not a set of sprints or intervals and not a walk with some running. */
-const isWhole = (e: Exercise | null) => !!e && isRun(e) && e.measure === 'distance' && e.rule.sets === 1;
+export const isWholeRun = (e: Exercise | null) => !!e && isRun(e) && e.measure === 'distance' && e.rule.sets === 1;
 
 /**
  * The sets that count for one exercise. Usually its own. A distance step of the running ladder
  * also takes every other whole run, because 6 km is 6 km whatever it was logged as.
  */
 export function proof(step: Exercise, sets: readonly TrainingSet[], library: Library): TrainingSet[] {
-  if (step.ladder !== 'engine' || !isWhole(step)) return sets.filter((s) => s.step_id === step.id);
-  return sets.filter((s) => s.step_id === step.id || isWhole(library.find(s.step_id))).map((s) => ({ ...s, step_id: step.id }));
+  if (step.ladder !== 'engine' || !isWholeRun(step)) return sets.filter((s) => s.step_id === step.id);
+  return sets.filter((s) => s.step_id === step.id || isWholeRun(library.find(s.step_id))).map((s) => ({ ...s, step_id: step.id }));
 }
 
 /** A record, the day it happened and the screen that shows where it came from. */

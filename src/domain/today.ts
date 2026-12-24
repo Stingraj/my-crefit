@@ -218,6 +218,18 @@ export function sessionMinutes(session: Pick<Session, 'id' | 'started_at' | 'fin
   return Math.max(1, Math.round(Math.max(open, recorded) / 60));
 }
 
+/**
+ * The length of a session while its sets are being typed in or corrected. A saved session gets longer
+ * or shorter by what changed in its recorded times. `onlyRuns` is for a new entry with nothing but steady runs.
+ */
+export function followTime(saved: { minutes: number; sets: readonly Timed[] } | null, sets: readonly Timed[], onlyRuns = false): number {
+  const seconds = (list: readonly Timed[]) => list.reduce((n, s) => n + (s.seconds ?? 0), 0);
+  if (saved) return Math.max(1, Math.round(saved.minutes + (seconds(sets) - seconds(saved.sets)) / 60));
+  const own = Math.round(seconds(sets) / 60);
+  return onlyRuns && sets.length && sets.every((s) => s.seconds) ? Math.max(1, own) : Math.max(30, own);
+}
+type Timed = Pick<TrainingSet, 'seconds'>;
+
 /** What changed because of one session. Compares it with everything recorded before. */
 export function sessionReview(session: Session, sets: readonly TrainingSet[], library: Library): { id: string; title: string; detail: string; record: boolean }[] {
   const mine = sets.filter((s) => s.session_id === session.id);
