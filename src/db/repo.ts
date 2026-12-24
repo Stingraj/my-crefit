@@ -3,6 +3,7 @@ import type { Day } from '@/domain/dates';
 import { toDay } from '@/domain/dates';
 import { EMPTY_SET, type SetEntry } from '@/domain/evidence';
 import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
+import type { Recipe } from '@/content/foods';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
 import type { Card } from '@/domain/chat';
@@ -31,6 +32,16 @@ export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; s
 export type TrainingSet = SetEntry & { id: string; session_id: string; position: number };
 /** `kcal` and the nutrients are for all servings together. */
 export type Meal = { id: string; day: Day; meal: MealSlot; food_id: string | null; name: string; servings: number; kcal: number; protein: number; carbs: number; fat: number; created_at: string };
+/** A food you added. It has typed numbers for one serving, or a recipe for all `portions` together. */
+export type OwnFood = {
+  id: string; name: string; serving: string; slots: MealSlot[]; portions: number;
+  kcal: number | null; protein: number | null; carbs: number | null; fat: number | null; price: number | null; recipe: Recipe;
+};
+export type FoodPrice = { id: string; ingredient_id: string; pack: number; price: number };
+export type PlannedMeal = { id: string; day: Day; meal: MealSlot; food_id: string; servings: number };
+/** `have`: you have enough at home. `bought`: it is in your basket. */
+export type ShoppingMark = { ingredient_id: string; state: 'have' | 'bought' };
+export type Kitchen = { own: OwnFood[]; prices: FoodPrice[]; plan: PlannedMeal[]; marks: ShoppingMark[] };
 export type Weight = { id: string; day: Day; kg: number };
 export type WaterDay = { day: Day; ml: number };
 export type ChatMessage = { id: string; role: 'user' | 'coach'; body: string; card: Card | null; source: 'rules' | 'ai'; created_at: string };
@@ -482,8 +493,79 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       changed();
       return id;
     },
+    /** Several meals at once, such as yesterday's breakfast. All of them or none. */
+    async addMeals(meals: (Omit<Meal, 'id' | 'created_at'>)[]) {
+      await db.transaction(async (tx) => { for (const meal of meals) await insert('meal_logs', meal, tx); });
+      changed();
+    },
+    async updateMeal(id: string, values: Partial<Omit<Meal, 'id' | 'food_id' | 'created_at'>>) {
+      await update('meal_logs', id, values);
+      changed();
+    },
     async deleteMeal(id: string) {
       await update('meal_logs', id, { deleted_at: now().toISOString() });
+      changed();
+    },
+
+    /** Your own foods, prices, plan and shopping ticks. The newest wins if two phones each made one. */
+    async kitchen(): Promise<Kitchen> {
+      const [own, prices, plan, marks] = await Promise.all([
+        live<OwnFood>('own_foods', 'ORDER BY created_at'), live<FoodPrice>('food_prices', 'ORDER BY updated_at'),
+        live<PlannedMeal>('planned_meals', 'ORDER BY day, created_at'), live<ShoppingMark>('shopping_marks', 'ORDER BY updated_at'),
+      ]);
+      const newest = <T>(rows: T[], key: (row: T) => string) => [...new Map(rows.map((row) => [key(row), row])).values()];
+      return {
+        own: own.map(({ id, name, serving, slots, portions, kcal, protein, carbs, fat, price, recipe }) => ({ id, name, serving, slots, portions, kcal, protein, carbs, fat, price, recipe })),
+        prices: newest(prices, (p) => p.ingredient_id).map(({ id, ingredient_id, pack, price }) => ({ id, ingredient_id, pack, price })),
+        plan: newest(plan, (p) => `${p.day}/${p.meal}`).map(({ id, day, meal, food_id, servings }) => ({ id, day, meal, food_id, servings })),
+        marks: newest(marks, (m) => m.ingredient_id).map(({ ingredient_id, state }) => ({ ingredient_id, state })),
+      };
+    },
+    saveOwnFood: (id: string | null, values: Omit<OwnFood, 'id'>) => save('own_foods', id, values),
+    /** Meals you logged keep their numbers. Planned meals with this food are taken off the plan. */
+    async deleteOwnFood(id: string) {
+      const at = now().toISOString();
+      await db.transaction(async (tx) => {
+        await remove('own_foods', id, tx);
+        await tx.run('UPDATE planned_meals SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE food_id = ? AND deleted_at IS NULL', [at, at, id]);
+      });
+      changed();
+    },
+    /** Your price for an ingredient, or null to go back to the estimate. */
+    async savePrice(ingredientId: string, values: { pack: number; price: number } | null) {
+      const [first, ...extra] = await live<{ id: string }>('food_prices', 'AND ingredient_id = ? ORDER BY updated_at DESC', [ingredientId]);
+      await db.transaction(async (tx) => {
+        if (values && first) await update('food_prices', first.id, values, tx);
+        else if (values) await insert('food_prices', { ingredient_id: ingredientId, ...values }, tx);
+        for (const row of values ? extra : [first, ...extra]) if (row) await remove('food_prices', row.id, tx);
+      });
+      changed();
+    },
+    /** A new plan takes the place of the old one. What you have at home stays ticked, what was in your basket doesn't. */
+    async replacePlan(meals: Omit<PlannedMeal, 'id'>[]) {
+      const at = now().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.run('UPDATE planned_meals SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
+        await tx.run("UPDATE shopping_marks SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE state = 'bought' AND deleted_at IS NULL", [at, at]);
+        for (const meal of meals) await insert('planned_meals', meal, tx);
+      });
+      changed();
+    },
+    async updatePlanned(id: string, values: Partial<Omit<PlannedMeal, 'id'>>) {
+      await update('planned_meals', id, values);
+      changed();
+    },
+    async deletePlanned(id: string) {
+      await remove('planned_meals', id);
+      changed();
+    },
+    async markShopping(ingredientId: string, state: ShoppingMark['state'] | null) {
+      const [first, ...extra] = await live<{ id: string }>('shopping_marks', 'AND ingredient_id = ? ORDER BY updated_at DESC', [ingredientId]);
+      await db.transaction(async (tx) => {
+        if (state && first) await update('shopping_marks', first.id, { state }, tx);
+        else if (state) await insert('shopping_marks', { ingredient_id: ingredientId, state }, tx);
+        for (const row of state ? extra : [first, ...extra]) if (row) await remove('shopping_marks', row.id, tx);
+      });
       changed();
     },
 

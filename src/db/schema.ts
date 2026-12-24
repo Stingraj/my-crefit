@@ -58,6 +58,21 @@ export const DAILY_COACH = `
   CREATE INDEX chat_messages_time ON chat_messages(created_at);
   `;
 
+/** Your own foods and prices, the meals you planned, and what you ticked on the shopping list. */
+export const KITCHEN = `
+  -- A food with typed numbers, or a recipe. A recipe is worked out from its ingredients, so its numbers stay empty here.
+  CREATE TABLE own_foods (${synced},
+    name TEXT NOT NULL, serving TEXT NOT NULL DEFAULT '1 serving', slots TEXT NOT NULL DEFAULT '[]', portions REAL NOT NULL DEFAULT 1,
+    kcal REAL, protein REAL, carbs REAL, fat REAL, price REAL, recipe TEXT NOT NULL DEFAULT '[]');
+
+  -- What you pay for one pack. The pack is in grams, millilitres or pieces, like the ingredient.
+  CREATE TABLE food_prices (${synced}, ingredient_id TEXT NOT NULL, pack REAL NOT NULL, price REAL NOT NULL);
+
+  -- The shopping list is not stored. It is added up from these meals.
+  CREATE TABLE planned_meals (${synced}, day TEXT NOT NULL, meal TEXT NOT NULL, food_id TEXT NOT NULL, servings REAL NOT NULL DEFAULT 1);
+  CREATE TABLE shopping_marks (${synced}, ingredient_id TEXT NOT NULL, state TEXT NOT NULL);
+  `;
+
 /** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
 type Migration = string | Record<string, string>;
 
@@ -112,6 +127,7 @@ const MIGRATIONS: Migration[] = [
   { outings: OUTINGS },
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
+  { own_foods: KITCHEN },
 ];
 
 /** Tables that sync, parents before children. */
@@ -131,6 +147,10 @@ export const SYNCED = {
   workouts: { json: ['plan'], bool: [] },
   notes: { json: [], bool: [] },
   outings: { json: ['splits', 'efforts'], bool: [] },
+  own_foods: { json: ['slots', 'recipe'], bool: [] },
+  food_prices: { json: [], bool: [] },
+  planned_meals: { json: [], bool: [] },
+  shopping_marks: { json: [], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;

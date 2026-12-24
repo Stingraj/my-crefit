@@ -28,10 +28,10 @@ export const readLibrary = shareRead(async (repo: Repo) => {
 const readRecords = shareRead(async (repo: Repo): Promise<Omit<History, 'today'> | null> => {
   const profile = await repo.profile();
   if (!profile) return null;
-  const [checks, sessions, sets, library, nights, meals, weights, water] = await Promise.all([
-    repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(),
+  const [checks, sessions, sets, library, nights, meals, weights, water, kitchen] = await Promise.all([
+    repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(), repo.kitchen(),
   ]);
-  return { profile, checks, sessions, sets, library, nights, meals, weights, water };
+  return { profile, checks, sessions, sets, library, nights, meals, weights, water, kitchen };
 });
 
 /** Everything the coach and the progress screens calculate from. */
