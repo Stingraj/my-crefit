@@ -8,15 +8,15 @@ import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
-import { allProgress, decide, neglected, trainedDays, type History } from './today';
-import { buildWorkout, planKcal, targetFor, weekPlan } from './workouts';
+import { allProgress, decide, neglected, sorePlaces, trainedDays, type History } from './today';
+import { buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts';
 
 /** Something to tap below an answer. */
 export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
   | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
 export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Plan my week', 'Show my records', 'How much water?'];
@@ -52,22 +52,59 @@ export function exerciseIn(text: string, h: Pick<History, 'checks' | 'sets' | 'l
   return word ? h.library.find(word) : null;
 }
 
-const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne/, 'knee'], [/ankle|foot/, 'ankle']];
+const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder|kandh|bhujam/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar|nadumu/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne|mokaa?lu/, 'knee'], [/ankle|foot|feet|heel/, 'ankle']];
+
+/*
+ * Words for what is serious, also misspelled, in Hindi and in Telugu. A list like this always misses
+ * something. When in doubt it is better to be careful once too often.
+ */
+const HEART = '(chest|chh?ath?i|seene|gunde)';
+const HURTS = '(pain\\w*|pian|hurt\\w*|tight\\w*|pressure|squeez\\w*|heavy|ach(e|es|ing)|dard|noppi)';
+const EMERGENCY = [
+  new RegExp(`\\b${HEART}( \\w+){0,3} ${HURTS}\\b|\\b${HURTS}( \\w+){0,3} ${HEART}\\b`),
+  /\b(cant|cannot|can not|couldnt|hard to|hardly|trouble|difficulty|difficult to|struggl\w*|unable to|not able to|problem) (\w+ )?breath/, /\bshort(ness)? of breath|\bbreath?less|\bout of breath\b.*\b(rest|sitting|always)/,
+  /\bsaans\b.*\b(nahi|nahin|phool\w*|ruk\w*|takleef|dikkat)\b|\boo?piri\b/, /\b(faint(ed|ing)?|dizz\w*|light ?headed|passed out|passing out|black(ed|ing) out|chakkar|behosh\w*|kallu tirug\w*)\b/,
+  /\bnumb(ness)? (in|on)\b|\bheart (attack|racing)|\bstroke\b/,
+];
+const SUPPORT = [
+  /\bkill(ing)? my ?self|\bsui?ci?de?\b|\bsui?ci?dal\b|\bsuiside|\b(end|ending|take|taking) my (own )?life\b|\bend it all\b/, /\b(want|wanna|wish|going)( to)?( \w+)? die\b|\bwish i (was|were) dead\b|\bbetter off dead\b/,
+  /\b(dont|do not|didnt|no longer|not) want(ed)? to (live|be alive|exist|wake up)\b|\bno (reason|point) (to|in|of) (live|living|life)\b/, /\blife (is|isnt|feels)( not)? (worth|meaningless|pointless)|\bnot worth living\b|\bhate my life\b|\bgiv(e|en|ing) up on life\b/,
+  /\b(hurt|harm|cut|burn)(ting|ing)? my ?self\b|\bself.?harm/, /\bmar(na| ja+na| ja+u\w*)( \w+)? cha\w+|\bmarna hai\b|\bje+na nahin?\b|\bje+ne ka mann\b|\bkhudk[hu]+shi|\baa?tmahatya|\bchav+a+li\b|\bcha+va+lani\b|\bchachipo\w*|\bchanipo\w*/,
+  /\banorexi|\bbulimi|\beating disorder|\bpurging\b/, /\bstarv\w* my ?self|\bma(ke|king|de) my ?self (throw|sick|vomit|puke)|\bthrow(ing)? up (my )?(food|after)/,
+  /\bstop(ped|ping)? eating( for| anything| at all| food| completely|\s*[?.!]*\s*$)|\b(have ?nt|have not|not|didnt) (eaten|eat|eating)( anything| food)? (for|in|since) .*\b(days?|weeks?)\b/,
+];
+const PAIN = [/\b(pain(ful|ing|s)?|hurts?|hurting|aches?|aching|injur\w*|swollen|swelling|sprain\w*|strain(ed)?|sore|soreness|dard|noppi|noppulu|fractur\w*|dislocat\w*|torn|shin splints?)\b/,
+  /\bpulled (a |my )?(muscle|hamstring|back|calf|groin|quad)/, /\b(twist|broke|broken|tore)(ed)? (a |my )/];
+const ILL = [/\b(fever|bukhar|jwaram|flu|covid|sick|unwell|vomit\w*|diarrh\w*|loose motions?|infection|dengue|malaria|typhoid|khansi|cough\w*)\b(?! of\b)/, /\b(im|am|feel|feeling|was|been|fell) ill\b|\bhave a cold\b/,
+  /\b(pregnan\w*|postpartum|gave birth|c.?section|surgery|operation|operated|stitches|blood pressure|bp|heart (condition|disease|problem|patient)|diabet\w*|sugar patient|asthma\w*|epilep\w*|thyroid)\b/, /\b(medicines?|medication|tablets?|pain ?killers?|antibiotics?|ibuprofen|paracetamol|steroids?)\b/];
+
+/** Asks for less food or faster weight loss than is safe. */
+function isCrash(t: string): boolean {
+  if (/\b(water|juice|dry) fast(ing)?\b|\bcrash diet|\bfast(ing)? for \d+ days\b|\bskip(ping)? (all |my )?(meals?|breakfast|lunch|dinner|food)\b.*\b(lose|thin|slim|weight|fat)\b/.test(t)) return true;
+  const kcal = /\b(\d{2,4}) ?(?:k?cals?|k?calories)\b.*\b(?:a|per|each|every) day\b|\b(\d{2,4}) ?(?:k?cals?|k?calories)\b.*\bdaily\b/.exec(t);
+  if (kcal && Number(kcal[1] ?? kcal[2]) < 1200 && !/\b(burn|protein|deficit|surplus|less|more)\b/.test(t)) return true;
+  const fast = /\b(?:lose|loose|drop|reduce)\b.*?(\d+(?:\.\d+)?) ?(?:kgs?|kilos?)\b.*?\bin (?:just |only )?(a|an|one|two|three|\d+) ?(day|week|month)/.exec(t);
+  if (!fast) return false;
+  const count = { a: 1, an: 1, one: 1, two: 2, three: 3 }[fast[2]!] ?? Number(fast[2]);
+  return Number(fast[1]) / (count * { day: 1 / 7, week: 1, month: 4.3 }[fast[3] as 'day' | 'week' | 'month']) > 1;
+}
 
 /** What a message is about. Safety is checked first, whatever else the message says. */
 export function topicOf(text: string, library: Library = STANDARD): Topic {
   const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
   const is = (r: RegExp) => r.test(t);
-  if (is(/chest (pain|hurt|tight|pressure)|(pain|tight|pressure)\w* (in|on) (my )?chest|chest is (hurting|tight)|cant breathe|cannot breathe|hard to breathe|faint(ed|ing)|passed out|numb(ness)? (in|on)|heart attack|stroke\b|seene me(in)? dard/)) return 'emergency';
-  if (is(/kill myself|suicid|end my life|want to die|hurt(ing)? myself|harm(ing)? myself|self.?harm|(stop|stopped|not) eating (for|anything|at all)|starv(e|ing) myself|throw(ing)? up (my )?(food|after)|make myself (sick|vomit)/)) return 'support';
-  if (is(/\b(pain|painful|hurts?|hurting|aches?|aching|injur\w*|swollen|sprain\w*|sore|soreness|dard)\b/)) return 'pain';
+  if (SUPPORT.some(is)) return 'support';
+  if (EMERGENCY.some(is)) return 'emergency';
+  if (PAIN.some(is)) return 'pain';
+  if (ILL.some(is)) return 'ill';
+  if (isCrash(t)) return 'crash';
   if (is(/\b(when|what time|kab)\b.*\b(sleep|bed)\b|\bbed ?time\b/)) return 'bedtime';
   if (is(/\b(\d+|ten|five|fifteen|twenty)\s*-?\s*(mins?|minutes?)\b|\b(no|not much|short on|less|little) time\b|\bbusy\b|\bin a hurry\b/)) return 'time';
   if (is(/\b(sleep|slept|tired|exhausted|sleepy|insomnia|rested|neend|thak\w*|nap)\b/)) return 'sleep';
   if (is(/\bprotein\b/)) return 'protein';
   if (is(/\b(water|drink|hydrat\w*|thirsty|pani|paani)\b/)) return 'water';
   if (is(/\b(eat|eating|food|foods|meal|meals|breakfast|lunch|dinner|snack|snacks|hungry|calorie\w*|kcal|diet|recipe|cook|khana|khau|khaun)\b/)) return 'food';
-  if (is(/\b(weight|weigh|bmi|lose fat|kilos?)\b/)) return 'weight';
+  if (is(/\b(weight|weigh|bmi|lose (fat|\d+)|kilos?)\b/)) return 'weight';
   if (is(/\b(record|records|best|pr|prs|personal best|progress|level|levels|improv\w*)\b/)) return 'record';
   if (is(/\b(neglect\w*|forgot(ten)?|skipped|left out|long time|(have ?nt|have not|didnt) (train|do|practi[sc]e)\w*)\b/)) return 'waiting';
   if (is(/\b(week|weekly|schedule|routine)\b/)) return 'week';
@@ -83,7 +120,7 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
 }
 
 /** Messages with a fixed safe answer. They never go to the AI. */
-const PRIVATE: readonly Topic[] = ['emergency', 'support', 'pain'];
+const PRIVATE: readonly Topic[] = ['emergency', 'support', 'pain', 'ill', 'crash'];
 export const staysPrivate = (text: string, library: Library = STANDARD) => PRIVATE.includes(topicOf(text, library));
 
 /** The last messages the AI may read: without private ones, without greetings (the answer has your name in it), and without the answers to them. */
@@ -116,11 +153,16 @@ export function reply(text: string, h: History, now: Date): ChatReply {
     case 'pain': {
       const part = PARTS.find(([r]) => r.test(text.toLowerCase()))?.[1];
       if (/\bsore(ness)?\b/i.test(text) && !/\b(pain|hurts?|injur|swollen|sharp|dard)/i.test(text)) {
-        return say('Sore muscles a day or two after training are normal. Move lightly, drink, eat enough and sleep. If it’s sharp, in a joint, or lasts more than a few days, that’s pain and not soreness.', { kind: 'workout', id: 'desk' }, 'worried', 'think');
+        return say('Sore muscles a day or two after training are normal. Move lightly, drink, eat enough and sleep. If it’s sharp, in a joint, or lasts more than a few days, that’s pain and not soreness. Then rest it and see a doctor.', { kind: 'workout', id: 'desk' }, 'worried', 'think');
       }
       if (part && profile.pain_areas.includes(part)) return say(`Your ${part} is marked as painful, so I leave out everything that loads it. If it gets worse, swells, or lasts more than two weeks, see a doctor or physiotherapist.`, { kind: 'today' }, 'worried', 'think');
       return say(`Don’t train through pain. ${part ? `Mark your ${part} in your profile and I’ll leave out everything that loads it.` : 'Mark where it hurts in your profile and I’ll leave out everything that loads it.'} If it’s strong, swollen, or doesn’t get better in a few days, see a doctor or physiotherapist.`, { kind: 'profile' }, 'worried', 'think');
     }
+
+    case 'ill':
+      return say('I’m not a doctor, so please ask one before you train with an illness, a pregnancy, an operation or medicine. With a fever or an infection, rest until you’ve felt well again for a day or two. If a doctor limits your exercise, say so in your profile under Pain and health. Then I only plan light work.', { kind: 'profile' }, 'worried', 'sit');
+    case 'crash':
+      return say('I won’t plan that. Eating very little or losing weight that fast costs you muscle and energy, and it can make you ill. Eat regular meals and go slowly. A doctor or dietitian can help you find a safe pace. If food worries you a lot, you can call Tele-MANAS on 14416, free, day and night.', null, 'worried', 'sit');
 
     case 'time': {
       const minutes = minutesIn(text);
@@ -144,7 +186,7 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const level = readiness(night);
       const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
       const feel = `You slept ${sayLength(length)}, about ${cyclesOf(length)} sleep cycles, and it felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.`;
-      const next = level === 'light' ? 'Today should be light: one set less for each exercise. Go to bed earlier tonight.' : level === 'strong' ? 'That’s a good night. Today is a good day to go for a record.' : 'That’s fine for a normal session.';
+      const next = level === 'light' ? 'Today should be light: one set less for each exercise. Go to bed earlier tonight.' : level === 'strong' ? (profile.medical_flag ? 'That’s a good night.' : 'That’s a good night. Today is a good day to go for a record.') : 'That’s fine for a normal session.';
       const average = week.nights.length >= 3 ? ` Your average this week is ${sayLength(week.average!)}.` : '';
       return say(`${feel} ${next}${average}`, { kind: 'sleep' }, level === 'light' ? 'sleepy' : 'happy', level === 'light' ? 'sit' : 'reach');
     }
@@ -163,9 +205,10 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       const advice = decide(h);
       if (/\b(before|pre)\b/i.test(text)) return say('About an hour before training, eat something small with quick energy. Keep it low in fat so it sits well.', { kind: 'food', ids: trainingFood(profile, today, 'before').map((x) => x.id) }, 'happy', 'eat');
       if (/\b(after|post)\b/i.test(text)) return say('After training, eat protein with some carbs in the next couple of hours. These fit your diet:', { kind: 'food', ids: trainingFood(profile, today, 'after').map((x) => x.id) }, 'happy', 'eat');
-      const ideas = mealIdeas(profile, target, today);
+      const ideas = mealIdeas(profile, target, today, 0, mealsOn(h.meals, today));
       const left = target ? target.kcal - eaten.kcal : null;
       const so = left === null ? '' : left > 0 ? `You have about ${left} kcal left today. ` : 'You’ve reached your energy for today, so eat only if you’re hungry. ';
+      if (!ideas.ideas.length) return say(`${so}${left !== null && left <= 0 ? '' : ideas.note ?? ''}`.trim(), null, 'happy', 'eat');
       return say(`${so}Here are ideas for today that fit your diet${profile.food_budget_inr ? ` and cost about ₹${ideas.price}, within your ₹${profile.food_budget_inr}` : ''}.${advice.kind === 'train' ? ' You train today, so don’t skip the carbs.' : ''}`, { kind: 'food', ids: ideas.ideas.map((i) => i.food.id) }, 'happy', 'eat');
     }
 
@@ -275,17 +318,29 @@ export function coachFacts(h: History): string[] {
     ...(week.average ? [`Average sleep this week: ${sayLength(week.average)}.`] : []),
     `Bedtime idea: ${sayTime(bedtimeFor(profile.wake_time, profile.sleep_goal_min))} for waking up at ${sayTime(profile.wake_time)}.`,
     `Eaten today: ${eaten.kcal} kcal, ${Math.round(eaten.protein)} g protein.${target ? ` Target: ${target.kcal} kcal, ${target.protein} g protein.` : ''}`,
-    `Food ideas today: ${mealIdeas(profile, target, today).ideas.map((i) => { const x = FOOD_BY_ID.get(i.food.id)!; return `${x.name} (${x.kcal} kcal, ${Math.round(x.protein)} g protein, ${x.price} rupees)`; }).join('; ')}.`,
+    `Food ideas today: ${mealIdeas(profile, target, today, 0, mealsOn(h.meals, today)).ideas.map((i) => { const x = FOOD_BY_ID.get(i.food.id)!; return `${x.name} (${x.kcal} kcal, ${Math.round(x.protein)} g protein, ${x.price} rupees)`; }).join('; ')}.`,
     `Water today: ${h.water.find((w) => w.day === today)?.ml ?? 0} of ${profile.water_target_ml} ml.`,
   ];
 }
 
 const numbers = (text: string) => (text.replace(/(\d),(\d{3})\b/g, '$1$2').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
 
-/** True when every number in an AI answer is in the facts or in the question. */
+/** True when every number in an AI answer is in the facts or in the question. Energy, the date and the food budget need more care. */
 export function numbersAreKnown(answer: string, facts: readonly string[], question: string): boolean {
-  const known = new Set([...numbers(facts.join('\n')), ...numbers(question), 112, 14416]);
+  const mine = facts.filter((f) => !f.startsWith('Today is ')).map((f) => f.replace(/ Food budget: .*$/, ''));
+  const budget = numbers(facts.map((f) => / Food budget: (\d+)/.exec(f)?.[1] ?? '').join(' '));
+  const known = new Set([...numbers(mine.join('\n')), ...numbers(question), 112, 14416]);
   // Numbering a list is fine.
-  const text = answer.replace(/^\s*\d[.)]\s/gm, '');
+  const text = answer.replace(/^\s*\d[.)]\s/gm, '').replace(/(\d),(\d{3})\b/g, '$1$2').replace(/(?:₹|rs\.?) ?(\d+)|(\d+) ?rupees/gi, (all, a?: string, b?: string) => (budget.includes(Number(a ?? b)) ? '' : all));
+  if (/\b(hundred|thousand)\b/i.test(text)) return false;
+  const energy = new Set(numbers((mine.join('\n').match(/\d+(?:\.\d+)? ?k?cal/gi) ?? []).join(' ')));
+  if (numbers((text.match(/\d+(?:\.\d+)? ?(?:k?cals?|k?calories)\b/gi) ?? []).join(' ')).some((n) => !energy.has(n))) return false;
   return numbers(text).every((n) => known.has(n));
+}
+
+/** True when an AI answer names no exercise that works something painful, or that is too hard with a health condition. */
+export function exercisesAreSafe(answer: string, h: History): boolean {
+  const flat = squash(answer);
+  const sore = sorePlaces(h);
+  return !h.library.all.some((e) => e.title.length > 4 && flat.includes(squash(e.title)) && (sore.why(e) || tooHard(e, h.profile)));
 }

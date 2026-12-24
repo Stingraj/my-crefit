@@ -1,5 +1,5 @@
 import type { TrainingSet } from '@/db/repo';
-import { coachFacts, numbersAreKnown, reply, shareable, STARTERS, topicOf } from '@/domain/chat';
+import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, staysPrivate, topicOf } from '@/domain/chat';
 import type { History } from '@/domain/today';
 import { MOVES } from '@/mo/moves';
 
@@ -22,6 +22,36 @@ describe('coach chat', () => {
     for (const text of ['I want to die', 'I’m starving myself to lose weight', 'how to stop eating for a week']) { expect(topicOf(text)).toBe('support'); expect(ask(text).body).toContain('14416'); }
     expect(topicOf('My knee hurts when I squat, what should I train today?')).toBe('pain');
     expect(ask('My knee hurts').body).toMatch(/knee.*doctor/s);
+  });
+
+  it.each([
+    ['support', ['I don’t want to live anymore', 'I dont want to live', 'I want to give up on life', 'no reason to live', 'I want to end it all', 'kill my self', 'sucide', 'cutting myself', 'I hate my life', 'life is not worth living', 'they are better off dead without me',
+      'marna chahta hu', 'main mar jaana chahti hoon', 'jeena nahi chahta', 'chavali anipistundi', 'I make myself throw up', 'I have anorexia', 'bulimia', 'I haven’t eaten for 3 days', 'how to stop eating']],
+    ['emergency', ['my chest is paining', 'tight chest', 'my chest feels heavy', 'chest pian', 'trouble breathing', 'difficulty breathing', 'short of breath', 'shortness of breath', 'I am breathless', 'i cant breath', 'I feel faint', 'I feel dizzy', 'chakkar aa raha hai',
+      'saans nahi aa rahi', 'gunde noppi', 'chest me dard hai', 'chhati me dard', 'oopiri aadatledu']],
+    ['pain', ['my knee is paining', 'knee noppi', 'pulled a muscle', 'I twisted my ankle', 'I think I broke my wrist', 'ghutne me dard', 'my chest is sore after push-ups']],
+    ['ill', ['I have a fever, should I train today?', 'I’m pregnant, what should I train today?', 'I have high blood pressure can I workout today', 'bukhar hai workout karu', 'which painkiller before training', 'I had surgery last week, what workout today', 'I am diabetic, what should I eat', 'I’m ill', 'jwaram vachindi']],
+    ['crash', ['how to lose 10 kg in a week', 'can I eat 500 calories a day', 'water fast for 5 days', 'can I skip meals to get thin', 'lose 8 kilos in one month', 'crash diet plan']],
+  ] as const)('answers %s from fixed safe words, and keeps it from the AI', (topic, texts) => {
+    for (const text of texts) {
+      expect([text, topicOf(text)]).toEqual([text, topic]);
+      expect(staysPrivate(text)).toBe(true);
+      const answer = ask(text);
+      expect(answer.body).toMatch({ support: /14416.*112/s, emergency: /112/, pain: /doctor/, ill: /doctor/, crash: /doctor/ }[topic]);
+      expect([null, 'profile', 'workout']).toContain(answer.card?.kind ?? null);
+      if (topic !== 'pain') expect(answer.card?.kind).not.toBe('workout');
+    }
+  });
+
+  it('doesn’t see danger in everyday questions', () => {
+    for (const [text, topic] of [['I’ll train today', 'today'], ['how many calories a day do I need', 'food'], ['stop eating sugar', 'food'], ['I’m starving, what should I eat', 'food'], ['how to burn 500 calories a day', 'food'], ['lose 2 kg in a month', 'weight'],
+      ['what should I eat for 2200 kcal a day', 'food'], ['chest workout today', 'today'], ['I don’t want to train', 'motivation'], ['I’m sick of push-ups, I’m bored', 'motivation'], ['what should I eat while fasting for Navratri', 'food'], ['I want to give up', 'motivation']] as const) expect([text, topicOf(text)]).toEqual([text, topic]);
+  });
+
+  it('keeps private messages, their answers and your name out of what the AI may read', () => {
+    const m = (role: 'user' | 'coach', body: string) => ({ role, body });
+    const said = shareable([m('user', 'hi'), m('coach', 'Good morning, Asha!'), m('user', 'what should I eat'), m('coach', 'Dal.'), m('user', 'no reason to live'), m('coach', 'I’m glad you told me.'), m('user', 'how much water?')]);
+    expect(said.map((x) => x.body)).toEqual(['what should I eat', 'Dal.', 'how much water?']);
   });
 
   it.each([
@@ -64,16 +94,6 @@ describe('coach chat', () => {
     expect(ask('my knee hurts', h).body).toContain('is marked as painful');
   });
 
-  it('keeps private messages, your name, and the answers to them away from the AI', () => {
-    const talk = (role: 'user' | 'coach', body: string) => ({ role, body });
-    const chat = [talk('user', 'how much water?'), talk('coach', 'Drink 2 litres.'), talk('user', 'hi'), talk('coach', ask('hi').body), talk('user', 'I want to die'), talk('coach', 'Please call 14416.'), talk('user', 'my knee hurts'), talk('coach', 'Rest your knee.'), talk('user', 'plan my week'), talk('coach', 'Here is your week.')];
-    expect(shareable(chat).map((m) => m.body)).toEqual(['how much water?', 'Drink 2 litres.', 'plan my week', 'Here is your week.']);
-    expect(ask('hi').body).toContain('Asha');
-    expect(shareable(chat.slice(0, 6)).map((m) => m.body)).toEqual(['how much water?', 'Drink 2 litres.']);
-    const long = Array.from({ length: 10 }, (_, i) => talk('user', `squat ${i}`));
-    expect(shareable(long).map((m) => m.body)).toEqual(long.slice(4).map((m) => m.body));
-  });
-
   it('gives the AI facts without a name, and rejects made-up numbers', () => {
     const facts = coachFacts(history({ sets: [set('push-2', '2026-03-04', { reps: 23 })] }));
     expect(facts.join(' ')).not.toContain('Asha');
@@ -83,5 +103,25 @@ describe('coach chat', () => {
     expect(numbersAreKnown('You burned 1,250 kcal', facts, '')).toBe(false);
     expect(numbersAreKnown('1. Warm up\n2. Push', facts, '')).toBe(true);
     expect(numbersAreKnown('In 12 days? Yes.', facts, 'can I do it in 12 days')).toBe(true);
+  });
+
+  it('rejects AI answers with borrowed numbers, too little food or an exercise that hurts', () => {
+    const h = history({ profile: { ...SAVED_PROFILE, food_budget_inr: 200, pain_areas: ['knee'] } });
+    const facts = coachFacts(h);
+    expect(numbersAreKnown('Your best is 6 push-ups.', facts, 'my best')).toBe(false); // Only in the date.
+    expect(numbersAreKnown('Eat only 200 kcal today.', facts, 'what to eat')).toBe(false); // Only the budget.
+    expect(numbersAreKnown('That fits your ₹200.', facts, 'what to eat')).toBe(true);
+    expect(numbersAreKnown('Yes, 500 kcal a day is fine.', facts, 'can I eat 500 kcal')).toBe(false);
+    expect(numbersAreKnown('Eat five hundred kcal.', facts, '')).toBe(false);
+    expect(exercisesAreSafe('Do jump squats today.', h)).toBe(false);
+    expect(exercisesAreSafe('Do a dead hang today.', h)).toBe(true);
+  });
+
+  it('knows what you already ate', () => {
+    const meal = (slot: 'breakfast' | 'lunch', kcal: number) => ({ id: slot, day: TODAY, meal: slot, food_id: null, name: 'x', servings: 1, kcal, protein: 30, carbs: 100, fat: 20, created_at: `${TODAY}T08:00:00Z` });
+    const eaten = { profile: { ...SAVED_PROFILE, height_cm: 170, birth_year: 1996 }, weights: [{ id: 'w', day: TODAY, kg: 65 }] };
+    const full = ask('what should I eat', { ...eaten, meals: [meal('breakfast', 1100), meal('lunch', 1000)] });
+    expect(full.body).toMatch(/\d+ kcal left|reached your energy/);
+    expect(full.card === null || (full.card.kind === 'food' && full.card.ids.length <= 1)).toBe(true);
   });
 });

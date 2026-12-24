@@ -5,7 +5,9 @@ import { useSetting } from '@/db/settings';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Screen, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
+import { removeExport } from '@/lib/export';
 import { useOutings } from '@/lib/outings';
+import { clearMapCache } from '@/map/cache';
 
 /** What happens with someone's location, and the switches for it. */
 export default function LocationScreen() {
@@ -14,7 +16,11 @@ export default function LocationScreen() {
   const { data } = useOutings();
   const count = Object.keys(data?.shapes ?? {}).length;
   const remove = async () => {
-    if (await confirm(`Delete ${count === 1 ? 'your saved route' : `all ${count} saved routes`}?`, 'The lines on the map are deleted for good. Your distances, times and records stay.', 'Delete')) await (await getRepo()).deleteRoutes();
+    if (await confirm(`Delete ${count === 1 ? 'your saved route' : `all ${count} saved routes`}?`, 'The lines on the map are deleted for good. Your distances, times and records stay.', 'Delete')) {
+      await (await getRepo()).deleteRoutes();
+      removeExport(); // An export holds the routes too.
+      await clearMapCache().catch(() => undefined);
+    }
   };
   return (
     <Screen onBack={goBack} title="Location and routes">

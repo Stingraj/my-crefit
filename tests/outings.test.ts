@@ -1,5 +1,6 @@
 import { buildLibrary } from '@/content/library';
 import type { Repo } from '@/db/repo';
+import { formatAmount } from '@/domain/evidence';
 import { comparison, newRecords, outdoorRecords, tripsOf, tripText } from '@/domain/outings';
 import { sessionMinutes } from '@/domain/today';
 import type { Fix } from '@/domain/track';
@@ -116,7 +117,7 @@ describe('recording', () => {
     const guided = await phone.repo.startSession('Running and core', [{ step_id: 'engine-2', sets: 1, amount: 5000, rest: 0 }, { step_id: 'core-1', sets: 3, amount: 30, rest: 60 }]);
     await phone.repo.startTrack('run', 'engine-2', guided);
     await move(phone, 1700, 3);
-    expect(await phone.repo.finishTrack('5 km without stopping', true)).toBe(guided);
+    expect(await phone.repo.finishTrack('5 km run', true)).toBe(guided);
     expect((await phone.repo.session(guided))!.finished_at).toBeNull(); // The rest of the plan is still to do.
     expect(await phone.repo.sets(guided)).toMatchObject([{ step_id: 'engine-2', seconds: 1700 }]);
     // A guided session that was deleted meanwhile must not swallow the run.
@@ -124,7 +125,7 @@ describe('recording', () => {
     await phone.repo.startTrack('run', 'engine-2', other);
     await phone.repo.deleteSession(other);
     await move(phone, 120, 3);
-    const own = await phone.repo.finishTrack('5 km without stopping', true);
+    const own = await phone.repo.finishTrack('5 km run', true);
     expect(own).not.toBe(other);
     expect((await phone.repo.session(own))!.finished_at).not.toBeNull();
   });
@@ -191,7 +192,8 @@ describe('comparing runs', () => {
     await phone.repo.saveSession(id, { title: session.title, day: session.day, minutes: 28, sets: [{ ...EMPTY_SET, id: set!.id, step_id: 'run-easy', metres: 4000, seconds: 1700 }] });
     const trips = tripsOf('run', await all(phone.repo));
     expect(trips[0]).toMatchObject({ metres: 4000 });
-    expect(trips[0]!.outing).toBeUndefined();
+    expect(trips[0]!.outings).toEqual([]);
+    expect(trips[0]!.recordings).toEqual([set!.id]);
     expect(outdoorRecords('run', trips).map((r) => [r.title, r.value])).toEqual([['Longest run', '4 km']]);
   });
 
@@ -201,5 +203,55 @@ describe('comparing runs', () => {
     const trips = tripsOf('run', await all(repo));
     expect(outdoorRecords('run', trips)).toMatchObject([{ title: 'Longest run', value: '6 km' }]);
     expect(tripText('run', trips[0]!)).toBe('6 km, 30:00, 5:00 per km');
+  });
+
+  it('keeps everything from two recordings in one session', async () => {
+    const phone = await openTestDb();
+    phone.clock.now = new Date('2026-03-04T06:00:00');
+    const guided = await phone.repo.startSession('Run and skate', [{ step_id: 'run-easy', sets: 1, amount: 3000, rest: 0 }]);
+    for (const [kind, step, seconds, speed] of [['run', 'run-easy', 400, 4], ['run', 'run-easy', 1000, 3], ['skate', 'sk8-cruise', 300, 6]] as const) {
+      await phone.repo.startTrack(kind, step, guided);
+      await move(phone, seconds, speed);
+      await phone.repo.finishTrack('Run', true);
+      phone.clock.now = new Date(phone.clock.now.getTime() + 60_000);
+    }
+    await phone.repo.finishSession(guided, null);
+    const saved = await all(phone.repo);
+    const [run_] = tripsOf('run', saved), [skate] = tripsOf('skate', saved);
+    expect(run_!.outings).toHaveLength(2);
+    expect(run_!.recordings).toHaveLength(2);
+    expect(skate!.recordings).toHaveLength(1);
+    expect(run_!.recordings).not.toContain(skate!.recordings[0]);
+    const fastest = outdoorRecords('run', [run_!]).find((r) => r.title === 'Fastest 1 km')!.value;
+    expect(fastest).toMatch(/^4:1/); // From the first run, not from the newest.
+    expect(outdoorRecords('skate', [skate!]).map((r) => r.title)).toContain('Top speed');
+  });
+
+  it('works out the pace only from sets with a distance and a time', async () => {
+    const { repo } = await openTestDb();
+    await repo.saveSession(null, { title: 'Two runs', day: '2026-03-01', minutes: 60, sets: [{ ...EMPTY_SET, step_id: 'run-easy', metres: 5000, seconds: 1500 }, { ...EMPTY_SET, step_id: 'run-easy', metres: 5000 }, { ...EMPTY_SET, step_id: 'engine-1', seconds: 1200 }] });
+    const [trip] = tripsOf('run', await all(repo));
+    expect(trip!.pace).toBe(300);
+    expect(tripText('run', trip!)).toBe('10 km, 45:00, 5:00 per km');
+  });
+
+  it('never rounds a distance up to a goal that was not reached', () => {
+    expect(formatAmount({ measure: 'distance' }, 4996)).toBe('4.99 km');
+    expect(formatAmount({ measure: 'distance' }, 21096)).toBe('21.09 km');
+    expect(formatAmount({ measure: 'distance' }, 1160)).toBe('1.16 km');
+  });
+
+  it('uses positions in the order they were taken, not in the order they arrived', async () => {
+    const phone = await openTestDb();
+    phone.clock.now = new Date('2026-03-04T06:00:00');
+    await phone.repo.startTrack('run', 'run-easy');
+    const start = phone.clock.now.getTime();
+    const fix = (i: number): Fix => ({ at: start + i * 1000, latitude: 17.385 + i * 3 * METRE, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 });
+    const part = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => fix(from + i));
+    phone.clock.now = new Date(start + 600_000);
+    for (const [from, to] of [[0, 200], [400, 600], [200, 400]] as const) await phone.repo.addFixes(part(from, to));
+    const [set] = await phone.repo.sets(await phone.repo.finishTrack('Run', true));
+    expect(set!.metres).toBeGreaterThan(1780);
+    expect((await phone.repo.outings())[0]!.lost_seconds).toBe(0);
   });
 });

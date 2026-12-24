@@ -1,4 +1,4 @@
-import { fitsDiet, FOODS, type Food } from '@/content/foods';
+import { fitsDiet, FOOD_BY_ID, FOODS, type Food } from '@/content/foods';
 import type { Meal, MealSlot, Profile, Weight } from '@/db/repo';
 
 import { fromDay, type Day } from './dates';
@@ -30,7 +30,8 @@ export function missingForTarget(profile: Profile, kg: number | null): string[] 
 /**
  * Energy and nutrients for one day, or null while something is missing.
  * Rest energy: Mifflin-St Jeor. Activity: from the training days you planned.
- * Never below rest energy, and no weight-loss target under 18.
+ * Losing weight is only planned for grown-ups up to 70 without a health condition and with weight to spare,
+ * and never below rest energy or what is commonly seen as the least for a day without a doctor.
  */
 export function targetOf(profile: Profile, kg: number | null, today: Day): Target | null {
   const { height_cm: cm, birth_year: year } = profile;
@@ -44,9 +45,14 @@ export function targetOf(profile: Profile, kg: number | null, today: Day): Targe
   let note: string | null = null;
   let goal = profile.food_goal;
   if (goal === 'lose' && age < 18) { goal = 'maintain'; note = 'You’re still growing, so I don’t plan weight loss before 18. This target keeps you where you are.'; }
-  else if (goal === 'lose' && healthy < 18.5) { goal = 'maintain'; note = 'Your weight is already low for your height, so this target keeps you where you are.'; }
+  else if (goal === 'lose' && profile.medical_flag) { goal = 'maintain'; note = 'With a health condition I don’t plan weight loss. Ask your doctor what is right for you. This target keeps you where you are.'; }
+  else if (goal === 'lose' && age >= 70) { goal = 'maintain'; note = 'From 70 on, losing weight also costs muscle you need, so I don’t plan it. Ask your doctor first. This target keeps you where you are.'; }
+  else if (goal === 'lose' && healthy < 20) { goal = 'maintain'; note = 'Your weight is already low for your height, so this target keeps you where you are.'; }
   let kcal = uses * (goal === 'lose' ? 0.85 : goal === 'gain' ? 1.1 : 1);
   if (kcal < rest) { kcal = rest; note = 'I don’t go below what your body needs at rest.'; }
+  const least = Math.min(uses, profile.sex === 'female' ? 1200 : 1500);
+  if (goal === 'lose' && kcal < least) { kcal = least; note = 'Eating less than this isn’t safe without a doctor, so losing weight goes slower.'; }
+  if (kcal < 1200) note = 'This estimate is low because of your height, weight and age. Ask a doctor or dietitian whether it’s enough for you.';
   kcal = Math.round(kcal / 10) * 10;
   // Protein by body weight, but not for weight above a healthy range. Less with a health condition, until a doctor says otherwise.
   const protein = Math.round(Math.min(kg, 25 * (cm / 100) ** 2) * (profile.medical_flag ? 0.9 : 1.6));
@@ -82,23 +88,34 @@ function luck(text: string): number {
 export type MealIdea = { slot: MealSlot; food: Food };
 export type DayIdeas = { ideas: MealIdea[]; price: number; total: Nutrients; /** What the ideas don't reach. */ note: string | null };
 
+const PROTEIN: Record<Profile['diet'], string> = { vegan: 'Dal, soya, chana or peanuts', vegetarian: 'Dal, paneer, soya or curd', eggs: 'Eggs, dal, soya or curd', non_vegetarian: 'Eggs, chicken, fish or dal' };
+
 /**
- * Four ideas for one day. They fit your diet and never cost more than your food budget.
- * `turn` gives another set when you ask for more.
+ * Ideas for the meals you haven't logged yet. They fit your diet, what is left of your energy target,
+ * and what is left of your food budget. `turn` gives another set when you ask for more.
  */
-export function mealIdeas(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, target: Pick<Nutrients, 'kcal' | 'protein'> | null, day: Day, turn = 0): DayIdeas {
-  const budget = profile.food_budget_inr ?? Infinity;
-  const aim = target ?? { kcal: 1900, protein: 65 };
-  const order: MealSlot[] = ['lunch', 'dinner', 'breakfast', 'snack'];
-  const pool = (slot: MealSlot) => FOODS.filter((x) => fitsDiet(x, profile.diet) && x.slots.includes(slot) && x.price <= budget && !['masala-chai', 'biscuits', 'samosa', 'vada-pav'].includes(x.id))
+export function mealIdeas(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, target: Pick<Nutrients, 'kcal' | 'protein'> | null, day: Day, turn = 0, logged: readonly Meal[] = []): DayIdeas {
+  const none = (note: string): DayIdeas => ({ ideas: [], price: 0, total: addUp([]), note });
+  const free = (['lunch', 'dinner', 'breakfast', 'snack'] as MealSlot[]).filter((slot) => !logged.some((m) => m.meal === slot));
+  const eaten = addUp(logged);
+  const spent = logged.reduce((n, m) => n + (m.food_id ? FOOD_BY_ID.get(m.food_id)?.price ?? 0 : 0) * m.servings, 0);
+  const budget = profile.food_budget_inr === null ? Infinity : Math.max(0, Math.round(profile.food_budget_inr - spent));
+  const aim = target ? { kcal: target.kcal - eaten.kcal, protein: Math.max(1, target.protein - eaten.protein) } : { kcal: 475 * free.length, protein: 16 * free.length };
+  if (logged.length && target && aim.kcal < 150) return none('You’ve reached your energy for today. If you’re still hungry, eat something small.');
+  if (!free.length) return none('You’ve logged all your meals for today.');
+  const fits = (x: Food) => !logged.length || !target || x.kcal <= aim.kcal * 1.15;
+  const pool = (slot: MealSlot) => FOODS.filter((x) => fitsDiet(x, profile.diet) && x.slots.includes(slot) && x.price <= budget && fits(x) && !['masala-chai', 'biscuits', 'samosa', 'vada-pav'].includes(x.id))
     .map((food) => ({ food, luck: luck(`${day}/${turn}/${slot}/${food.id}`) }))
     // Protein for the money comes first when money is tight.
     .sort((a, b) => (b.luck + b.food.protein / 40 - b.food.price / Math.max(60, budget)) - (a.luck + a.food.protein / 40 - a.food.price / Math.max(60, budget)))
     .slice(0, 10);
+  const order = logged.length ? free.filter((slot) => pool(slot).length) : free;
   const pools = order.map(pool);
+  // A little energy left is one snack, not three tiny meals.
+  const most = logged.length && target ? Math.max(1, Math.min(order.length, Math.round(aim.kcal / 300))) : order.length;
 
   // With very little money it is better to have two real meals than four that don't fit.
-  for (let count = 4; count > 0; count--) {
+  for (let count = most; count > 0; count--) {
     let best: { foods: Food[]; score: number } | null = null;
     const walk = (i: number, foods: Food[], price: number, kcal: number, protein: number, chance: number) => {
       if (price > budget) return;
@@ -112,16 +129,16 @@ export function mealIdeas(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, ta
     walk(0, [], 0, 0, 0, 0);
     const found = best as { foods: Food[]; score: number } | null;
     if (!found) continue;
-    const ideas = SLOTS.flatMap(({ value }) => { const i = order.indexOf(value); return i < count ? [{ slot: value, food: found.foods[i]! }] : []; });
+    const ideas = SLOTS.flatMap(({ value }) => { const i = order.indexOf(value); return i >= 0 && i < count ? [{ slot: value, food: found.foods[i]! }] : []; });
     const total = addUp(found.foods);
     const price = found.foods.reduce((n, x) => n + x.price, 0);
-    const short = target ? Math.round(target.protein - total.protein) : 0;
-    const note = count < 4 ? `₹${budget} doesn’t cover four meals from my list, so I left some out.`
-      : target && total.kcal < target.kcal * 0.85 ? 'That’s less than your energy target, so take bigger portions or add a snack.'
-      : short > 10 ? `These are about ${short} g short on protein. Dal, eggs, soya or curd on the side would help.` : null;
+    const short = target ? Math.round(aim.protein - total.protein) : 0;
+    const note = count < most ? `₹${budget} doesn’t cover ${most === 4 ? 'four' : most} meals from my list, so I left some out.`
+      : target && total.kcal < aim.kcal * 0.85 ? 'That’s less than your energy target, so take bigger portions or add a snack.'
+      : short > 10 ? `These are about ${short} g short on protein. ${PROTEIN[profile.diet]} on the side would help.` : null;
     return { ideas, price, total, note };
   }
-  return { ideas: [], price: 0, total: addUp([]), note: `I found nothing in my list for ₹${budget} a day. Roasted chana, peanuts and bananas give the most for little money.` };
+  return none(logged.length ? 'I have nothing in my list that fits what is left of your energy and budget today.' : `I found nothing in my list for ₹${budget} a day. Roasted chana, peanuts and bananas give the most for little money.`);
 }
 
 /** Food around a workout: quick energy before, protein after. */

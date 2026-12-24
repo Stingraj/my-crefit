@@ -1,7 +1,7 @@
 /** Opening the app again in the middle of a run: when it goes on, and when it counts as interrupted. */
 import type { Repo } from '@/db/repo';
 import type { Fix } from '@/domain/track';
-import { checkRecording, finishRecording, pauseRecording, resumeRecording, startRecording } from '@/lib/recording';
+import type * as Recording from '@/lib/recording';
 
 import { openTestDb } from './support/db';
 
@@ -15,6 +15,13 @@ jest.mock('@/device/tracking', () => ({
   isMeasuring: async () => mockPhone.measuring,
 }));
 
+let app: typeof Recording;
+/** The phone closed the app and it opens again. Everything in memory is gone. */
+const restart = () => { jest.resetModules(); app = jest.requireActual<typeof Recording>('@/lib/recording'); };
+const startRecording: typeof Recording.startRecording = (...a) => app.startRecording(...a);
+const [pauseRecording, resumeRecording, checkRecording] = [() => app.pauseRecording(), () => app.resumeRecording(), () => app.checkRecording()];
+const finishRecording = (title: string) => app.finishRecording(title);
+
 const MINUTE = 60_000;
 const START = Date.parse('2026-03-04T06:00:00Z');
 let test: Awaited<ReturnType<typeof openTestDb>>;
@@ -25,6 +32,7 @@ const fixes = (from: number, seconds: number): Fix[] => Array.from({ length: sec
 const open = async () => { const done = checkRecording(); await jest.advanceTimersByTimeAsync(6000); await done; };
 
 beforeEach(async () => {
+  restart();
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
   test = await openTestDb();
   Object.assign(mockPhone, { repo: test.repo, measuring: false, fail: false, onBegin: null });
@@ -46,6 +54,7 @@ describe('opening the app during a run', () => {
     await startRecording('run', 'run-easy', null);
     await test.repo.addFixes(fixes(START, 60));
     at(START + 20 * MINUTE);
+    restart();
     mockPhone.onBegin = async () => { await test.repo.addFixes(fixes(START + 18 * MINUTE, 120)); };
     await open();
     expect(await test.repo.track()).toMatchObject({ stopped_at: null, legs: [{ ended_at: null }] });
@@ -54,12 +63,26 @@ describe('opening the app during a run', () => {
   it('counts as interrupted when the phone had stopped the app, and drops what the new start measured', async () => {
     await startRecording('run', 'run-easy', null);
     await test.repo.addFixes(fixes(START, 60));
+    restart();
     at(START + 180 * MINUTE); // Home again, three hours later. The system still thinks it is measuring.
     mockPhone.onBegin = async () => { await test.repo.addFixes([...fixes(START + 179 * MINUTE, 1), ...fixes(START + 180 * MINUTE, 4)]); };
     await open();
     expect(await test.repo.track()).toMatchObject({ stopped_at: START + 59_000, legs: [{ ended_at: START + 59_000 }] });
     expect(await test.db.all('SELECT * FROM track_points')).toHaveLength(60);
     expect(mockPhone.measuring).toBe(false);
+  });
+
+  it('doesn’t claim that the app was closed when only the signal was gone', async () => {
+    await startRecording('run', 'run-easy', null);
+    await test.repo.addFixes(fixes(START, 60));
+    at(START + 14 * MINUTE);
+    await open();
+    expect(await test.repo.track()).toMatchObject({ stopped_at: null, legs: [{ ended_at: null }] });
+    await test.repo.addFixes(fixes(START + 14 * MINUTE, 60));
+    at(START + 15 * MINUTE);
+    const [set] = await test.repo.sets(await finishRecording('Run'));
+    expect(set!.seconds).toBe(900);
+    expect((await test.repo.outings())[0]!.lost_seconds).toBeGreaterThan(700);
   });
 
   it('counts as interrupted when nothing measures any more', async () => {

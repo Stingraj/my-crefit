@@ -2,10 +2,9 @@ import { kindOf, type Exercise, type Kind, type Library } from '@/content/librar
 import type { WorkoutDef } from '@/content/workouts';
 import type { PlanItem } from '@/db/repo';
 
-import type { Area } from './bodyCheck';
 import { bestOf } from './evidence';
 import { readiness, type Intensity } from './sleep';
-import { allProgress, itemMinutes, planItem, sorePlaces, type History } from './today';
+import { allProgress, itemMinutes, lighten, nextRun, planItem, runItem, sorePlaces, type History } from './today';
 
 const HARD_KINDS: Kind[] = ['push', 'pull', 'legs', 'cardio'];
 const START = { new: 0.7, some: 1, regular: 1.2 } as const;
@@ -17,27 +16,24 @@ const tidy = (step: Exercise, amount: number) => (step.measure === 'hold' ? Math
  * How much to do in one set.
  * Ladder steps, skills, distances and your own exercises keep the target you see on their page. Other exercises start from
  * your experience and grow with your records: about 80% of your best set, but never more than double the usual amount.
+ * A run is never much longer than what you ran lately.
  */
-export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets'>): number {
+export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets' | 'library' | 'today'>): number {
+  if (step.category === 'running' && step.measure === 'distance' && step.rule.sets === 1 && !step.own) { const { metres } = nextRun(h); return metres >= step.rule.amount ? step.rule.amount : metres; }
   if (step.ladder || step.skill || step.own || step.measure === 'attempts' || step.measure === 'distance') return step.rule.amount;
   const usual = step.rule.amount * START[h.profile.experience];
   const best = bestOf(step, h.sets)?.amount ?? 0;
   return tidy(step, Math.min(step.rule.amount * 2, Math.max(usual, best * 0.8)));
 }
 
-/** One set less for each exercise. */
-export const lighten = (plan: readonly PlanItem[]): PlanItem[] => plan.map((p) => ({ ...p, sets: Math.max(1, p.sets - 1) }));
+/** More than light work, which is all a health condition allows. */
+export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || step.level > 1);
 
 export type Built = { plan: PlanItem[]; minutes: number; intensity: Intensity; /** Exercises that were left out, and why. */ left: { title: string; why: string }[] };
 
 function allowed(step: Exercise, h: History): string | null {
   if (step.needs && !h.profile.equipment.includes(step.needs)) return step.needs === 'weights' ? 'needs dumbbells' : step.needs === 'bar' ? 'needs a bar' : 'needs equipment';
-  const sore = sorePlaces(h);
-  const part = step.loads.find((l) => sore.parts.has(l));
-  if (part) return `loads your ${part}`;
-  if (sore.areas.has((step.ladder ?? step.area) as Area)) return 'hurt in your Body Check';
-  if (h.profile.medical_flag && HARD_KINDS.includes(kindOf(step))) return 'is too hard with your health condition';
-  return null;
+  return sorePlaces(h).why(step) ?? (tooHard(step, h.profile) ? 'is too hard with your health condition' : null);
 }
 
 /** Turns a ready workout into a plan for you: your level, your equipment, nothing that hurts, and last night's sleep. */
@@ -46,16 +42,18 @@ export function buildWorkout(def: WorkoutDef, h: History): Built {
   const left: Built['left'] = [];
   let plan: PlanItem[] = [];
   for (const slot of def.slots) {
-    const first = h.library.find('ladder' in slot ? progress[slot.ladder].ladder.steps[progress[slot.ladder].current].id : slot.exercise)!;
+    const at = 'ladder' in slot ? progress[slot.ladder] : null;
+    const first = h.library.find(at ? at.ladder.steps[h.profile.medical_flag ? Math.min(1, at.current) : at.current]!.id : (slot as { exercise: string }).exercise)!;
     const options = [first, slot.or ? h.library.find(slot.or) : null].filter((s): s is Exercise => !!s);
     const pick = options.find((s) => !allowed(s, h));
     if (!pick) { left.push({ title: first.title, why: allowed(first, h)! }); continue; }
     if (plan.some((p) => p.step_id === pick.id) && !def.slots.every((s) => 'exercise' in s)) continue;
+    if (pick.ladder === 'engine') { plan.push(runItem(h)); continue; }
     const base = planItem(pick);
     plan.push({ ...base, sets: def.sets && pick.measure !== 'distance' ? Math.min(def.sets, base.sets) : base.sets, amount: targetFor(pick, h), rest: Math.min(base.rest, def.rest ?? base.rest) });
   }
   const intensity = readiness(h.nights.find((n) => n.day === h.today));
-  if (intensity === 'light' && def.effort !== 'Easy') plan = lighten(plan);
+  if (intensity === 'light' && def.effort !== 'Easy') plan = lighten(plan, h.library);
   return { plan, minutes: planMinutes(plan, h.library), intensity, left };
 }
 

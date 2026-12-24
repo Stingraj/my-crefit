@@ -1,22 +1,25 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { Hero } from '@/components/Hero';
 import { Figure } from '@/components/Outdoor';
+import { HealthNote } from '@/components/HealthNote';
 import { Notice, Waiting } from '@/components/State';
-import type { Exercise, Library } from '@/content/library';
+import type { Exercise } from '@/content/library';
 import { getRepo, useRepo, type Track } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, IconButton, Screen, Section, Stroke, tap, Text } from '@/design/ui';
 import { access, ask, watch, type Access, type Spot } from '@/device/tracking';
 import { clock } from '@/domain/dates';
-import { allProgress, describePlan, planItem } from '@/domain/today';
+import { allProgress, describePlan, planItem, type History } from '@/domain/today';
+import { formatAmount, km } from '@/domain/evidence';
 import { kmh, outdoorKind, pace, WORDS } from '@/domain/outings';
-import { activeSeconds, hasSignal, speedNow, topSpeed, type Kind } from '@/domain/track';
+import { countedSeconds, hasSignal, isAway, speedNow, topSpeed, type Kind } from '@/domain/track';
+import { targetFor } from '@/domain/workouts';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
 import { discardRecording, finishRecording, pauseRecording, resumeRecording, startRecording, useTrace } from '@/lib/recording';
@@ -31,12 +34,12 @@ export default function TrackScreen() {
   if (!history || track === undefined || closing) return <Waiting error={error} retry={retry} />;
   const progress = allProgress(history);
   const current = (kind: Kind) => { const { ladder, current: i } = progress[WORDS[kind].ladder]; return history.library.find(ladder.steps[i].id)!; };
-  if (track) return <Recording key={track.id} track={track} library={history.library} trick={current('skate')} onClosing={setClosing} />;
+  if (track) return <Recording key={track.id} track={track} history={history} trick={current('skate')} onClosing={setClosing} />;
   const kind = params.kind === 'skate' ? 'skate' : 'run';
-  return <Ready kind={kind} library={history.library} ladderStep={current(kind)} fixed={params.step} session={params.session ?? null} />;
+  return <Ready kind={kind} history={history} ladderStep={current(kind)} fixed={params.step} session={params.session ?? null} />;
 }
 
-function Ready({ kind, library, ladderStep, fixed, session }: { kind: Kind; library: Library; ladderStep: Exercise; fixed?: string; session: string | null }) {
+function Ready({ kind, history, ladderStep, fixed, session }: { kind: Kind; history: History; ladderStep: Exercise; fixed?: string; session: string | null }) {
   const [state, setState] = useState<Access | null>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,6 +47,7 @@ function Ready({ kind, library, ladderStep, fixed, session }: { kind: Kind; libr
   const theme = useTheme();
   const { width } = useWindowDimensions();
   const { one } = WORDS[kind];
+  const { library } = history;
   const choices = fixed ? [library.find(fixed)!] : library.all.filter((e) => outdoorKind(e) === kind && !e.deleted && (!e.ladder || e.id === ladderStep.id)).sort((a, b) => Number(!!b.ladder) - Number(!!a.ladder));
   const [step, setStep] = useState(choices[0]!.id);
 
@@ -83,12 +87,13 @@ function Ready({ kind, library, ladderStep, fixed, session }: { kind: Kind; libr
               : `GPS is only accurate to ${Math.round(spot.accuracy ?? 0)} metres so far. Wait a moment outside, or the start may be missing.`}
         </Text>
       ) : null}
+      <HealthNote exercise={library.find(step)!} history={history} />
       {state === 'ask' ? (
         <View style={{ gap: space.m }}>
           <Text>MOTION needs your location to measure distance, pace and route.</Text>
           <Text>It records only between Start and Finish. Until then, it only shows where you are on this screen.</Text>
           <Text>Recording goes on when you lock the screen or open another app. Your phone shows a sign while it does.</Text>
-          <Text>Your route stays on this phone. You can delete it at any time in your profile.</Text>
+          <Text>Your route stays on this phone. You can delete it at any time in your profile. The map service sees which area is on the screen, but not your name or your route.</Text>
         </View>
       ) : null}
       {state === 'denied' ? <Notice text="MOTION may not use your location. Allow it in your phone’s settings, then come back here." /> : null}
@@ -97,16 +102,40 @@ function Ready({ kind, library, ladderStep, fixed, session }: { kind: Kind; libr
 
       {choices.length > 1 && state === 'ok' ? (
         <Section title="What are you doing?">
-          <Choice options={choices.map((e) => ({ value: e.id, label: e.title, detail: `Target: ${describePlan(e, planItem(e))}` }))} selected={[step]} onToggle={setStep} />
+          <Choice options={choices.map((e) => ({ value: e.id, label: e.title, detail: goalText(e, targetFor(e, history)) }))} selected={[step]} onToggle={setStep} />
         </Section>
       ) : null}
     </Screen>
   );
 }
 
+/** What to aim for now. A long goal is reached in steps. */
+const goalText = (e: Exercise, amount: number) => (amount < e.rule.amount ? `For now up to ${formatAmount(e, amount)}. The goal is ${formatAmount(e, e.rule.amount)}` : `Target: ${describePlan(e, planItem(e))}`);
+
 const time = (at: number) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
-function Recording({ track, library, trick, onClosing }: { track: Track; library: Library; trick: Exercise; onClosing: (closing: boolean) => void }) {
+const BLOCKED = {
+  ask: 'MOTION may no longer use your location, so the distance stands still. Allow it in your phone’s settings.',
+  denied: 'MOTION may no longer use your location, so the distance stands still. Allow it in your phone’s settings.',
+  approximate: 'MOTION only gets your approximate location, so the distance stands still. Turn on precise location in your phone’s settings.',
+  off: 'Location was turned off on this phone, so the distance stands still. Turn it on again.',
+} as const;
+
+/** Why no position can arrive while recording. Looks every few seconds, because it can change in the middle of a run. */
+function useBlocked(on: boolean): Exclude<Access, 'ok'> | null {
+  const [state, setState] = useState<Access>('ok');
+  useEffect(() => {
+    if (!on) return undefined;
+    let over = false;
+    const look = () => void access().then((now) => { if (!over) setState(now); }, () => undefined);
+    look();
+    const timer = setInterval(look, 4000);
+    return () => { over = true; clearInterval(timer); };
+  }, [on]);
+  return on && state !== 'ok' ? state : null;
+}
+
+function Recording({ track, history, trick, onClosing }: { track: Track; history: History; trick: Exercise; onClosing: (closing: boolean) => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const live = useTrace(track);
@@ -114,19 +143,24 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
   const [problem, setProblem] = useState('');
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
+  const { data: guided } = useRepo(async (repo) => (track.session_id ? repo.session(track.session_id) : null), track.session_id ?? '');
+  const { library } = history;
   const { kind, legs } = track;
   const { title: Word, one } = WORDS[kind];
   const step = library.find(track.step_id);
   const on = legs.at(-1)?.ended_at === null;
 
+  const blocked = useBlocked(on);
+
   if (!live) return <Waiting />;
   const { trace, now, drawn } = live;
-  const seconds = activeSeconds(legs, now);
+  const seconds = countedSeconds(trace, legs, now);
   const speed = speedNow(trace, legs, now);
   const signal = hasSignal(trace, legs, now);
   const average = pace(trace.metres, seconds);
   const top = kind === 'skate' ? topSpeed(trace) : null;
-  const target = step?.measure === 'distance' ? trace.metres / step.rule.amount : step?.measure === 'hold' ? seconds / step.rule.amount : null;
+  const aim = step ? guided?.plan.find((p) => p.step_id === step.id)?.amount ?? targetFor(step, history) : 0;
+  const target = step?.measure === 'distance' ? trace.metres / aim : step?.measure === 'hold' ? seconds / aim : null;
 
   const attempt = async (work: () => Promise<unknown>, message: string) => {
     setBusy(true);
@@ -162,6 +196,8 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
   const last = trace.points.at(-1);
   const notice = track.stopped_at && !on ? `Recording stopped at ${time(track.stopped_at)}, because your phone closed MOTION. Resume to go on, or finish.`
     : !on ? 'Paused. Moving now isn’t counted.'
+      : blocked ? BLOCKED[blocked]
+      : isAway(trace) ? `Too fast for a ${one}. This part isn’t counted, neither its distance nor its time.`
       : signal ? ''
         : trace.signal[legs.length - 1] ? 'No GPS signal. Time goes on, and the distance continues when the signal is back.' : 'Finding GPS. Your time is running.';
   const tried = library.find(chosen ?? track.tries.at(-1)?.step_id ?? '') ?? trick;
@@ -175,12 +211,13 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
         </RouteMap>
       </View>
       <ScrollView style={[styles.panel, { backgroundColor: theme.background }]} contentContainerStyle={styles.inside} showsVerticalScrollIndicator={false}>
-        {notice ? <Text kind="label" center tone={track.stopped_at && !on ? 'error' : 'soft'} accessibilityLiveRegion="polite">{notice}</Text> : null}
-        <View accessible accessibilityLabel={`${(trace.metres / 1000).toFixed(2)} kilometres`}>
-          <Text kind="count" center adjustsFontSizeToFit numberOfLines={1}>{(trace.metres / 1000).toFixed(2)}</Text>
+        {notice ? <Text kind="label" center tone={(track.stopped_at && !on) || (blocked && on) ? 'error' : 'soft'} accessibilityLiveRegion="polite">{notice}</Text> : null}
+        {blocked && on && Platform.OS !== 'web' ? <Button kind="quiet" title="Open the phone’s settings" onPress={() => void Linking.openSettings()} /> : null}
+        <View accessible accessibilityLabel={`${km(trace.metres).toFixed(2)} kilometres`}>
+          <Text kind="count" center adjustsFontSizeToFit numberOfLines={1}>{km(trace.metres).toFixed(2)}</Text>
           <Text kind="label" tone="soft" center>kilometres</Text>
         </View>
-        {target !== null && step ? <Stroke value={target} label={`${step.title}, target ${describePlan(step, planItem(step))}`} /> : null}
+        {target !== null && step ? <Stroke value={target} label={`${step.title}, target ${formatAmount(step, aim)}`} /> : null}
         <View style={styles.figures}>
           <Figure value={clock(Math.floor(seconds))} label="time" />
           {kind === 'run' ? (
@@ -217,7 +254,7 @@ function Recording({ track, library, trick, onClosing }: { track: Track; library
         {on ? <Button icon="pause" title="Pause" busy={busy} onPress={() => void attempt(pauseRecording, 'This didn’t work. Try again.')} /> : (
           <>
             <View style={styles.pair}>
-              <Button kind="quiet" style={{ flex: 1 }} title="Resume" busy={busy} onPress={() => void attempt(resumeRecording, 'GPS didn’t start again. Check that location is on, then try again.')} />
+              <Button kind="quiet" style={{ flex: 1 }} title="Resume" busy={busy} onPress={() => void attempt(resumeRecording, 'GPS didn’t start again. Check that location is on and that MOTION may use it, then try again.')} />
               <Button style={{ flex: 1.4 }} title={`Finish ${one}`} disabled={busy} onPress={() => void finish()} />
             </View>
             <Button kind="danger" title={`Discard this ${one}`} disabled={busy} onPress={() => void discard()} />

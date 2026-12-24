@@ -146,6 +146,31 @@ describe('food', () => {
     expect(targetOf(lose, 48, TODAY)!.note).toContain('already low');
   });
 
+  it('plans weight loss only when it is safe, and never below a sensible least', () => {
+    for (const sex of ['male', 'female', null] as const) for (const height_cm of [145, 155, 165, 180]) for (const kg of [40, 48, 55, 65, 80, 110]) for (const birth_year of [2001, 1976, 1961, 1946]) {
+      const person = { ...me, sex, height_cm, birth_year };
+      const t = targetOf({ ...person, food_goal: 'lose' }, kg, TODAY)!, same = targetOf({ ...person, food_goal: 'maintain' }, kg, TODAY)!;
+      if (t.kcal < same.kcal) { expect(t.kcal).toBeGreaterThanOrEqual(sex === 'female' ? 1200 : 1500); expect(kg / (height_cm / 100) ** 2).toBeGreaterThanOrEqual(20); expect(t.age).toBeLessThan(70); }
+      if (t.kcal < 1200) expect(t.note).toContain('doctor');
+    }
+    expect(targetOf({ ...me, food_goal: 'lose', medical_flag: true }, 80, TODAY)!.kcal).toBe(targetOf({ ...me, medical_flag: true }, 80, TODAY)!.kcal);
+  });
+
+  it('only suggests what still fits today', () => {
+    const lunch = { id: 'a', day: TODAY, meal: 'lunch', food_id: null, name: 'Thali', servings: 1, kcal: 900, protein: 25, carbs: 120, fat: 30 } as Meal;
+    const target = { kcal: 2000, protein: 90 };
+    for (const turn of [0, 1, 2]) {
+      const rest = mealIdeas({ diet: 'vegetarian', food_budget_inr: 200 }, target, TODAY, turn, [lunch]);
+      expect(rest.ideas.map((i) => i.slot)).not.toContain('lunch');
+      expect(rest.total.kcal).toBeLessThan(1100 * 1.3);
+      const little = mealIdeas({ diet: 'vegetarian', food_budget_inr: 200 }, target, TODAY, turn, [{ ...lunch, kcal: 1700 }]);
+      expect(little.ideas.length).toBeLessThanOrEqual(1);
+      expect(little.total.kcal).toBeLessThanOrEqual(345);
+    }
+    expect(mealIdeas({ diet: 'vegan', food_budget_inr: null }, target, TODAY, 0, [{ ...lunch, kcal: 1950 }])).toMatchObject({ ideas: [], note: expect.stringContaining('reached your energy') });
+    for (const turn of [0, 1, 2, 3, 4, 5]) expect(mealIdeas({ diet: 'vegan', food_budget_inr: 90 }, { kcal: 2400, protein: 130 }, TODAY, turn).note ?? '').not.toMatch(/egg|curd|paneer/i);
+  });
+
   it('suggests meals inside diet and budget', () => {
     for (const diet of ['vegan', 'vegetarian', 'eggs', 'non_vegetarian'] as Diet[]) for (const food_budget_inr of [60, 120, 250, null]) for (const turn of [0, 1, 2]) {
       const day = mealIdeas({ diet, food_budget_inr }, { kcal: 2200, protein: 100 }, TODAY, turn);
