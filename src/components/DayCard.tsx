@@ -8,7 +8,8 @@ import { useTheme } from '@/design/theme';
 import { radius, space, type Topic } from '@/design/tokens';
 import { Card, Icon, Press, Text, type IconName } from '@/design/ui';
 import type { Day } from '@/domain/dates';
-import { addUp, latestWeight, mealsOn, slotAt, targetOf } from '@/domain/food';
+import { dayTarget } from '@/domain/energy';
+import { addUp, mealsOn, slotAt } from '@/domain/food';
 import { sleepMinutes } from '@/domain/sleep';
 import { sessionMinutes, type History } from '@/domain/today';
 
@@ -33,7 +34,7 @@ export function DayCard({ history }: { history: History }) {
   };
   const trained = history.sessions.filter((s) => s.day === today).reduce((n, s) => n + sessionMinutes(s, history.sets), 0);
   const eaten = addUp(mealsOn(history.meals, today));
-  const target = targetOf(profile, latestWeight(history.weights), today);
+  const target = dayTarget(history, today);
   const number = (n: number) => n.toLocaleString('en-IN');
 
   const measures: Measure[] = [

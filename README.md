@@ -89,6 +89,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/phase3.js` | Runs and skates with a simulated GPS signal: pause, lost signal, closing the app, a car ride, refused or withdrawn permission, deleting routes | The same |
 | `node e2e/record.js` | A simulated 5 km run with a red light, a pause and a restart, what the voice says, then a ride and a walk | The same |
 | `node e2e/run.js` | The page of one finished run without internet: route, charts, a new name, the shared picture without the places near its start and finish, deleting | The same |
+| `node e2e/food.js` | Logging and correcting food, your own recipe, ideas, a meal plan and its shopping list | The same |
 | `node e2e/running.js` | A running plan, a missed week or long run, a long break, build-up weeks, pain in the shin, midnight at the end of a month, a flight across time zones, goals, challenges, badges, shoes, and a planned run recorded with a simulated GPS signal. It sets the browser's clock itself | The same |
 | `node e2e/yoga.js` | A yoga session from start to finish, the Yoga page, yoga in the chat, and yoga with a sore knee or calf | The same |
 | `node e2e/session.js` | Doing sets: the timer that saves by itself, the rest, correcting a set, Mo's voice, a reload in between, and a small phone in the dark with less motion | The same |
@@ -99,6 +100,8 @@ Supabase's built-in email service is only for testing. Before a public release, 
 
 Put `READABLE=1` in front of any walkthrough and it also measures every screen it photographs: contrast, names for screen readers and the size of what you tap. The findings are in `readable.jsonl` next to the pictures.
 
+On a computer without a graphics card, put `WAIT=30000` in front, because Mo is slow to draw there.
+
 For `account.js` and `friends.js`, `.env.local` points to the local Supabase; `npx supabase status` prints its address and publishable key.
 
 ## Where things are
@@ -107,7 +110,7 @@ For `account.js` and `friends.js`, `.env.local` points to the local Supabase; `n
 |---|---|
 | `src/app` | The screens. The file name is the address |
 | `src/domain` | The rules: levels, evidence, what to train today. No screen code, fully tested |
-| `src/content` | Ladders, exercises and lessons, ready workouts, running plans, and the food list |
+| `src/content` | Ladders, exercises and lessons, ready workouts, running plans, and food: ingredients, and dishes made from them |
 | `src/mo` | Mo: his body, his moves and the 3D stage. `node scripts/mo.js assets` makes his pictures in `assets/mo` again |
 | `src/design` | Colours, type, spacing and the shared controls |
 | `src/db` | Storage on the phone |
@@ -121,6 +124,10 @@ For `account.js` and `friends.js`, `.env.local` points to the local Supabase; `n
 ## Map
 
 The phone app draws maps with MapLibre and loads them from OpenFreeMap, which uses OpenStreetMap data. It is free, also for commercial apps, and needs no key, but nobody promises that it is always online. Without it, the app shows the route as a plain line and recording works the same. The credit on the map must stay visible.
+
+## Food data
+
+The nutrients of the ingredients come from the USDA National Nutrient Database, release SR28, which is in the public domain. In `src/content/ingredients.ts`, 65 of the 68 ingredients name their USDA number, and `near` marks those where the closest match was used. Tea, samosa and vada pav are estimates. Dishes store only a recipe, so their totals are always the sum of what is in them. Prices are estimates in rupees.
 
 ## Fonts
 

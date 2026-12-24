@@ -1,6 +1,6 @@
 import type { CategoryId, Exercise, Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
-import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
+import type { BodyCheck, Kitchen, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, latestResults, weakLinks, type Area } from './bodyCheck';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
@@ -24,6 +24,8 @@ export type History = {
   /** These three are oldest first. */
   meals: Meal[]; weights: Weight[]; water: WaterDay[];
   running: Running;
+  /** Your own foods and prices, planned meals and shopping ticks. */
+  kitchen: Kitchen;
 };
 
 export type Advice = {
