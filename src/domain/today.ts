@@ -3,6 +3,7 @@ import { LEVELS, type Equipment, type LadderId } from '@/content/path';
 import type { BodyCheck, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, latestResults, weakLinks, type Area } from './bodyCheck';
+import type { ChallengeLog } from './challenge';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
 import type { Challenge } from './rewards';
@@ -24,6 +25,8 @@ export type History = {
   /** These three are oldest first. */
   meals: Meal[]; weights: Weight[]; water: WaterDay[];
   running: Running;
+  /** Challenges over several days. */
+  challenges: ChallengeLog;
 };
 
 export type Advice = {

@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 
-import { MOVES, poseAt, type Move, type MoveName, type Prop } from './moves';
+import type { WearId } from '@/content/wardrobe';
+
+import { MOVES, poseAt, posesOf, type Move, type MoveName, type Prop } from './moves';
 import { BODY, frameOf, newJoints, solve, type Frame, type Limb } from './rig';
 import { ball, band, box, Hose, join, paint, pill, place, rod, skin, spot, stripe, type Surface, type V3 } from './shapes';
+import { known, PIECES } from './wear';
 
 /** Mo's colours. The fur is the app's orange. */
 export const FUR = { orange: '#FF6B24', deep: '#E9500F', cream: '#FFF0DC', patch: '#FFDDB5', stripe: '#33170C', ink: '#1C1715', white: '#FFFFFF', nose: '#5A241A', mouth: '#7A1F1A', tongue: '#FF8E86', band: '#2E7DFF', bandLight: '#EAF2FF', sole: '#E8E2D8', steel: '#59606B', wood: '#D9A066', mat: '#8FC9B4', wall: '#D8CFC2' } as const;
@@ -55,14 +58,16 @@ function headParts(): THREE.BufferGeometry {
     stripe(head, s, [-0.3, 0.94, 0.28], 0.32, 0.1, -0.3, { lift: 0.007 }), stripe(head, s, [0.3, 0.94, 0.28], 0.32, 0.1, 0.3, { lift: 0.007 }),
     // Back of the head
     ...[0.55, 0.1, -0.35].flatMap((y, i) => [-1, 1].map((x) => stripe(head, s, [x * 0.55, y, -0.8], 0.36 - i * 0.05, 0.085, x * (Math.PI / 2 + 0.15), { lift: 0.007 }))),
-    // Headband
-    band(head, FUR.band, 0.735, 0.2, 0.03, -0.04), band(head, FUR.bandLight, 0.735, 0.045, 0.036, -0.04),
-    ball(FUR.band, [0, 0.32, -0.33], [0.06, 0.05, 0.05]),
     // Nose
     place(paint(new THREE.SphereGeometry(1, 20, 14), FUR.nose), [0, -0.062, 0.468], [0.25, 0, 0], [0.062, 0.04, 0.036]),
   );
   return join(parts);
 }
+
+const headbandParts = () => join([
+  band(head, FUR.band, 0.735, 0.2, 0.03, -0.04), band(head, FUR.bandLight, 0.735, 0.045, 0.036, -0.04),
+  ball(FUR.band, [0, 0.32, -0.33], [0.06, 0.05, 0.05]),
+]);
 
 function torsoParts(): THREE.BufferGeometry {
   const parts = [skin(torso, FUR.orange, 40), spot(torso, FUR.cream, [0, 0.2, 1], 0.62, 0.8, { lift: 0.004 })];
@@ -113,6 +118,18 @@ const PLACES: Partial<Record<MoveName, { size: V3; at: V3 }>> = {
 
 function disc(color: string, r: number): THREE.Mesh {
   return new THREE.Mesh(paint(new THREE.CircleGeometry(r, 36), color), new THREE.MeshBasicMaterial({ vertexColors: true }));
+}
+
+/** Whether something can hang on his back during a move: he stays upright, doesn't sit, and carries nothing else. */
+const backIsFree = new Map<MoveName, boolean>();
+function freeBack(name: MoveName): boolean {
+  let free = backIsFree.get(name);
+  if (free === undefined) {
+    const move: Move = MOVES[name];
+    free = !move.props?.length && posesOf(move).every((p) => p[1]! > 0.42 && Math.abs(p[3]!) < 40 && Math.abs(p[4]!) < 40);
+    backIsFree.set(name, free);
+  }
+  return free;
 }
 
 class Face {
@@ -223,6 +240,11 @@ export class Stage {
   private readonly shoes: THREE.Mesh[];
   private readonly hoses: { armL: Hose; armR: Hose; legL: Hose; legR: Hose; tail: Hose };
   private readonly ribbons: Hose[];
+  private readonly headband: THREE.Mesh[];
+  /** What he has on, and everything he had on before, ready to be put on again. */
+  private readonly worn = new Map<WearId, THREE.Mesh[]>();
+  private wears: WearId[] = [];
+  private tall = 0;
   private readonly face: Face;
   private readonly shadow: THREE.Mesh;
   private readonly props = new Map<string, THREE.Object3D>();
@@ -260,7 +282,8 @@ export class Stage {
     const mesh = (g: THREE.BufferGeometry) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; return x; };
     this.torso = mesh(torsoParts());
     this.face = new Face(m);
-    this.headGroup.add(mesh(headParts()), this.face.group);
+    const headband = mesh(headbandParts());
+    this.headGroup.add(mesh(headParts()), headband, this.face.group);
     this.headGroup.scale.setScalar(HEAD_SIZE);
     this.hands = [mesh(handParts(1)), mesh(handParts(-1))];
     this.shoes = [mesh(shoeParts()), mesh(shoeParts())];
@@ -268,7 +291,9 @@ export class Stage {
     const leg = () => new Hose(30, (t) => (t < 0.45 ? (0.134 - 0.02 * t) * round(t, 5) : 0.088), (t) => (t < 0.45 ? FUR.ink : t > 0.62 && t < 0.72 ? FUR.stripe : t > 0.86 ? FUR.white : FUR.orange));
     this.hoses = { armL: arm(), armR: arm(), legL: leg(), legR: leg(), tail: new Hose(34, (t) => 0.058 * round(1 - t, 9), (t) => (t > 0.88 || (t > 0.66 && t < 0.76) || (t > 0.44 && t < 0.54) || (t > 0.22 && t < 0.3) ? FUR.stripe : FUR.orange)) };
     this.ribbons = [0, 1].map(() => new Hose(8, (t) => 0.034 - 0.012 * t, () => FUR.band));
-    this.body.add(this.torso, this.headGroup, ...this.hands, ...this.shoes, ...Object.values(this.hoses).map((h) => mesh(h.geometry)), ...this.ribbons.map((h) => mesh(h.geometry)));
+    const ribbons = this.ribbons.map((h) => mesh(h.geometry));
+    this.headband = [headband, ...ribbons];
+    this.body.add(this.torso, this.headGroup, ...this.hands, ...this.shoes, ...Object.values(this.hoses).map((h) => mesh(h.geometry)), ...ribbons);
 
     const blob = new THREE.CircleGeometry(1, 40);
     const alpha = new Float32Array(blob.getAttribute('position').count * 4);
@@ -301,6 +326,35 @@ export class Stage {
   setTalking(talking: boolean) { this.face.talking = talking; }
   setView(bust: boolean, still: boolean) { this.bust = bust; this.still = still; this.changed(); }
 
+  /** Dresses him. Ids this version doesn't know are left out. */
+  setWears(ids: readonly string[]) {
+    const next = known(ids);
+    if (next.join() === this.wears.join()) return;
+    this.wears = next;
+    for (const id of next) {
+      if (this.worn.has(id)) continue;
+      const piece = PIECES[id];
+      const holders = piece.holder === 'head' ? [this.headGroup] : piece.holder === 'torso' ? [this.torso] : this.hands;
+      const geometry = piece.make(head, torso);
+      if (piece.sways !== undefined) geometry.translate(0, -piece.sways, 0);
+      this.worn.set(id, holders.map((holder) => {
+        const mesh = new THREE.Mesh(geometry, this.material);
+        mesh.frustumCulled = false;
+        mesh.position.y = piece.sways ?? 0;
+        holder.add(mesh);
+        return mesh;
+      }));
+    }
+    for (const part of this.headband) part.visible = !next.some((id) => PIECES[id].overBand);
+    this.tall = Math.max(0, ...next.map((id) => PIECES[id].tall ?? 0));
+    this.showWears(this.act?.name ?? this.name);
+    this.changed();
+  }
+
+  private showWears(name: MoveName) {
+    for (const [id, meshes] of this.worn) for (const mesh of meshes) mesh.visible = this.wears.includes(id) && (!PIECES[id].onBack || freeBack(name));
+  }
+
   /** Do something once, then go back to the current move. */
   perform(name: MoveName, seconds: number) {
     if (this.still) return;
@@ -331,6 +385,7 @@ export class Stage {
     this.mix = 0;
     this.started = this.time;
     this.showProps(name);
+    this.showWears(name);
   }
 
   private showProps(name: MoveName) {
@@ -395,6 +450,8 @@ export class Stage {
     }
     this.tail(j.hip, j.torsoTurn, still ? 0.6 : time);
     this.gear(move, time);
+    const cape = this.worn.get('cape')?.[0];
+    if (cape?.visible) cape.rotation.x = still ? 0.05 : 0.07 + Math.sin(time * 2.1) * 0.05 + Math.max(0, (this.pose[1]! - 0.62) * 1.6);
 
     // Springy body.
     this.squashSpeed += (-this.squash * 260 - this.squashSpeed * 14) * dt;
@@ -482,8 +539,8 @@ export class Stage {
   }
 
   private aim(ease: number, want: Frame) {
-    const f = this.frame;
-    f.x += (want.x - f.x) * ease; f.y += (want.y - f.y) * ease; f.width += (want.width - f.width) * ease; f.height += (want.height - f.height) * ease;
+    const f = this.frame, { tall } = this;
+    f.x += (want.x - f.x) * ease; f.y += (want.y + tall / 2 - f.y) * ease; f.width += (want.width - f.width) * ease; f.height += (want.height + tall - f.height) * ease;
     const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const distance = Math.max(f.height / 2 / half, f.width / 2 / (half * this.aspect)) + 0.35;
     this.camera.position.set(f.x, f.y + distance * 0.1, distance);
@@ -492,7 +549,7 @@ export class Stage {
 
   dispose() {
     this.scene.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
+      if (!(o instanceof THREE.Mesh)) return; // Both wristbands share one shape. Freeing it twice does no harm.
       (o.geometry as THREE.BufferGeometry).dispose();
       (o.material as THREE.Material).dispose();
     });
