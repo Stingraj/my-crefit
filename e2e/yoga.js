@@ -61,7 +61,8 @@ async function coach(browser) {
 async function calf(browser) {
   const p = await start(browser);
   await p.tap('Profile and settings'); await p.tap(/^Pain and health/); await p.tap('Shin or calf', 'checkbox'); await p.tap(/^Save/);
-  await p.see(/Shin or calf/); await p.page.goto(`${URL}/workout/yoga-first`);
+  await p.page.waitForURL(/\/profile$/); // The form closes when it is saved.
+  await p.page.goto(`${URL}/workout/yoga-first`);
   ok(await p.see('Left out for you') && await p.see('It loads your shin or calf'), 'a sore calf takes downward dog out of the first session'); await p.shot('120-sore-calf', true);
   await p.page.goto(`${URL}/exercise/yoga-warrior-one`); ok(await p.see('This loads your shin or calf. Leave it out for now.'), 'warrior one warns about it'); await p.shot('121-warrior-calf');
   await p.page.goto(`${URL}/exercise/mob-cobra`); ok(await p.see('Leave this out during a pregnancy.'), 'cobra has its warning');
