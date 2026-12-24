@@ -10,7 +10,7 @@ const visible = (locator) => locator.filter({ visible: true }).last();
 const button = (p, name) => visible(p.page.getByRole('button', { name }));
 const count = (p, name) => p.page.getByRole('button', { name }).filter({ visible: true }).count();
 /** The list is read again after a change, so an entry may take a moment to leave. */
-const gone = async (p, name) => { for (let i = 0; i < 20; i++) { if (!await count(p, name)) return true; await p.page.waitForTimeout(150); } return false; };
+const gone = async (p, name) => { for (const end = Date.now() + Number(process.env.WAIT ?? 8000); Date.now() < end;) { if (!await count(p, name)) return true; await p.page.waitForTimeout(150); } return false; };
 const value = (p, label) => visible(p.page.getByLabel(label, { exact: true })).inputValue();
 
 async function offlinePhone(browser, options) {

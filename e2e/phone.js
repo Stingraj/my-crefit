@@ -84,7 +84,13 @@ async function phone(browser, { celebrate = 'close', ...options } = {}) {
     },
     tab: (name) => seen(page.getByRole('tab', { name })).click(),
     /** Train opens on Combos. */
-    workouts: async () => { await seen(page.getByRole('tab', { name: 'Train' })).click(); await seen(page.getByRole('radio', { name: 'Workouts', exact: true })).click(); },
+    workouts: async () => {
+      const train = seen(page.getByRole('tab', { name: 'Train' })), list = seen(page.getByRole('radio', { name: 'Workouts', exact: true }));
+      await train.click();
+      // A celebration can open at the same moment and take that tap. Like a person, close it and tap again.
+      if (!await list.waitFor({ timeout: 4000 }).then(() => true, () => false)) await train.click();
+      await list.click();
+    },
   };
 }
 
