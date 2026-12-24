@@ -185,7 +185,8 @@ describe('coach chat', () => {
 
   it('knows about challenges, achievements and reminders', () => {
     for (const [text, topic] of [['Give me a challenge', 'challenge'], ['30 day yoga challenge', 'challenge'], ['how is my challenge going', 'challenge'], ['remind me to drink water', 'reminder'], ['turn on notifications', 'reminder'],
-      ['show my badges', 'achievement'], ['what achievements do I have', 'achievement'], ['my knee hurts, should I stop my challenge', 'pain'], ['challenge me to lose 10 kg in a week', 'crash']]) expect([text, topicOf(text!)]).toEqual([text, topic]);
+      ['show my badges', 'achievement'], ['what achievements do I have', 'achievement'], ['my knee hurts, should I stop my challenge', 'pain'], ['challenge me to lose 10 kg in a week', 'crash'],
+      ['Remind me how to do a push-up', 'howto'], ['remind me what my pull-up record is', 'record'], ['Remind me what to eat', 'food'], ['Remind me when to sleep', 'bedtime']]) expect([text, topicOf(text!)]).toEqual([text, topic]);
     expect(ask('Give me a challenge').card).toEqual({ kind: 'challenge', id: null });
     const list = [{ id: 'c1', title: 'Private name', days: 30, rule: 'carry' as const, started_on: '2026-03-05', ended_on: null, tasks: [{ id: 'w', kind: 'water' as const, amount: 2000 }, { id: 'h', kind: 'hand' as const, amount: 1, title: 'No cigarettes' }] }];
     const ticks = [{ challenge_id: 'c1', day: '2026-03-05', task_id: 'w' }, { challenge_id: 'c1', day: '2026-03-05', task_id: 'h' }];
@@ -195,5 +196,8 @@ describe('coach chat', () => {
     const facts = coachFacts(history(h)).join('\n');
     expect(facts).toContain('Challenge: day 2 of 30, 1 of 2 tasks done today.');
     expect(facts).not.toMatch(/cigarettes|Private name/);
+    // Mo’s own answer lists the tasks, so it doesn’t go along with a later question either.
+    const talk = [{ role: 'user' as const, body: 'my challenge' }, { role: 'coach' as const, body: ask('my challenge', h).body }, { role: 'user' as const, body: 'what should I eat' }, { role: 'coach' as const, body: 'Dal.' }];
+    expect(shareable(talk).map((m) => m.body)).toEqual(['what should I eat', 'Dal.']);
   });
 });

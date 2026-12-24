@@ -2,6 +2,7 @@ import { useRootNavigationState } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { useRepo } from '@/db';
 import { useSetting } from '@/db/settings';
 import { anyOn, planReminders, type ReminderSettings } from '@/domain/reminders';
 import { useHistory } from '@/lib/history';
@@ -10,6 +11,8 @@ import { canRemind, planOnPhone, useReminderTap } from '@/lib/reminders';
 /** Keeps the planned reminders right whenever something is saved. Shows nothing. */
 export function Reminders() {
   const { data: history } = useHistory();
+  // Nobody wants to hear “Shall we move?” in the middle of a run.
+  const { data: busy = false } = useRepo(async (repo) => !!(await repo.track()) || !!(await repo.openSession()));
   const screens = useRootNavigationState();
   useReminderTap(!!history?.profile.onboarded_at && !!screens?.key);
   const [settings] = useSetting<ReminderSettings | null>('reminders', null);
@@ -27,7 +30,7 @@ export function Reminders() {
     // Several changes in a row, like the sets of a session, are planned once.
     const timer = setTimeout(() => {
       // Without a profile, for example after deleting everything, nothing may be left behind.
-      const list = history && settings && anyOn(settings) ? planReminders(settings, history, new Date()) : [];
+      const list = history && settings && anyOn(settings) ? planReminders(settings, history, new Date(), busy) : [];
       const key = JSON.stringify(list);
       if (key === last.current) return;
       last.current = key;
@@ -35,6 +38,6 @@ export function Reminders() {
       planOnPhone(list).then((planned) => { if (!planned) again(); }, again);
     }, 1500);
     return () => clearTimeout(timer);
-  }, [history, settings, visits]);
+  }, [history, settings, visits, busy]);
   return null;
 }

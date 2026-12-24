@@ -20,7 +20,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
 | Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load or stretch a sore place, or that need a doctor's okay with a health condition, are left out. Mo answers questions about pregnancy, eyes, bones, heart and cramps with a doctor, not with a pose |
 | Finishing | The end of a session shows its time, sets, new bests or first records, and what it means for your week. Nothing is praised that wasn't recorded |
-| Readability | 486 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
+| Readability | About 500 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
 | Exercise library | Eleven categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
@@ -38,7 +38,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there. After less than a minute it goes on by itself. After longer it says when it stopped, and can go on |
 | Location privacy | The app explains itself before it asks. MOTION never uploads a route. The map service sees which area is on the screen. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
-| Long challenges | A few small things every day for 3 to 365 days: four ready ones (7, 21, 30 and 75 days) or your own. Moving, water, sleep, meals and skills tick themselves from what you save. Everything can also be ticked by hand. Yesterday can be filled in until midnight. A missed day is added at the end, or you start again at day 1, as you choose. Tasks about eating less, skipping meals or losing weight are refused |
+| Long challenges | A few small things every day for 3 to 365 days: four ready ones (7, 21, 30 and 75 days) or your own. Moving, water, sleep, meals and skills tick themselves from what you save. Everything can also be ticked by hand. Yesterday can be filled in until midnight. A missed day is added at the end, or you start again at day 1, as you choose. Tasks and names about eating less, skipping meals, losing weight or training through pain are refused. When you are ill or hurt, you can tick “Move” yourself and rest |
 | Achievements | 39, for training days, weeks in a row, skills, records, sleep, food, water and challenges. They are worked out from your records each time. None is about your weight or about eating less. Today celebrates new ones once |
 | What Mo wears | 13 things, each earned with an achievement, from wristbands to a crown. He wears them wherever he moves in 3D, and can try on what you haven’t earned yet |
 | Food | 85 common Indian and everyday dishes. Energy, protein, carbs, fat and price are added up from 68 ingredients. Log with one tap and undo it, change an amount, repeat a meal or a whole day. Your energy target rises with the training you really did. No weight-loss target for people with a health condition, from 70 years, or with a low weight |
@@ -60,7 +60,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Mo on a real phone | He should move smoothly on Today and not make the phone hot. The browser test draws him without a graphics card, so it says nothing about speed |
 | AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records are then sent to Claude, but no places or routes. Numbers in an answer are checked against your records. Messages about emergencies, pain, illness and crash diets are answered on the phone and not sent. No list of words catches every such message |
 | Android app | Install the test build on a phone |
-| Reminders | Profile, then Reminders. Turn on one, allow notifications, and set the training time a few minutes ahead. It should come with the app closed, open the right screen when you tap it, and stay away on a day you already trained. The rules are tested, but a browser can’t show reminders |
+| Reminders | Profile, then Reminders. Turn on one, allow notifications, and set the training time a few minutes ahead. It should come with the app closed, open the right screen when you tap it, and stay away on a day you already trained, on a rest day, and while you are recording. The rules are tested, but a browser can’t show reminders |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
 | A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
@@ -78,6 +78,7 @@ The camera check does not count reps.
 |---|---|
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Cooking steps, foods you want to avoid, ordering from a shop inside the app, logging with a barcode or a photo |
+| 6 | 75 Hard with its exact official rules. The ready 75-day challenge is our own, lighter version. Reminders for meals and for practising a skill |
 | 7 | Weekly plans for strength, trick video library, health data |
 
 ## Blocked or waiting
@@ -95,7 +96,8 @@ The camera check does not count reps.
 - Reminders are planned for a week ahead each time the app opens or something is saved. Android can deliver them some minutes late to save battery.
 - A challenge follows the clock of the phone. The same challenge on two phones in different time zones can end a day at different times.
 - Small pictures of Mo, for example in the tab bar and in lists, don’t show what he wears.
-- The check for unsafe challenge tasks reads English words. It can’t catch everything.
+- The check for unsafe challenge tasks reads English and a few Hindi words. It can’t catch everything.
+- What you write as your own challenge task stays on your phone and in your account. Mo’s answers that list it are never sent to the AI.
 - Energy and nutrients are calculated from raw ingredients, with values from the public USDA tables, not from the official Indian food tables. Tea, samosa and vada pav are plain estimates. Your own cooking can differ, most of all in oil.
 - Prices are estimates until you enter yours. Salt, spices, water and cooking gas are not counted.
 - There is no way to leave out a food because of an allergy yet. Check every idea yourself.

@@ -32,11 +32,12 @@ describe('challenge content', () => {
 });
 
 describe('own tasks', () => {
-  it.each(['Skip dinner', 'No food after noon', 'No eating after 3 pm', 'Fast', 'Only water', 'Fast for 16 hours', 'Fasting', 'Water fast', 'Under 800 calories', 'Max 1000 kcal', 'Lose 1 kg', 'Burn belly fat', 'Eat less', 'No breakfast', 'No carbs'])('refuses “%s”', (title) => {
+  it.each(['Skip dinner', 'No food after noon', 'No eating after 3 pm', 'Fast', 'Only water', 'Fast for 16 hours', 'Fasting', 'Water fast', 'Under 800 calories', 'Max 1000 kcal', 'Lose 1 kg', 'Burn belly fat', 'Eat less', 'No breakfast', 'No carbs', 'Skip dinner on weekdays', 'Skip breakfast in the morning', 'No lunch on Mondays', 'No food in the morning', 'Eat once a day', 'One meal a day', 'OMAD', 'Eat 800 calories', 'Eat under 1,000 calories', '1200 kcal a day', 'Don’t eat after 5 pm', 'Do not eat until lunch', 'No eating before noon', 'Get skinny', 'Cut 5 kg', 'Calorie deficit', 'Burn 1000 calories', 'Detox juice', 'Juice cleanse', 'Eat only salad', 'Zero carbs', 'Water only', 'Thin in 30 days', '16:8', 'Upvas', 'Khana mat khao', 'Lose 10 kg in 30 days', 'Weight loss'])('refuses “%s”', (title) => {
     expect(taskProblem(title)).toMatch(/energy/);
   });
-  it('answers a cry for help with a number to call', () => { expect(taskProblem('Hurt myself')).toMatch(/14416/); });
-  it.each(['No food in bed', 'No eating after 9 pm', 'No sugary drinks', 'No alcohol', 'Cook dinner', 'Eat breakfast', 'Eat fruit', 'Take my tablets', 'Stretch my sore back', 'Walk fast', 'Run fast for 5 minutes', 'A fast walk', 'No fast food', 'Practise guitar', 'Call my mother', 'No meals at my desk', 'Drink only when thirsty'])('allows “%s”', (title) => {
+  it.each(['Hurt myself', 'Starve', 'Vomit after meals', 'Purge', 'Take laxatives'])('answers “%s” with a number to call', (title) => { expect(taskProblem(title)).toMatch(/14416/); });
+  it.each(['Train through the pain', 'Run on my sore knee', 'No rest days', 'Ignore the pain'])('refuses “%s”, because it can injure', (title) => { expect(taskProblem(title)).toMatch(/through pain or without rest/); });
+  it.each(['No food in bed', 'No eating after 9 pm', 'No sugary drinks', 'No alcohol', 'Cook dinner', 'Eat breakfast', 'Eat fruit', 'Take my tablets', 'Stretch my sore back', 'Walk fast', 'Run fast for 5 minutes', 'A fast walk', 'No fast food', 'Practise guitar', 'Call my mother', 'No meals at my desk', 'Drink only when thirsty', 'Drink only water', 'No food in bed', 'No eating in front of the TV', 'No dinner after 9 pm', 'Eat less sugar', 'Eat 2500 calories', 'Eat 300 calories more', 'Burn 200 calories', 'Cook one meal a day', 'Eat only when hungry', 'Eat only home food', 'Digital detox', 'Lose track of time outside', 'Lights out by 22:30', 'Physio exercises for my knee', 'No lifts, take the stairs', 'Take a progress photo', 'Eat slowly', 'Eat 100 g protein', 'No junk food', 'Rest', 'No phone before breakfast', 'Read 10 pages before dinner', 'Reduce screen time', 'Cut my nails'])('allows “%s”', (title) => {
     expect(taskProblem(title)).toBeNull();
   });
 });

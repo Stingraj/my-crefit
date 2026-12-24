@@ -1,7 +1,8 @@
 import { addDays, fromDay, toDay, weekdayIndex, weekOf, type Day } from './dates';
 import { currentChallenge, lastDay } from './challenge';
 import { bedtimeFor, sayLength, sayTime, toMinutes, toTime } from './sleep';
-import { trainedDays, type History } from './today';
+import { runToday } from './runPlan';
+import { decide, trainedDays, type History } from './today';
 
 export type ReminderKind = 'train' | 'challenge' | 'water' | 'bed';
 /** What the user turned on, on this phone. Days are 0 for Monday to 6 for Sunday. */
@@ -21,8 +22,8 @@ export const WATER_TIMES = ['11:00', '14:00', '17:00', '20:00'] as const;
 export const WIND_DOWN = 30;
 
 const TRAIN = [
-  ['Ready when you are', 'Today’s plan is waiting. Ten minutes count too.'],
-  ['Shall we move?', 'I’ve picked something that fits how you slept.'],
+  ['Ready when you are', 'Ten minutes count too.'],
+  ['Shall we move?', 'Tell me how you slept, and I’ll pick what fits.'],
   ['It’s your training time', 'Do the first two minutes, and stop after that if you want.'],
 ] as const;
 const WATER = [['Water break', 'Have a glass, then tap here to log it.'], ['Thirsty?', 'A glass now helps you train and think.']] as const;
@@ -34,11 +35,17 @@ function moment(day: Day, time: string): Date {
   return at;
 }
 
+/** Whether Today would say to rest on that day, as far as it is known now. A planned run is still a reason to remind. */
+function restsOn(day: Day, h: History): boolean {
+  const then = { ...h, today: day };
+  return decide(then).kind === 'rest' && !runToday(then)?.due;
+}
+
 /**
  * All reminders from now on. It is worked out again whenever something is saved or the app opens,
- * so nobody is reminded of what they already did.
+ * so nobody is reminded of what they already did. `busy` is while a session or a recording is open.
  */
-export function planReminders(s: ReminderSettings, h: History, now: Date): Reminder[] {
+export function planReminders(s: ReminderSettings, h: History, now: Date, busy = false): Reminder[] {
   const { profile, today } = h;
   const out: Reminder[] = [];
   const add = (id: string, kind: ReminderKind, day: Day, time: string, title: string, body: string, url: string) => {
@@ -55,7 +62,7 @@ export function planReminders(s: ReminderSettings, h: History, now: Date): Remin
     if (s.train.on && s.train.days.includes(weekdayIndex(day))) {
       const reached = weekOf(day).filter((d) => trained.includes(d)).length >= profile.days_per_week;
       const [title, body] = TRAIN[Math.abs(fromDay(day).getDate()) % TRAIN.length]!;
-      if (!trained.includes(day) && !reached) add(day, 'train', day, s.train.at, title, body, '/');
+      if (!trained.includes(day) && !reached && !(busy && i === 0) && !restsOn(day, h)) add(day, 'train', day, s.train.at, title, body, '/');
     }
     if (s.challenge.on && running && day >= running.challenge.started_on && day <= lastDay(running.state, today)) {
       const { challenge, state } = running;

@@ -75,6 +75,7 @@ export default function ChallengeScreen() {
 
       <Section title="How it works" card>
         <Row title={challenge.rule === 'restart' ? 'Miss a day, start again' : 'Miss a day, carry on'} detail={challenge.rule === 'restart' ? 'It begins again at day 1. Yesterday can be filled in until midnight.' : 'Missed days are added at the end.'} />
+        {running && challenge.tasks.some((t) => t.kind === 'move' || t.kind === 'skill') ? <Row title="Ill, hurt or worn out?" detail="Rest. Tick that task yourself, and the day still counts." /> : null}
         {state.status === 'soon' || running ? <Row title={running ? 'Last day if you keep going' : 'Last day'} value={describeDay(lastDay(state, today), today)} last={!state.restarts} /> : <Row title={state.status === 'done' ? 'Finished' : 'Stopped'} value={describeDay(state.doneOn ?? challenge.ended_on ?? today, today)} last={!state.restarts} />}
         {state.restarts ? <Row title="Fresh starts" value={String(state.restarts)} last /> : null}
       </Section>

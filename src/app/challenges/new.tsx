@@ -42,6 +42,7 @@ function Form({ history, presetId }: { history: History; presetId?: string }) {
   const [tomorrow, setTomorrow] = useState(false);
   const [own, setOwn] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [badName, setBadName] = useState<string | null>(null);
   const [state, setState] = useState<'idle' | 'saving' | 'failed'>('idle');
   const back = useLeaveForm({ title, days, rule, tasks, tomorrow, own });
 
@@ -49,21 +50,29 @@ function Form({ history, presetId }: { history: History; presetId?: string }) {
   const mine = tasks.filter((t) => t.kind === 'hand');
   const drop = (id: string) => setTasks((list) => list.filter((t) => t.id !== id));
   const amount = (id: string, by: number, min: number, max: number) => setTasks((list) => list.map((t) => (t.id === id ? { ...t, amount: Math.min(max, Math.max(min, t.amount + by)) } : t)));
-  const addOwn = (text: string) => {
+  /** The list with a task that was typed in, or null when that task isn't allowed. */
+  const withOwn = (text: string): Task[] | null => {
     const name = text.trim().replace(/\s+/g, ' ').slice(0, 60);
-    if (!name || full) return;
+    if (!name || full) return tasks;
     const why = taskProblem(name);
     setProblem(why);
-    if (why) return;
-    if (!mine.some((t) => t.title!.toLowerCase() === name.toLowerCase())) setTasks((list) => [...list, { id: `hand-${Date.now().toString(36)}`, kind: 'hand', amount: 1, title: name }]);
-    setOwn('');
+    if (why) return null;
+    return mine.some((t) => t.title!.toLowerCase() === name.toLowerCase()) ? tasks : [...tasks, { id: `hand-${Date.now().toString(36)}`, kind: 'hand', amount: 1, title: name }];
+  };
+  const addOwn = (text: string) => {
+    const list = withOwn(text);
+    if (list) { setTasks(list); setOwn(''); }
   };
   const start = async () => {
+    // Something typed but not added yet belongs to it too.
+    const all = withOwn(own), name = title.trim(), why = name ? taskProblem(name) : null;
+    setBadName(why);
+    if (!all || why) return;
     const running = currentChallenge(history.challenges, history);
     if (running && !await confirm(`Stop “${running.challenge.title}”?`, `You’re on day ${running.state.number} of ${running.challenge.days}. Only one challenge runs at a time. The days you completed stay in your list.`, 'Stop it and start this one')) return;
     setState('saving');
     try {
-      const id = await (await getRepo()).startDayChallenge({ title: title.trim() || `${days} days`, days, rule, tasks, started_on: tomorrow ? addDays(today, 1) : today });
+      const id = await (await getRepo()).startDayChallenge({ title: name || `${days} days`, days, rule, tasks: all, started_on: tomorrow ? addDays(today, 1) : today });
       bump('success');
       router.dismissTo('/');
       router.push(`/challenges/${id}`);
@@ -75,7 +84,8 @@ function Form({ history, presetId }: { history: History; presetId?: string }) {
       footer={
         <>
           {state === 'failed' ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">The challenge wasn’t saved. Try again.</Text> : null}
-          <Button title={tomorrow ? 'Start tomorrow' : 'Start today'} disabled={!tasks.length || days < MIN_DAYS} busy={state === 'saving'} onPress={() => void start()} />
+          {problem || badName ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">{problem ?? `Choose another name. ${badName}`}</Text> : null}
+          <Button title={tomorrow ? 'Start tomorrow' : 'Start today'} disabled={(!tasks.length && !own.trim()) || days < MIN_DAYS} busy={state === 'saving'} onPress={() => void start()} />
         </>
       }>
       {preset ? <Text tone="soft">{preset.about}</Text> : null}
@@ -120,7 +130,7 @@ function Form({ history, presetId }: { history: History; presetId?: string }) {
         ) : null}
         {full ? <Text kind="small" tone="soft">Seven tasks are the most. Fewer are easier to keep.</Text> : (
           <>
-            <Field label="Your own task" value={own} onChangeText={(v) => { setOwn(v); setProblem(null); }} placeholder="For example: practise guitar" maxLength={60} returnKeyType="done" onSubmitEditing={() => addOwn(own)} error={problem ?? undefined} />
+            <Field label="Your own task" value={own} onChangeText={(v) => { setOwn(v); setProblem(null); }} placeholder="For example: practise guitar" maxLength={60} returnKeyType="done" onSubmitEditing={() => addOwn(own)} />
             {own.trim() ? <Button kind="quiet" small icon="plus" style={{ marginTop: space.s }} title="Add this task" onPress={() => addOwn(own)} /> : null}
             <View style={styles.chips}>{HAND_IDEAS.filter((idea) => !mine.some((t) => t.title === idea)).map((idea) => <Chip key={idea} label={idea} icon={<Icon name="plus" size={16} width={2.6} />} onPress={() => addOwn(idea)} />)}</View>
           </>
@@ -129,7 +139,7 @@ function Form({ history, presetId }: { history: History; presetId?: string }) {
 
       <Section title="When you miss a day"><Choice options={RULES} selected={[rule]} onToggle={setRule} /></Section>
       <Section title="First day"><Choice columns={2} options={[{ value: 'today', label: 'Today' }, { value: 'tomorrow', label: 'Tomorrow' }]} selected={[tomorrow ? 'tomorrow' : 'today']} onToggle={(v) => setTomorrow(v === 'tomorrow')} /></Section>
-      <Section title="Name"><Field label="Name of the challenge" hideLabel value={title} onChangeText={setTitle} placeholder={`${days} days`} maxLength={60} /></Section>
+      <Section title="Name"><Field label="Name of the challenge" hideLabel value={title} onChangeText={(v) => { setTitle(v); setBadName(null); }} placeholder={`${days} days`} maxLength={60} /></Section>
     </Screen>
   );
 }

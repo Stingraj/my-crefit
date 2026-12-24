@@ -29,7 +29,9 @@ async function challenge(browser) {
   await p.fill('Your own task', 'Skip dinner'); await p.tap('Add this task');
   ok(await p.see(/can’t be about eating less/), 'skipping meals is refused, with a reason'); await p.shot('121-refused', true);
   await p.fill('Your own task', 'Practise guitar'); await p.tap('Add this task'); await p.tap('Read 10 pages');
-  await p.tap('Start today');
+  await p.fill('Name of the challenge', 'Lose 10 kg'); await p.tap('Start today');
+  ok(await p.see(/^Choose another name\. A challenge can’t be about eating less/) && await p.see('How long?'), 'a name about losing weight is refused too'); await p.shot('121-name-refused');
+  await p.fill('Name of the challenge', 'First week'); await p.tap('Start today');
   ok(await p.see('Day 1 of 7') && await p.see('5 things left today. Start with the easiest.'), 'it starts today with five tasks'); await p.shot('122-day-1', true);
 
   await p.tap('Practise guitar', 'checkbox'); ok(await ticked(p, 'Practise guitar'), 'an own task is ticked by hand');
@@ -62,7 +64,8 @@ async function finish(browser) {
   const p = await start(browser, { colorScheme: 'dark' });
   await p.page.goto(`${URL}/challenges/new`); await p.see('How long?', 15000);
   await p.tap(/^Move/, 'checkbox'); // Take the only task out again.
-  await p.tap('Go outside for 10 minutes'); await p.fill('days', 3); await p.fill('Name of the challenge', 'Fresh air');
+  await p.fill('Your own task', 'Go outside for 10 minutes'); // Not added with the button, but it still belongs to the challenge.
+  await p.fill('days', 3); await p.fill('Name of the challenge', 'Fresh air');
   await p.shot('130-own-dark', true);
   await p.tap('Start today'); ok(await p.see('Day 1 of 3'), 'the shortest challenge has three days');
   for (let day = 0; day < 3; day++) {

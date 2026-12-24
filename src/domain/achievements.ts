@@ -97,7 +97,7 @@ export function achievements(h: History): Achievement[] {
   const longest = Math.max(0, ...runs.map((r) => r.length));
   const daysOf = (test: (set: TrainingSet) => boolean) => unique(h.sets.filter(test).map((x) => x.day));
   const byStep = new Map<string, TrainingSet[]>();
-  for (const set of h.sets) byStep.set(set.step_id, [...(byStep.get(set.step_id) ?? []), set]);
+  for (const set of h.sets) { const mine = byStep.get(set.step_id); if (mine) mine.push(set); else byStep.set(set.step_id, [set]); }
   const provenOn = (step: Parameters<typeof qualifyingDays>[0]) => { const mine = byStep.get(step.id); return mine ? qualifyingDays(step, mine)[step.rule.days - 1] ?? null : null; };
   const steps = library.ladders.flatMap((l) => l.steps.flatMap((x) => provenOn(x) ?? [])).sort();
   const paths = library.ladders.flatMap((l) => provenOn(l.steps[4]) ?? []).sort();

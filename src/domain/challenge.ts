@@ -38,7 +38,8 @@ function totalsFrom(h: Records, from: Day) {
   const bySession = new Map<string, TrainingSet[]>();
   for (const set of h.sets) {
     if (set.day < from) continue;
-    bySession.set(set.session_id, [...(bySession.get(set.session_id) ?? []), set]);
+    const mine = bySession.get(set.session_id);
+    if (mine) mine.push(set); else bySession.set(set.session_id, [set]);
     if (h.library.find(set.step_id)?.skill) skills.set(set.day, (skills.get(set.day) ?? 0) + 1);
   }
   for (const s of h.sessions as readonly Session[]) if (s.day >= from) minutes.set(s.day, (minutes.get(s.day) ?? 0) + sessionMinutes(s, bySession.get(s.id) ?? []));
@@ -78,11 +79,17 @@ export type ChallengeState = {
   days: { day: Day; mark: Mark }[];
 };
 
-export function tasksOn(c: DayChallenge, day: Day, h: Records, ticks: readonly Tick[], read = totalsFrom(h, day)): TaskState[] {
+/** Looks up quickly what was ticked by hand in one challenge. */
+function tickedIn(c: DayChallenge, ticks: readonly Tick[]) {
+  const mine = new Set(ticks.flatMap((t) => (t.challenge_id === c.id ? [`${t.day} ${t.task_id}`] : [])));
+  return (day: Day, task: Task) => mine.has(`${day} ${task.id}`);
+}
+
+export function tasksOn(c: DayChallenge, day: Day, h: Records, ticks: readonly Tick[], read = totalsFrom(h, day), ticked = tickedIn(c, ticks)): TaskState[] {
   return c.tasks.map((task) => {
     const now = read(task.kind, day);
     const saved = task.kind !== 'hand' && now >= task.amount;
-    const byHand = ticks.some((t) => t.challenge_id === c.id && t.day === day && t.task_id === task.id);
+    const byHand = ticked(day, task);
     return { task, title: taskTitle(task), now, saved, byHand, done: saved || byHand };
   });
 }
@@ -90,8 +97,8 @@ export function tasksOn(c: DayChallenge, day: Day, h: Records, ticks: readonly T
 /** Where a challenge stands. Nothing of this is stored, so a workout typed in later puts everything right again. */
 export function challengeState(c: DayChallenge, h: Records & { today: Day }, ticks: readonly Tick[]): ChallengeState {
   const { today } = h;
-  const read = totalsFrom(h, c.started_on);
-  const complete = (day: Day) => tasksOn(c, day, h, ticks, read).every((t) => t.done);
+  const read = totalsFrom(h, c.started_on), ticked = tickedIn(c, ticks);
+  const complete = (day: Day) => c.tasks.every((task) => ticked(day, task) || (task.kind !== 'hand' && read(task.kind, day) >= task.amount));
   const last = c.ended_on && c.ended_on < today ? c.ended_on : today;
 
   const walk = (given: Day | null) => {
@@ -110,7 +117,7 @@ export function challengeState(c: DayChallenge, h: Records & { today: Day }, tic
 
   const { from, count, restarts, doneOn, marks } = walk(null);
   const status = doneOn ? 'done' : c.ended_on ? 'stopped' : today < c.started_on ? 'soon' : 'active';
-  const tasks = tasksOn(c, today, h, ticks, read);
+  const tasks = tasksOn(c, today, h, ticks, read, ticked);
   const todayDone = marks.at(-1)?.day === today && marks.at(-1)!.mark === 'done';
   const numberOf = (n: number, done: boolean) => Math.min(c.days, n + (done ? 0 : 1));
   const yesterday = addDays(today, -1);

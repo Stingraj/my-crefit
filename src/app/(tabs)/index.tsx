@@ -130,7 +130,8 @@ export default function Today() {
 
         {runFirst ? null : runCard}
         {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} />
-          : days.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card> : null}
+          // An offer for the first weeks only. Later it is in Progress, so this screen stays short.
+          : days.length && days.length < 10 && !history.challenges.list.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card> : null}
 
         <DayCard history={history} />
 

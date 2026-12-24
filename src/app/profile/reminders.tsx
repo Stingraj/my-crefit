@@ -58,9 +58,10 @@ export default function RemindersScreen() {
       <Speech tail="none"><Text kind="strong" accessibilityLiveRegion="polite">{blocked ? 'Your phone doesn’t let me remind you yet.' : !anyOn(s) ? 'Shall I remind you? Pick only what helps.' : next ? `The next one comes ${next}.` : 'Nothing to remind you of right now.'}</Text></Speech>
       {blocked ? <Button kind="quiet" style={{ marginTop: space.m }} title="Open the phone’s settings" onPress={() => void Linking.openSettings()} /> : null}
       <View style={{ gap: space.m, marginTop: space.l }}>
-        <Kind icon="train" topic="train" title="Training" detail="Only on days you haven’t trained yet" on={s.train.on} onToggle={() => void toggle('train')}>
+        <Kind icon="train" topic="train" title="Training" detail="Not after you trained, and not on rest days" on={s.train.on} onToggle={() => void toggle('train')}>
           <Time wide label="Remind me at" value={s.train.at} onChange={(at) => setSaved({ ...s, train: { ...s.train, at } })} />
-          <WeekdayPicker selected={s.train.days} onToggle={days} />
+          {/* Closer to the edge of the card, so every day is wide enough for a finger. */}
+          <View style={{ marginHorizontal: space.s - space.l }}><WeekdayPicker selected={s.train.days} onToggle={days} /></View>
         </Kind>
         <Kind icon="calendar" topic="train" title="Challenge" detail={running ? 'When something is left for the day' : 'Starts working when you start a challenge'} on={s.challenge.on} onToggle={() => void toggle('challenge')}>
           <Time wide label="Remind me at" value={s.challenge.at} onChange={(at) => setSaved({ ...s, challenge: { ...s.challenge, at } })} />
@@ -81,7 +82,7 @@ function Kind({ icon, topic, title, detail, on, onToggle, children }: { icon: Ic
         <Badge icon={icon} topic={topic} />
         <View style={{ flex: 1 }}><Text kind="heading">{title}</Text><Text kind="small" tone="soft">{detail}</Text></View>
         <View style={{ width: 52, height: 32, borderRadius: 16, padding: 3, backgroundColor: on ? theme.accent : theme.field, alignItems: on ? 'flex-end' : 'flex-start' }}>
-          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={theme.hue.train.text} width={3.4} /> : null}</View>
+          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={theme.accent} width={3.4} /> : null}</View>
         </View>
       </Press>
       {on && children ? <View style={{ gap: space.m, paddingHorizontal: space.l, paddingBottom: space.l }}>{children}</View> : null}

@@ -163,8 +163,9 @@ async function whole(browser) {
   await p.tap('Go back');
 
   // Deleting only the route, then the run.
-  await p.tap('Delete only the route'); await p.page.waitForTimeout(600);
-  ok(!await p.page.getByTestId(/-chart$/).filter({ visible: true }).count() && await p.see('Each kilometre'), 'without the route there are no charts, but the kilometre times stay');
+  await p.tap('Delete only the route');
+  const chartsGone = await p.page.getByTestId(/-chart$/).filter({ visible: true }).first().waitFor({ state: 'detached', timeout: 15000 }).then(() => true, () => false);
+  ok(chartsGone && await p.see('Each kilometre'), 'without the route there are no charts, but the kilometre times stay');
   await p.tap('Share as image');
   ok(await p.see(/^No route is saved for this run/) && !await p.page.getByTestId('picture-route').count(), 'then the picture has only the numbers');
   await p.tap('Go back');

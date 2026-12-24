@@ -3,6 +3,7 @@ import type { TrainingSet } from '@/db/repo';
 import type { DayChallenge } from '@/domain/challenge';
 import { addDays, toDay, type Day } from '@/domain/dates';
 import { anyOn, nextReminder, planReminders, startSettings, type ReminderKind, type ReminderSettings } from '@/domain/reminders';
+import { runToday, type RunPlan } from '@/domain/runPlan';
 import type { History } from '@/domain/today';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
@@ -37,6 +38,31 @@ describe('reminders', () => {
     const three = [MONDAY, '2026-03-03', '2026-03-05'].map(set);
     // Friday is free, and Monday belongs to the next week.
     expect(plan(only('train'), '2026-03-06T08:00:00', { sets: three })).toEqual(['2026-03-09 18:00', '2026-03-11 18:00']);
+  });
+
+  it('stay away on days when Mo says to rest, and while someone is training', () => {
+    const checks = [{ id: 'k', day: '2026-02-01', results: [] }] as unknown as History['checks'];
+    const every = only('train', { days: [0, 1, 2, 3, 4, 5, 6] });
+    const profile = { ...SAVED_PROFILE, days_per_week: 6 };
+    const three = ['2026-03-03', '2026-03-04', '2026-03-05'].map(set);
+    // Trained Tuesday to Thursday: Friday is a light day, Saturday is for training again.
+    expect(plan(every, '2026-03-05T20:00:00', { checks, sets: three, profile })[0]).toBe('2026-03-07 18:00');
+    const now = new Date(`${MONDAY}T08:00:00`);
+    expect(planReminders(every, history(MONDAY), now, true).map((r) => local(r.at))[0]).toBe('2026-03-03 18:00');
+    // The words never claim to know something about that day.
+    expect(planReminders(every, history(MONDAY), now).map((r) => r.body).join(' ')).not.toMatch(/plan is waiting|I’ve picked/);
+  });
+
+  it('still come for a planned run, but not while the runs ahead already fill the week', () => {
+    const checks = [{ id: 'k', day: '2026-02-01', results: [] }] as unknown as History['checks'];
+    const run: RunPlan = { id: 'p', race: '5k', started_on: MONDAY, schedule: [{ from: MONDAY, days: [1, 3, 5], long: 5 }], ended_on: null };
+    const h = history(MONDAY, { checks, profile: { ...SAVED_PROFILE, days_per_week: 3 }, running: { ...EMPTY_HISTORY.running, plans: [run] } });
+    const due = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(MONDAY, n)).filter((day) => runToday({ ...h, today: day })?.due);
+    expect(due.length).toBeGreaterThan(0);
+    const list = planReminders(only('train', { days: [0, 1, 2, 3, 4, 5, 6] }), h, new Date(`${MONDAY}T08:00:00`)).map((r) => toDay(r.at));
+    expect(list).toEqual(expect.arrayContaining(due));
+    expect(due).not.toContain(MONDAY);
+    expect(list).not.toContain(MONDAY);
   });
 
   it('about water stop for the day at the target', () => {
