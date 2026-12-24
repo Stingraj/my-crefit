@@ -13,7 +13,8 @@ import { useTheme } from '@/design/theme';
 import { gutter, radius, space, type Topic } from '@/design/tokens';
 import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text, type IconName } from '@/design/ui';
 import { fromDay, weekOf, weekStreak } from '@/domain/dates';
-import { addUp, latestWeight, mealsOn, targetOf } from '@/domain/food';
+import { dayTarget } from '@/domain/energy';
+import { addUp, latestWeight, mealsOn } from '@/domain/food';
 import { WORDS } from '@/domain/outings';
 import { todayCard } from '@/domain/runText';
 import { bedtimeFor, QUALITIES, sayLength, sayTime, sleepMinutes } from '@/domain/sleep';
@@ -67,7 +68,7 @@ export default function Today() {
   const trained = history.sessions.filter((s) => s.day === today).reduce((n, s) => n + sessionMinutes(s, history.sets), 0);
   const kg = latestWeight(history.weights);
   const eaten = addUp(mealsOn(history.meals, today));
-  const target = targetOf(profile, kg, today);
+  const target = dayTarget(history, today);
   const kcal = planKcal(advice.plan, kg, history.library);
 
   const mood: Mood = advice.kind === 'done' ? 'joy' : advice.intensity === 'light' ? 'sleepy' : 'happy';

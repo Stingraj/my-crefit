@@ -65,8 +65,12 @@ export function planMinutes(plan: readonly PlanItem[], library: Library): number
 }
 
 /** How hard each kind of work is, compared with sitting still. From the Compendium of Physical Activities, rest between sets included. */
+ claude/food-and-shopping
+export const EFFORT: Record<Kind, number> = { push: 4.5, pull: 4.5, legs: 5, core: 3.8, cardio: 7.5, mobility: 2.5, skill: 4 };
+
 const EFFORT: Record<Kind, number> = { push: 4.5, pull: 4.5, legs: 5, core: 3.8, cardio: 7.5, mobility: 2.5, skill: 4 };
 const OUTDOOR_EFFORT: Partial<Record<CategoryId, number>> = { walking: 3.5, cycling: 5.8 };
+ claude/relaxed-gauss-vybf06
 
 /** Energy used, as an estimate. Needs your weight. */
 export function planKcal(plan: readonly PlanItem[], kg: number | null, library: Library): number | null {

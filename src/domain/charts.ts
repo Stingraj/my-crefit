@@ -1,4 +1,5 @@
 import type { Day } from './dates';
+import { dayTarget } from './energy';
 import { mealsOn } from './food';
 import { sleepMinutes } from './sleep';
 import { minutesPerBucket, rangeOf, type Bucket, type Period } from './stats';
@@ -25,4 +26,11 @@ export function series(metric: Metric, h: History, period: Period, back = 0): Po
     else { const key = metric === 'energy' ? 'kcal' : 'protein'; value = daily(h.meals.filter(mine).map((m) => m.day), (day) => mealsOn(h.meals, day).reduce((n, m) => n + m[key], 0)); }
     return { ...b, value: value === null ? null : Math.round(value * 10) / 10 };
   });
+}
+
+/** The average target of the days with food in a period, because the target follows each day's training. Without any, today's. */
+export function averageTarget(h: History, range: { from: Day; to: Day }): { kcal: number; protein: number } | null {
+  const days = [...new Set(h.meals.filter((m) => m.day >= range.from && m.day <= range.to).map((m) => m.day))];
+  const targets = (days.length ? days : [h.today]).flatMap((day) => dayTarget(h, day) ?? []);
+  return targets.length ? { kcal: Math.round(mean(targets.map((t) => t.kcal))! / 10) * 10, protein: Math.round(mean(targets.map((t) => t.protein))!) } : null;
 }
