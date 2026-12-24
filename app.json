@@ -75,6 +75,14 @@
       ],
       "expo-sharing",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#FF5A1F",
+          "enableRemoteNotifications": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "MOTION uses the camera to film your practice and to track your joints. Videos stay on your phone.",

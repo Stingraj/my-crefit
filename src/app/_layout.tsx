@@ -11,6 +11,7 @@ import * as SystemUI from 'expo-system-ui';
 import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { Reminders } from '@/components/Reminders';
 import { Waiting } from '@/components/State';
 import { getRepo, useRepo } from '@/db';
 import { openDb } from '@/db/client';
@@ -18,9 +19,11 @@ import { loadSettings } from '@/db/settings';
 import { MotionTheme, useTheme } from '@/design/theme';
 import { useToday } from '@/lib/history';
 import { useRecordingCheck } from '@/lib/recording';
+import { OutfitProvider } from '@/mo/outfit';
 import { AccountProvider } from '@/sync/account';
 
 void SplashScreen.preventAutoHideAsync();
+const NOTHING: string[] = [];
 
 export default function RootLayout() {
   const [fontsReady, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
@@ -58,8 +61,9 @@ function Screens() {
   if (profile === undefined) return <Waiting error={error} retry={retry} />;
   const onboarded = !!profile?.onboarded_at;
   return (
-    <>
+    <OutfitProvider value={profile?.mo_wears ?? NOTHING}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <Reminders />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
         <Stack.Protected guard={!onboarded} redirectTo="/">
           <Stack.Screen name="onboarding" />
@@ -88,17 +92,23 @@ function Screens() {
           <Stack.Screen name="running/goal" options={{ gestureEnabled: false }} />
           <Stack.Screen name="running/challenge" options={{ gestureEnabled: false }} />
           <Stack.Screen name="running/shoe" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="challenges/index" />
+          <Stack.Screen name="challenges/new" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="challenges/[id]" />
+          <Stack.Screen name="achievements" />
+          <Stack.Screen name="wardrobe" />
           <Stack.Screen name="sleep" />
           <Stack.Screen name="food/add" />
           <Stack.Screen name="why" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
           <Stack.Screen name="profile/location" />
+          <Stack.Screen name="profile/reminders" />
           <Stack.Screen name="device-check" />
         </Stack.Protected>
         <Stack.Screen name="account" />
         <Stack.Screen name="auth-callback" />
       </Stack>
-    </>
+    </OutfitProvider>
   );
 }

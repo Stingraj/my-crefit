@@ -259,6 +259,7 @@ export class Stage {
   private time = 0;
   private frame: Frame;
   private turn = 0;
+  private facing = 0;
   private drag = 0;
   private dragSpeed = 0;
   private held = false;
@@ -371,6 +372,8 @@ export class Stage {
 
   /** Where the finger or pointer is, from -1 to 1. */
   watch(x: number, y: number) { this.watched = this.time; this.lookAt.set(THREE.MathUtils.clamp(x, -1, 1), THREE.MathUtils.clamp(y, -1, 1)); }
+  /** Turns him by this many degrees and leaves him there, for example to show his back. */
+  setFacing(degrees: number) { if (degrees === this.facing) return; this.facing = degrees; this.changed(); }
   spinBy(radians: number) { this.held = true; this.drag += radians; this.dragSpeed = radians * 60; this.changed(); }
   release() { this.held = false; this.changed(); }
 
@@ -464,7 +467,7 @@ export class Stage {
       this.dragSpeed *= Math.exp(-dt * 3.2);
       if (Math.abs(this.dragSpeed) < 1.2) this.drag += (Math.round(this.drag / (Math.PI * 2)) * Math.PI * 2 - this.drag) * (1 - Math.exp(-dt * 3));
     }
-    const want = THREE.MathUtils.degToRad(move.turn);
+    const want = THREE.MathUtils.degToRad(move.turn + this.facing);
     this.turn += (want - this.turn) * (still ? 1 : 1 - Math.exp(-dt * 7));
     this.actor.rotation.y = this.turn + this.drag;
 

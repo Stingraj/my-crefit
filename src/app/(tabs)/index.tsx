@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { Awards } from '@/components/Awards';
+import { ChallengeCard } from '@/components/Challenge';
 import { LogSheet } from '@/components/LogSheet';
 import { RunCard } from '@/components/RunCard';
 import { Waiting } from '@/components/State';
@@ -12,6 +14,7 @@ import { Rings } from '@/design/Rings';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space, type Topic } from '@/design/tokens';
 import { Badge, Button, Card, Icon, IconButton, Press, Row, Screen, Speech, Text, type IconName } from '@/design/ui';
+import { currentChallenge } from '@/domain/challenge';
 import { fromDay, weekOf, weekStreak } from '@/domain/dates';
 import { addUp, latestWeight, mealsOn, targetOf } from '@/domain/food';
 import { WORDS } from '@/domain/outings';
@@ -69,6 +72,7 @@ export default function Today() {
   const sun = Math.min(width - gutter * 2, 330);
 
   // On a day with a run, the run is the main thing on this screen.
+  const challenge = currentChallenge(history.challenges, history);
   const card = todayCard(history);
   const runFirst = !!card?.action?.main && !open && !track;
   const startRun = (w: Workout) => void startPlan(w.title, [{ step_id: w.step_id, sets: w.sets, amount: w.amount, rest: w.rest, note: w.how }]);
@@ -120,6 +124,8 @@ export default function Today() {
         )}
 
         {runFirst ? null : runCard}
+        {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} />
+          : days.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card> : null}
 
         <Card style={styles.rings}>
           <Rings size={138} rings={rings.map((r) => ({ key: r.key, value: r.part, color: theme.hue[r.topic].main }))} label={rings.map((r) => `${r.name}: ${r.value} of ${r.goal}`).join('. ')} />
@@ -164,6 +170,7 @@ export default function Today() {
         </Press>
         {plan && !open && !track && !runFirst && advice.kind === 'train' ? <Press label="Start today’s session now" onPress={() => void startPlan(advice.title, advice.plan)} style={{ marginTop: space.l, alignSelf: 'center' }} inner={{ padding: space.m }}><Text kind="strong" style={{ color: theme.hue.train.text }}>Skip the details and start now</Text></Press> : null}
       </Screen>
+      <Awards history={history} quiet={logging || !!open || !!track} />
       <LogSheet open={logging} onClose={() => setLogging(false)} history={history} />
     </>
   );

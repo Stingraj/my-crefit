@@ -4,6 +4,8 @@ import { LEVELS, type BodyPart } from '@/content/path';
 import { findWorkout } from '@/content/workouts';
 import type { MoveName } from '@/mo/moves';
 
+import { achievements, earnedOnly, nextUp, soFar } from './achievements';
+import { currentChallenge } from './challenge';
 import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, latestWeight, mealIdeas, mealsOn, missingForTarget, targetOf, trainingFood } from './food';
@@ -15,12 +17,13 @@ import { buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts
 /** Something to tap below an answer. */
 export type Card =
   | { kind: 'today' } | { kind: 'workout'; id: string } | { kind: 'week'; ids: string[] } | { kind: 'exercise'; id: string }
-  | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' };
+  | { kind: 'food'; ids: string[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' }
+  | { kind: 'challenge'; id: string | null } | { kind: 'achievements' } | { kind: 'reminders' };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'reminder' | 'challenge' | 'achievement' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
-export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'How much water?'];
+export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'Give me a challenge', 'How much water?'];
 
 /** "Push-ups" and "push up" are the same thing. */
 const squash = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -114,6 +117,9 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (PAIN.some(is)) return 'pain';
   if (ILL.some(is)) return 'ill';
   if (isCrash(t)) return 'crash';
+  if (is(/\bremind(er|ers|ing)?\b|\bnotif(y|ication|ications)\b|\balarm\b/)) return 'reminder';
+  if (is(/\bchallenges?\b/)) return 'challenge';
+  if (is(/\b(achievements?|badges?|awards?|troph(y|ies)|medals?|wardrobe|outfits?)\b/)) return 'achievement';
   if (is(YOGA) && !is(NOT_YOGA)) {
     const named = exerciseIn(text, { checks: [], sets: [], library });
     return named && (named.asana || (is(HOWTO) && !is(/\byoga (for|before|after|and|or)\b/))) ? 'howto' : 'yoga';
@@ -184,6 +190,26 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       return say('I’m not a doctor, so please ask one before you train with an illness, a pregnancy, an operation or medicine. With a fever or an infection, rest until you’ve felt well again for a day or two. If a doctor limits your exercise, say so in your profile under Pain and health. Then I only plan light work.', { kind: 'profile' }, 'worried', 'sit');
     case 'crash':
       return say('I won’t plan that. Eating very little or losing weight that fast costs you muscle and energy, and it can make you ill. Eat regular meals and go slowly. A doctor or dietitian can help you find a safe pace. If food worries you a lot, you can call Tele-MANAS on 14416, free, day and night.', null, 'worried', 'sit');
+
+    case 'reminder':
+      return say('I can remind you on your phone to train, drink water, go to bed or finish your challenge. Pick what helps. I stay quiet when it’s already done.', { kind: 'reminders' }, 'happy', 'point');
+
+    case 'challenge': {
+      const running = currentChallenge(h.challenges, h);
+      if (!running) return say('Pick a few small things and do them every day. Start with 7 days if it’s your first one. What you save here ticks itself.', { kind: 'challenge', id: null }, 'focus', 'flex');
+      const { challenge, state } = running;
+      const left = state.tasks.filter((t) => !t.done).map((t) => t.title);
+      const at = `You’re on day ${state.number} of ${challenge.days}.`;
+      return state.status === 'soon' ? say(`Your challenge starts tomorrow, for ${challenge.days} days. Sleep well tonight.`, { kind: 'challenge', id: challenge.id }, 'happy', 'wave')
+        : say(left.length ? `${at} Left for today:\n${left.map((t) => `• ${t}`).join('\n')}` : `${at} Today is complete. Well done.`, { kind: 'challenge', id: challenge.id }, left.length ? 'focus' : 'joy', left.length ? 'point' : 'cheer');
+    }
+
+    case 'achievement': {
+      const all = achievements(h);
+      const got = earnedOnly(all).length;
+      const next = nextUp(all, 2);
+      return say(`You’ve earned ${got} of ${all.length} achievements.${next.length ? ` Next up:\n${next.map((a) => `• ${a.title}: ${soFar(a)}`).join('\n')}` : ''}`, { kind: 'achievements' }, got ? 'proud' : 'focus', got ? 'flex' : 'point');
+    }
 
     case 'time': {
       const minutes = minutesIn(text);
@@ -337,6 +363,8 @@ export function coachFacts(h: History): string[] {
   const week = sleepWeek(h.nights, today, profile.sleep_goal_min);
   const progress = allProgress(h);
   const kcal = planKcal(advice.plan, kg, h.library);
+  const running = currentChallenge(h.challenges, h);
+  const all = achievements(h);
   const recent = [...new Set([...h.sets].reverse().map((s) => s.step_id))].slice(0, 10);
   return [
     `Today is ${today}.`,
@@ -350,6 +378,9 @@ export function coachFacts(h: History): string[] {
     `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets).includes(d)).length} of ${profile.days_per_week}.`,
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
+    // Only numbers. What someone wrote as their own task stays on the phone.
+    ...(running ? [`Challenge: day ${running.state.number} of ${running.challenge.days}, ${running.state.tasks.filter((t) => t.done).length} of ${running.state.tasks.length} tasks done today.`] : []),
+    `Achievements earned: ${earnedOnly(all).length} of ${all.length}.`,
     ...neglected(h).slice(0, 3).map((w) => `Not trained for a while: ${w.title}, last ${w.days} days ago.`),
     night ? `Last night: ${sayLength(sleepMinutes(night.bed_time, night.wake_time))}, felt ${QUALITIES[night.quality - 1]!.label.toLowerCase()}.` : 'Last night’s sleep is not logged.',
     ...(week.average ? [`Average sleep this week: ${sayLength(week.average)}.`] : []),

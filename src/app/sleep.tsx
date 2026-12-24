@@ -3,15 +3,16 @@ import { StyleSheet, View } from 'react-native';
 
 import { Chart } from '@/components/Chart';
 import { Dial } from '@/components/Dial';
+import { Nudge, Time } from '@/components/Nudge';
 import { Waiting } from '@/components/State';
 import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
-import { Button, Card, Chip, Chips, goBack, IconButton, Press, Row, Screen, Section, Text } from '@/design/ui';
+import { Button, Card, Chip, Chips, goBack, Press, Row, Screen, Section, Text } from '@/design/ui';
 import { series } from '@/domain/charts';
 import { addDays, dayLabel } from '@/domain/dates';
-import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, toMinutes, toTime, type Night, type Quality } from '@/domain/sleep';
+import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek, type Night, type Quality } from '@/domain/sleep';
 import type { History } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
@@ -95,26 +96,6 @@ function SleepDay({ history, day, onDay }: { history: History; day: string; onDa
       </Section>
       {saved ? <Button kind="danger" style={{ marginTop: space.l }} title="Delete this night" onPress={() => void remove()} /> : null}
     </Screen>
-  );
-}
-
-function Time({ label, value, onChange, wide }: { label: string; value: string; onChange: (time: string) => void; wide?: boolean }) {
-  const by = (n: number) => onChange(toTime(toMinutes(value) + n));
-  return <Nudge column={!wide} label={label} text={sayTime(value)} onLess={() => by(-15)} onMore={() => by(15)} />;
-}
-
-function Nudge({ label, text, onLess, onMore, column }: { label: string; text: string; onLess: () => void; onMore: () => void; column?: boolean }) {
-  const buttons = (
-    <View style={{ flexDirection: 'row', gap: space.s }}>
-      <IconButton icon="minus" label={`${label}: 15 minutes earlier or less`} filled onPress={onLess} />
-      <IconButton icon="plus" label={`${label}: 15 minutes later or more`} filled onPress={onMore} />
-    </View>
-  );
-  return (
-    <View style={column ? { flex: 1, alignItems: 'center', gap: space.xs } : { flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-      <View style={column ? { alignItems: 'center' } : { flex: 1 }}><Text kind="small" tone="soft">{label}</Text><Text kind="heading">{text}</Text></View>
-      {buttons}
-    </View>
   );
 }
 
