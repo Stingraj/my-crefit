@@ -3,12 +3,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { MoveName } from '@/athlete/moves';
 import { Waiting } from '@/components/State';
+import { RunCard } from '@/components/RunCard';
 import { WeekLine } from '@/components/WeekLine';
 import type { LadderId } from '@/content/path';
 import { getRepo, useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Icon, IconButton, Screen, Stroke, Text } from '@/design/ui';
+import type { Workout } from '@/content/runPlans';
 import { weekOf, weekStreak } from '@/domain/dates';
+import { runToday } from '@/domain/runPlan';
+import { todayCard } from '@/domain/runText';
 import { allProgress, decide, planItem, trainedDays } from '@/domain/today';
 import { formatAmount } from '@/domain/evidence';
 import { useHistory } from '@/lib/history';
@@ -37,6 +41,11 @@ export default function Today() {
     const id = await (await getRepo()).startSession(title, plan);
     router.push(`/session/${id}`);
   };
+  const card = todayCard(history);
+  // On a day with a run, the run is the main thing on this screen.
+  const runFirst = !!card?.action?.main && !open;
+  const startRun = (w: Workout) => void start(w.title, [{ step_id: w.step_id, sets: w.sets, amount: w.amount, rest: w.rest, note: w.how }]);
+  const logRun = () => { if (runToday(history)) void start('Easy run', [planItem(library.find('run-easy')!)]); else practise('engine'); };
   const practise = (id: LadderId) => {
     const progress = allProgress(history)[id];
     const step = library.find(progress.ladder.steps[progress.current].id)!;
@@ -52,6 +61,8 @@ export default function Today() {
         </View>
         <IconButton icon="person" label="Profile and settings" filled onPress={() => router.push('/profile')} />
       </View>
+
+      {runFirst ? <RunCard history={history} card={card} open={!!open} onStart={startRun} /> : null}
 
       <Pressable accessibilityRole="button" accessibilityLabel="Ask the coach why" onPress={() => router.push('/coach')}>
         <WeekLine today={today} trained={days} move={move} />
@@ -77,13 +88,15 @@ export default function Today() {
 
       <View style={{ marginTop: space.l, gap: space.xs }}>
         {open ? <Button title="Continue your session" onPress={() => router.push(`/session/${open.id}`)} />
-          : advice.kind === 'check' ? <Button title="Start the Body Check" onPress={() => router.push('/body-check')} />
-            : advice.plan.length ? <Button title={`Start session, about ${advice.minutes} minutes`} onPress={() => void start(advice.title)} /> : null}
+          : advice.kind === 'check' ? <Button kind={runFirst ? 'quiet' : 'primary'} title="Start the Body Check" onPress={() => router.push('/body-check')} />
+            : advice.plan.length ? <Button kind={runFirst ? 'quiet' : 'primary'} title={`Start session, about ${advice.minutes} minutes`} onPress={() => void start(advice.title)} /> : null}
         <View style={styles.quick}>
-          <Button kind="quiet" style={{ flex: 1 }} title="Log a run" onPress={() => practise('engine')} />
+          <Button kind="quiet" style={{ flex: 1 }} title="Log a run" onPress={logRun} />
           {profile.equipment.includes('skateboard') ? <Button kind="quiet" style={{ flex: 1 }} title="Log a skate" onPress={() => practise('skateboard')} /> : null}
         </View>
       </View>
+
+      {runFirst ? null : <RunCard history={history} card={card} open={!!open} onStart={startRun} />}
 
       <View style={styles.water}>
         <View style={{ flex: 1, gap: space.s }}>

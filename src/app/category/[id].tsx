@@ -29,6 +29,8 @@ export default function CategoryScreen() {
       <Text kind="title" style={{ marginTop: space.l }}>{category.title}</Text>
       <Text tone="soft">{category.summary}</Text>
 
+      {id === 'running' ? <View style={{ marginTop: space.l }}><Row title="Plans and goals" detail="Running plan, weekly goal, challenges, badges and shoes" last onPress={() => router.push('/running')} /></View> : null}
+
       {ladders.length ? (
         <Section title="Your path">
           {ladders.map((ladder, i) => {

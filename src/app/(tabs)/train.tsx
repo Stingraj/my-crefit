@@ -9,6 +9,8 @@ import { useTheme } from '@/design/theme';
 import { line, space } from '@/design/tokens';
 import { Button, Row, Screen, Section, tap, Text } from '@/design/ui';
 import { describeDay } from '@/domain/dates';
+import { runToday } from '@/domain/runPlan';
+import { planLine } from '@/domain/runText';
 import { useHistory } from '@/lib/history';
 
 export default function Train() {
@@ -17,6 +19,7 @@ export default function Train() {
   const { data: workouts } = useRepo((repo) => repo.workouts());
   if (!history) return <Waiting error={error} retry={retry} />;
   const { library, sets, today } = history;
+  const plan = runToday(history);
   const lastDay = new Map<string, string>();
   for (const set of sets) { const e = library.find(set.step_id); if (e && (lastDay.get(e.category) ?? '') < set.day) lastDay.set(e.category, set.day); }
 
@@ -35,6 +38,10 @@ export default function Train() {
           );
         })}
       </View>
+
+      <Section title="Running">
+        <Row title={plan ? planLine(plan.plan, plan.state) : 'Running plan'} detail={plan ? 'Your week, goal, challenges, badges and shoes' : 'First 5 km, 10 km or half marathon, on the days you choose'} last onPress={() => router.push('/running')} />
+      </Section>
 
       <Section title="Your workouts">
         {workouts?.length ? workouts.map((w, i) => <Row key={w.id} title={w.title} detail={w.plan.map((p) => library.find(p.step_id)?.title).filter(Boolean).join(', ')} last={i === workouts.length - 1} onPress={() => router.push(`/workout/${w.id}`)} />)

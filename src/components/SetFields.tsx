@@ -20,6 +20,7 @@ export function SetFields({ exercise, name, value, onChange }: { exercise: Pick<
       {measure === 'hold' ? long
         ? <NumberField label={`${name}, minutes`} unit="minutes" value={Math.round((value.seconds ?? 0) / 6) / 10} max={1440} onChange={(n) => onChange({ seconds: Math.round(n * 60) })} />
         : <NumberField whole label={`${name}, seconds`} unit="seconds" value={value.seconds ?? 0} max={7200} onChange={(seconds) => onChange({ seconds })} /> : null}
+      {long && exercise.category === 'running' ? <NumberField label={`${name}, kilometres`} unit="km" value={Math.round((value.metres ?? 0) / 10) / 100} max={500} onChange={(n) => onChange({ metres: Math.round(n * 1000) || null })} /> : null}
       {measure === 'distance' ? (
         <>
           <NumberField label={`${name}, ${km ? 'kilometres' : 'metres'}`} unit={km ? 'km' : 'm'} value={km ? Math.round((value.metres ?? 0) / 10) / 100 : value.metres ?? 0} max={km ? 500 : 9999} onChange={(n) => onChange({ metres: Math.round(km ? n * 1000 : n) })} />

@@ -3,7 +3,7 @@ import type { Day } from '@/domain/dates';
 import { toDay, weekOf } from '@/domain/dates';
 import type { SetEntry } from '@/domain/evidence';
 import { monthOf, type Challenge, type ChallengeKind } from '@/domain/rewards';
-import type { RunPlan } from '@/domain/runPlan';
+import { withDays, type RunPlan } from '@/domain/runPlan';
 import { currentShoe, type DistanceGoal, type Shoe } from '@/domain/running';
 import type { Running } from '@/domain/today';
 import type { RaceId } from '@/content/runPlans';
@@ -23,7 +23,9 @@ export type Profile = {
   water_target_ml: number; skill_names: Partial<Record<LadderId, string>>; onboarded_at: string | null; updated_at: string;
 };
 
-export type PlanItem = { step_id: string; sets: number; amount: number; rest: number };
+export type PlanItem = { step_id: string; sets: number; amount: number; rest: number;
+  /** What to do, when it differs from the lesson of the exercise. */
+  note?: string };
 export type Session = { id: string; day: Day; title: string; plan: PlanItem[]; started_at: string; finished_at: string | null; feeling: string | null;
   /** The pair in use when it started. Only means something when the session has a run in it. */
   shoe_id: string | null };
@@ -248,9 +250,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async changeRunDays(id: string, days: number[], long: number) {
       const [plan] = await live<RunPlan>('run_plans', 'AND id = ?', [id]);
       if (!plan) throw new Error('This plan was deleted.');
-      const today = toDay(now());
-      const monday = weekOf(today)[0]!;
-      await update('run_plans', id, { schedule: [...plan.schedule.filter((s) => weekOf(s.from)[0]! < monday), { from: today, days, long }] });
+      await update('run_plans', id, { schedule: withDays(plan.schedule, toDay(now()), days, long) });
       changed();
     },
     /** Ends every open plan. There can be two when two phones each started one. */

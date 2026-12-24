@@ -22,10 +22,10 @@ import { useBackButton } from '@/lib/leave';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), library: await readLibrary(repo) }), id);
+  const { data, error, retry } = useRepo(async (repo) => ({ session: await repo.session(id), sets: await repo.sets(), library: await readLibrary(repo), sessions: await repo.sessions(), running: await repo.running() }), id);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
-  if (data.session.finished_at) return <SessionReview session={data.session} sets={data.sets} library={data.library} />;
+  if (data.session.finished_at) return <SessionReview {...data} session={data.session} />;
   // An exercise made on another phone may not have arrived here yet.
   const plan = data.session.plan.filter((item) => data.library.find(item.step_id));
   if (!plan.length) return <Screen onBack={goBack} title={data.session.title}><Text>The exercises of this session aren’t on this phone yet. Connect to the internet and open it again.</Text></Screen>;
@@ -101,7 +101,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const enough = done.length >= needed(item);
   return (
     <Screen
-      right={<View style={styles.actions}><IconButton icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} /><IconButton icon="close" label="Close session" onPress={() => void close()} /></View>}
+      right={<View style={styles.actions}><IconButton icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} /><IconButton icon="close" label="Close session" onPress={() => void close()} /></View>}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
@@ -113,6 +113,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
       <View style={{ alignItems: 'center', marginTop: space.m }}><Athlete move={step.move} height={150} label={step.own ? undefined : `The athlete showing: ${step.title}`} /></View>
       <Text kind="title" style={{ marginTop: space.m }}>{step.title}</Text>
       <Text tone="soft">{targetText(step, item)}</Text>
+      {item.note ? <Text style={{ marginTop: space.s }}>{item.note}</Text> : null}
       {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}
 
       <View style={styles.work}>
@@ -128,7 +129,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
 
       {step.setup || step.cues.length ? (
         <Section title="How to do it">
-          {step.setup ? <Text>{step.setup}</Text> : null}
+          {step.setup && !item.note ? <Text>{step.setup}</Text> : null}
           {step.cues.length ? <View style={{ gap: space.s, marginTop: space.m }}>{step.cues.map((cue) => <Text key={cue} kind="strong">{cue}</Text>)}</View> : null}
           {step.mistake ? <Text style={{ marginTop: space.m }}>Most common mistake: {small(step.mistake)}</Text> : null}
           {step.caution ? <Text style={{ marginTop: space.m }} tone="error">{step.caution}</Text> : null}

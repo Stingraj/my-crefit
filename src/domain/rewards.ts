@@ -41,7 +41,9 @@ export function suggestTarget(kind: ChallengeKind, runs: readonly Run[], today: 
   return last ? Math.max(Math.floor(last / 500) + 1, Math.round(last / 500 * 1.1)) * 500 : 3000;
 }
 
-export type Badge = { id: string; group: 'Distance in one run' | 'Kilometres in total' | 'Weekly goals' | 'Plans' | 'Monthly challenges'; title: string; how: string; earnedOn: Day | null };
+export type Badge = { id: string; group: 'Distance in one run' | 'Kilometres in total' | 'Weekly goals' | 'Plans' | 'Monthly challenges'; title: string; how: string;
+  /** What stands on the badge itself. */
+  mark: string; earnedOn: Day | null };
 
 const FIRST = [{ id: '5', title: '5 km', metres: 5000 }, { id: '10', title: '10 km', metres: 10_000 }, { id: 'half', title: 'Half marathon', metres: 21_000 }];
 const TOTALS = [25, 50, 100, 250, 500, 1000];
@@ -55,12 +57,12 @@ export function badges(h: Pick<History, 'sets' | 'library' | 'today' | 'running'
     .flatMap((c) => challengeState(c, runs, h.today).doneOn ?? []).sort();
   const finished = (race: RaceId) => h.running.plans.filter((p) => p.race === race).flatMap((p) => planState(p, runs, h.today).finishedOn ?? []).sort()[0] ?? null;
   return [
-    { id: 'first', group: 'Distance in one run', title: 'First run', how: 'Save your first run.', earnedOn: runs[0]?.day ?? null },
-    ...FIRST.map((d): Badge => ({ id: `distance-${d.id}`, group: 'Distance in one run', title: d.title, how: d.id === 'half' ? 'Run 21 km without splitting it.' : `Run ${d.title} without splitting it.`, earnedOn: runs.find((r) => r.longest >= d.metres)?.day ?? null })),
-    ...TOTALS.map((km): Badge => ({ id: `total-${km}`, group: 'Kilometres in total', title: `${km.toLocaleString('en-IN')} km`, how: `Run ${km.toLocaleString('en-IN')} km, all runs together.`, earnedOn: reachedOn(runs, '', always, km * 1000, (r) => r.metres) })),
-    ...[1, 4, 12, 26].map((n): Badge => ({ id: `goals-${n}`, group: 'Weekly goals', title: n === 1 ? 'First weekly goal' : `${n} weekly goals`, how: n === 1 ? 'Reach your weekly distance goal.' : `Reach your weekly distance goal in ${n} weeks. They don’t have to follow each other.`, earnedOn: weeks[n - 1] ?? null })),
-    ...Object.values(RACES).map((race): Badge => ({ id: `plan-${race.id}`, group: 'Plans', title: race.id === 'half' ? 'Half marathon plan' : `${race.metres / 1000} km plan`, how: `Finish the plan “${race.title}”.`, earnedOn: finished(race.id) })),
-    ...[1, 3, 6, 12].map((n): Badge => ({ id: `challenges-${n}`, group: 'Monthly challenges', title: n === 1 ? 'First challenge' : `${n} challenges`, how: `Finish ${n === 1 ? 'a monthly challenge' : `${n} monthly challenges`}.`, earnedOn: months[n - 1] ?? null })),
+    { id: 'first', group: 'Distance in one run', title: 'First run', mark: '1', how: 'Save your first run.', earnedOn: runs[0]?.day ?? null },
+    ...FIRST.map((d): Badge => ({ id: `distance-${d.id}`, group: 'Distance in one run', title: d.title, mark: String(Math.floor(d.metres / 1000)), how: d.id === 'half' ? 'Run 21 km without splitting it.' : `Run ${d.title} without splitting it.`, earnedOn: runs.find((r) => r.longest >= d.metres)?.day ?? null })),
+    ...TOTALS.map((km): Badge => ({ id: `total-${km}`, group: 'Kilometres in total', title: `${km.toLocaleString('en-IN')} km`, mark: km === 1000 ? '1k' : String(km), how: `Run ${km.toLocaleString('en-IN')} km, all runs together.`, earnedOn: reachedOn(runs, '', always, km * 1000, (r) => r.metres) })),
+    ...[1, 4, 12, 26].map((n): Badge => ({ id: `goals-${n}`, group: 'Weekly goals', title: n === 1 ? 'First weekly goal' : `${n} weekly goals`, mark: `${n}×`, how: n === 1 ? 'Reach your weekly distance goal.' : `Reach your weekly distance goal in ${n} weeks. They don’t have to follow each other.`, earnedOn: weeks[n - 1] ?? null })),
+    ...Object.values(RACES).map((race): Badge => ({ id: `plan-${race.id}`, group: 'Plans', title: race.id === 'half' ? 'Half marathon plan' : `${race.metres / 1000} km plan`, mark: String(Math.floor(race.metres / 1000)), how: `Finish the plan “${race.title}”.`, earnedOn: finished(race.id) })),
+    ...[1, 3, 6, 12].map((n): Badge => ({ id: `challenges-${n}`, group: 'Monthly challenges', title: n === 1 ? 'First challenge' : `${n} challenges`, mark: `${n}×`, how: `Finish ${n === 1 ? 'a monthly challenge' : `${n} monthly challenges`}.`, earnedOn: months[n - 1] ?? null })),
   ];
 }
 

@@ -43,6 +43,14 @@ export function placeWeek(week: PlanWeek, days: readonly number[], long: number)
   ].sort((a, b) => a.weekday - b.weekday);
 }
 
+/** Running days to start from: three at most, so some training days stay free for strength. Sunday is the long run. */
+export const usualDays = (race: RaceId, daysPerWeek: number): Pick<RunDays, 'days' | 'long'> =>
+  ({ days: Math.max(RACES[race].minDays, Math.min(3, daysPerWeek)) >= 3 ? [1, 3, 6] : [2, 6], long: 6 });
+
+/** The schedule with new running days from this week on. */
+export const withDays = (schedule: readonly RunDays[], today: Day, days: number[], long: number): RunDays[] =>
+  [...schedule.filter((s) => monday(s.from) < monday(today)), { from: today, days: [...days].sort((a, b) => a - b), long }];
+
 type RanDay = { day: Day; longest: number; like: Run['like'] };
 
 /** All running of one day together. */
