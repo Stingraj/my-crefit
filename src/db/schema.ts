@@ -67,8 +67,17 @@ export const RUNNING = `
   CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
   `;
 
-/** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
+/** Friends. */
+export const ACTIVITY_SHARES = `
+  -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
+  CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
+  `;
+
+/** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. `table.column` asks for a column. */
 type Migration = string | Record<string, string>;
+
+/** Test apps with Friends, with walks and with the shopping list numbered their versions the same way. Each phone gets what it is missing. */
+const LATEST: Migration = { sleep_logs: DAILY_COACH, shoes: RUNNING, activity_shares: ACTIVITY_SHARES };
 
 const MIGRATIONS: Migration[] = [
   `
@@ -122,6 +131,7 @@ const MIGRATIONS: Migration[] = [
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
   { shoes: RUNNING },
+  LATEST,
 ];
 
 /** Tables that sync, parents before children. */
@@ -132,6 +142,7 @@ export const SYNCED = {
   shoes: { json: [], bool: [] },
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
+  activity_shares: { json: ['results'], bool: [] },
   water_logs: { json: [], bool: [] },
   sleep_logs: { json: [], bool: [] },
   meal_logs: { json: [], bool: [] },
@@ -158,7 +169,8 @@ export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> 
       const step = MIGRATIONS[version]!;
       if (typeof step === 'string') await tx.exec(step);
       else for (const [table, sql] of Object.entries(step)) {
-        const known = await tx.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table]);
+        const [name, column] = table.split('.');
+        const known = await tx.all(column ? 'SELECT name FROM pragma_table_info(?) WHERE name = ?' : "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", column ? [name!, column] : [name!]);
         if (!known.length) await tx.exec(sql);
       }
       await tx.exec(`PRAGMA user_version = ${version + 1}`);

@@ -88,7 +88,7 @@ export function Screen({ children, footer, scroll = true, inTabs, onBack, title,
       <View style={styles.column}>
         {header}
         {scroll ? (
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, { paddingTop: top ? 0 : header ? space.s : space.l, paddingBottom: footer ? space.xl : bottom }]}>
             {top ? <View style={{ marginHorizontal: -gutter }}>{top}</View> : null}
             {body}
@@ -128,12 +128,13 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, style
   );
 }
 
-/** With `on`, it is a switch: orange while it is on. */
-export function IconButton({ icon, label, onPress, filled, color, on }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; color?: string; on?: boolean }) {
+/** With `on`, it is a switch: orange while it is on. `count` is a number of things that wait. Say it in the label too. */
+export function IconButton({ icon, label, onPress, filled, color, on, count }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; color?: string; on?: boolean; count?: number }) {
   const theme = useTheme();
   return (
     <Press label={label} role={on === undefined ? 'button' : 'switch'} checked={on} hitSlop={4} onPress={onPress} round={radius.pill} face={on ? theme.accentDeep : filled ? theme.card : undefined} border={on ? theme.accentDeep : filled ? theme.track : undefined} inner={styles.icon}>
       <Icon name={icon} size={22} color={on ? theme.onAccent : color} />
+      {count ? <View style={[styles.count, { backgroundColor: theme.accentDeep }]}><Text kind="small" maxFontSizeMultiplier={1} style={{ color: theme.onAccent, fontFamily: font.semibold }}>{count > 9 ? '9+' : count}</Text></View> : null}
     </Press>
   );
 }
@@ -338,6 +339,7 @@ const styles = StyleSheet.create({
   flatButton: { minHeight: 48, paddingHorizontal: space.m },
   smallButton: { minHeight: 44, paddingHorizontal: space.l, paddingVertical: space.s },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.l, padding: space.l, borderWidth: line.hair },
   list: { paddingVertical: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 60, paddingVertical: space.m },

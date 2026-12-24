@@ -16,6 +16,7 @@ import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
 import { Confetti } from './Confetti';
+import { ShareSection } from './friends/ShareSection';
 import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
 import { RunCharts } from './RunCharts';
@@ -53,7 +54,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const count = sets.filter((s) => s.session_id === session.id).length;
 
   const remove = async () => {
-    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them.', 'Delete')) return;
+    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them. If you shared it, followers can’t see it any more.', 'Delete')) return;
     await (await getRepo()).deleteSession(session.id);
     goBack();
   };
@@ -93,6 +94,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
         })}
       </Section>
       <RunReview session={session} sets={sets} library={library} sessions={sessions} running={running} today={today} />
+      <ShareSection id={session.id} />
       {shared.map(({ kind }, i) => <Button key={kind} kind="quiet" style={{ marginTop: i ? space.s : space.xl }} icon="share" title={shared.length > 1 ? `Share the ${WORDS[kind].one} as image` : 'Share as image'} onPress={() => router.push(`/session/share?id=${session.id}&kind=${kind}`)} />)}
       <Button kind="quiet" style={{ marginTop: shared.length ? space.s : space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
       {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title={routes.length > 1 ? 'Delete only the routes' : 'Delete only the route'} onPress={() => void removeRoute()} /> : null}

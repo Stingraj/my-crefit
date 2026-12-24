@@ -7,6 +7,7 @@ import { withDays, type RunPlan } from '@/domain/runPlan';
 import { currentShoe, type DistanceGoal, type Shoe } from '@/domain/running';
 import type { Running } from '@/domain/today';
 import type { RaceId } from '@/content/runPlans';
+import type { SharedCopy } from '@/domain/share';
 import { extend, legAt, newTrace, routeOf, shapeOf, summarise, type Fix, type Kind, type Leg, type LegFix, type RouteLeg, type Summary } from '@/domain/track';
 import type { OwnExercise, SkillGoal } from '@/content/library';
 import type { BodyPart, Equipment, LadderId, Rule } from '@/content/path';
@@ -55,6 +56,8 @@ export type Track = {
   stopped_at: number | null; legs: Leg[]; tries: { step_id: string; attempts: number; successes: number }[];
 };
 export type Outing = Summary & { id: string; session_id: string; kind: Kind };
+/** Whether followers can see a session. The two in between wait for the next sync. */
+export type ShareState = 'private' | 'sharing' | 'shared' | 'stopping';
 export type BodyCheck = { id: string; day: Day; finished_at: string | null; results: { test: TestId; value: number | null; pain: boolean }[] };
 
 /** Turns a stored row into app values: JSON text into objects, 0 and 1 into booleans. */
@@ -213,10 +216,27 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
         await tx.run('UPDATE training_sets SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('UPDATE outings SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('UPDATE training_sessions SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?', [at, at, id]);
+        await tx.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
         await tx.run('DELETE FROM routes WHERE session_id = ?', [id]);
       });
       changed();
       removed();
+    },
+
+    async shareState(id: string): Promise<ShareState> {
+      const [row] = await db.all<{ deleted_at: string | null; dirty: number }>('SELECT deleted_at, dirty FROM activity_shares WHERE id = ?', [id]);
+      if (!row) return 'private';
+      if (row.deleted_at) return row.dirty ? 'stopping' : 'private';
+      return row.dirty ? 'sharing' : 'shared';
+    },
+    async saveShare(id: string, copy: SharedCopy) {
+      await insert('activity_shares', { id, ...copy });
+      changed();
+    },
+    async stopSharing(id: string) {
+      const at = now().toISOString();
+      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
+      changed();
     },
 
     /** Exercises added while training. */
