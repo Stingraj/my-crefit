@@ -1,6 +1,6 @@
 # Status
 
-Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the combined app with running plans, yoga and the page of a finished run, all made safer.
+Phases 3 and 6 of 7, with parts of phases 5 and 7. 24 December 2026. Version 0.8.0: long challenges, achievements for everything you save, things Mo can wear, and reminders.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For runs and skates, the walk-through used a simulated GPS signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -33,6 +33,9 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the 
 | Safe running goals | The distance to aim for grows by about one kilometre a week from what you really ran. Typed runs that can't be true are questioned before they are saved |
 | Interrupted recording | Every position is saved as it arrives. If the phone closes the app, the run is still there, says when it stopped, and can go on |
 | Location privacy | The app explains itself before it asks. MOTION never uploads a route. The map service sees which area is on the screen. You can turn off saving routes, turn off the map, and delete one route or all of them without losing the numbers |
+| Long challenges | A few small things every day for 3 to 365 days: four ready ones (7, 21, 30 and 75 days) or your own. Moving, water, sleep, meals and skills tick themselves from what you save. Everything can also be ticked by hand. Yesterday can be filled in until midnight. A missed day is added at the end, or you start again at day 1, as you choose. Tasks about eating less, skipping meals or losing weight are refused |
+| Achievements | 39, for training days, weeks in a row, skills, records, sleep, food, water and challenges. They are worked out from your records each time. None is about your weight or about eating less. Today celebrates new ones once |
+| What Mo wears | 13 things, each earned with an achievement, from wristbands to a crown. He wears them wherever he moves in 3D, and can try on what you haven’t earned yet |
 | Food | 85 common Indian and everyday foods with estimated energy, protein, carbs, fat and price. Log meals, add your own, and get suggestions that fit your diet, your budget and what is left today. No weight-loss target for people with a health condition, from 70 years, or with a low weight |
 | Sleep and weight | One entry a night and a day. A short night makes today's session lighter |
 | Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance skated, clean tries, what got better, levels, best results |
@@ -46,6 +49,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the 
 | Mo on a real phone | He should move smoothly on Today and not make the phone hot. The browser test draws him without a graphics card, so it says nothing about speed |
 | AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records are then sent to Claude, but no places or routes. Numbers in an answer are checked against your records. Messages about emergencies, pain, illness and crash diets are answered on the phone and not sent. No list of words catches every such message |
 | Android app | Install the test build on a phone |
+| Reminders | Profile, then Reminders. Turn on one, allow notifications, and set the training time a few minutes ahead. It should come with the app closed, open the right screen when you tap it, and stay away on a day you already trained. The rules are tested, but a browser can’t show reminders |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
 | A run with a locked screen | Start a run outside, lock the phone, walk or run at least one kilometre you know, then finish. Compare the distance, and check that the route has no straight cuts |
@@ -61,7 +65,6 @@ The camera check does not count reps.
 |---|---|
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
 | 5 | Recipes with ingredients and steps, cheaper swaps, your own local prices, a whole day planned for one budget |
-| 6 | 75 Hard and other long challenges, achievements outside running, Mo's accessories, reminders |
 | 7 | Weekly plans for strength, trick video library, health data |
 
 ## Blocked or waiting
@@ -75,6 +78,10 @@ The camera check does not count reps.
 
 ## Known limits
 
+- Reminders are planned for a week ahead each time the app opens or something is saved. Android can deliver them some minutes late to save battery.
+- A challenge follows the clock of the phone. The same challenge on two phones in different time zones can end a day at different times.
+- Small pictures of Mo, for example in the tab bar and in lists, don’t show what he wears.
+- The check for unsafe challenge tasks reads English words. It can’t catch everything.
 - Energy, nutrients and prices of foods are estimates for a usual serving, not values from the official Indian food tables.
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.

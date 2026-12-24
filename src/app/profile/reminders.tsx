@@ -43,9 +43,9 @@ export default function RemindersScreen() {
   const running = currentChallenge(history.challenges, history);
   const toggle = async (kind: ReminderKind) => {
     const on = !s[kind].on;
-    setSaved({ ...s, [kind]: { ...s[kind], on } });
-    // The phone is asked only now, when it is clear what for.
+    // The phone is asked only now, when it is clear what for, and before anything is planned.
     if (on) setAllowed(await askToRemind().catch(() => false));
+    setSaved({ ...s, [kind]: { ...s[kind], on } });
   };
   const days = (day: number) => {
     const list = s.train.days.includes(day) ? s.train.days.filter((d) => d !== day) : [...s.train.days, day].sort();

@@ -5,4 +5,4 @@ export const canRemind = false;
 export const mayRemind = async () => false;
 export const askToRemind = async () => false;
 export async function planOnPhone(_list: readonly Reminder[]) {}
-export function useReminderTap() {}
+export function useReminderTap(_ready: boolean) {}

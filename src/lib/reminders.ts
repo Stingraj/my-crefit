@@ -24,43 +24,46 @@ export async function askToRemind(): Promise<boolean> {
   return (await mayRemind()) || (await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowSound: true, allowBadge: false } })).granted;
 }
 
-let waiting: readonly Reminder[] | null = null;
-let working = false;
-/** Replaces every reminder that is planned. While one plan is being written, only the newest of the next ones counts. */
-export async function planOnPhone(list: readonly Reminder[]) {
-  waiting = list;
-  if (working) return;
-  working = true;
-  try {
-    while (waiting) {
-      const next: readonly Reminder[] = waiting;
-      waiting = null;
-      await Notifications.cancelAllScheduledNotificationsAsync();
-      if (!next.length || !(await mayRemind())) continue;
-      await channel();
-      for (const r of next) {
-        if (waiting) break;
-        await Notifications.scheduleNotificationAsync({
-          identifier: r.id, content: { title: r.title, body: r.body, data: { url: r.url } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
-        });
-      }
+let newest = 0;
+let queue: Promise<unknown> = Promise.resolve();
+/**
+ * Replaces every reminder that is planned, one plan after the other. Of several waiting plans only the newest counts.
+ * Resolves to false when the phone doesn't allow reminders, so it can be tried again.
+ */
+export function planOnPhone(list: readonly Reminder[]): Promise<boolean> {
+  const mine = ++newest;
+  const write = async () => {
+    if (mine !== newest) return true;
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    if (!list.length) return true;
+    if (!(await mayRemind())) return false;
+    await channel();
+    for (const r of list) {
+      if (mine !== newest) return true;
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.id, content: { title: r.title, body: r.body, data: { url: r.url } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
+      });
     }
-  } finally { working = false; }
+    return true;
+  };
+  const done = queue.then(write);
+  queue = done.catch(() => undefined);
+  return done;
 }
 
-/** Opens the screen a reminder is about, also when tapping it started the app. */
-export function useReminderTap() {
+/** Opens the screen a reminder is about. When tapping it started the app, that waits until there are screens to open. */
+export function useReminderTap(ready: boolean) {
   const response = Notifications.useLastNotificationResponse();
   const handled = useRef<string | null>(null);
   useEffect(() => {
     const request = response?.notification.request;
     const url = request?.content.data?.url;
-    if (!request || typeof url !== 'string' || !url.startsWith('/')) return;
+    if (!ready || !request || typeof url !== 'string' || !url.startsWith('/')) return;
     const key = `${request.identifier}-${response.notification.date}`;
     if (handled.current === key) return;
     handled.current = key;
     Notifications.clearLastNotificationResponse();
     router.navigate(url as Href);
-  }, [response]);
+  }, [ready, response]);
 }
