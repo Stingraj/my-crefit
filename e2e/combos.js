@@ -106,8 +106,8 @@ async function coach(browser) {
   await log(p, 'Push-up', 2, { reps: 15 }); await log(p, 'Wall sit', 20, { seconds: 60 });
   await p.workouts(); await p.tap(/^Your whole body/); await p.shot('221-body', true); ok(await p.see(/1 day in the last seven/), 'one push-up session counts for push'); ok(await count(p, /^Push, 1 day.*, Kept$/), 'a screen reader hears that it is kept');
   await p.tap(/^Train what’s missing/); ok(await p.see('What your body is missing') && !await count(p, /^Show Push-up\./), 'one tap makes a session for the rest'); await p.shot('222-missing', true); await p.tap('Start workout'); ok(await p.see(/^Exercise 1 of/), 'and starts it');
-  await p.tap('Go back'); await p.page.waitForTimeout(500);
-  while (!await p.page.getByRole('tab', { name: 'Coach' }).filter({ visible: true }).count()) await p.tap('Go back');
+  await p.tap('Go back'); // The page behind it can take a moment. A second tap too early would leave the chat again.
+  while (!await p.page.getByRole('tab', { name: 'Coach' }).filter({ visible: true }).first().waitFor({ timeout: 4000 }).then(() => true, () => false)) await p.tap('Go back');
   await p.tab('Coach');
   const ask = async (text, answer, what) => { await p.fill('Message', text); await p.tap('Send'); ok(await p.see(answer, 25000), what); };
   await ask('Can I juggle while skating?', /helmet|cruise|on its own|step off/i, 'Mo knows how to juggle on a board'); ok(await count(p, /^Skate and juggle/) === 1, 'and opens the lesson'); await p.shot('223-chat-combine');
