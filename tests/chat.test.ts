@@ -159,7 +159,11 @@ describe('coach chat', () => {
   it('rejects AI answers with borrowed numbers, too little food or an exercise that hurts', () => {
     const h = history({ profile: { ...SAVED_PROFILE, food_budget_inr: 200, pain_areas: ['knee'] } });
     const facts = coachFacts(h);
-    expect(numbersAreKnown('Your best is 6 push-ups.', facts, 'my best')).toBe(false); // Only in the date.
+    expect(numbersAreKnown('Your best is 6 push-ups.', facts, 'my best')).toBe(false); // Only in the date, or as a price.
+    const priced = ['Food ideas today: 1.5 servings of Poha (474 kcal, 10 g protein, 17 rupees).'];
+    expect(numbersAreKnown('Eat 1.5 servings of poha for ₹17. That is 474 kcal.', priced, 'food')).toBe(true);
+    expect(numbersAreKnown('Your best is 17 push-ups.', priced, 'food')).toBe(false);
+    expect(numbersAreKnown('Eat 17 servings.', priced, 'food')).toBe(false);
     expect(numbersAreKnown('Eat only 200 kcal today.', facts, 'what to eat')).toBe(false); // Only the budget.
     expect(numbersAreKnown('That fits your ₹200.', facts, 'what to eat')).toBe(true);
     expect(numbersAreKnown('Yes, 500 kcal a day is fine.', facts, 'can I eat 500 kcal')).toBe(false);

@@ -34,6 +34,10 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
+  const dal = await phone.repo.saveOwnFood(null, { name: 'Family dal', serving: '1 bowl', slots: ['lunch'], portions: 4, kcal: null, protein: null, carbs: null, fat: null, price: null, recipe: [{ id: 'toor-dal', grams: 200 }] });
+  await phone.repo.savePrice('rice', { pack: 5000, price: 275 });
+  await phone.repo.replacePlan([{ day: '2026-03-05', meal: 'lunch', food_id: dal, servings: 1.5 }]);
+  await phone.repo.markShopping('rice', 'have');
   await phone.repo.saveShare(session, { day: '2026-03-04', title: 'Push', minutes: 1, results: [{ title: 'Push-up', detail: '12 reps', best: true }] });
   const start = phone.clock.now.getTime();
   await phone.repo.startTrack('run', 'run-easy');
@@ -79,6 +83,8 @@ describe('server access', () => {
     expect(running.challenges).toMatchObject([{ month: '2026-03-01', kind: 'longest', target: 8000 }]);
     expect(running.shoes).toEqual((await repo.running()).shoes);
     expect((await fresh.repo.session(session))!.shoe_id).toBe(running.shoes[0]!.id);
+    expect(await fresh.repo.kitchen()).toEqual(await repo.kitchen());
+    expect(await fresh.repo.kitchen()).toMatchObject({ own: [{ name: 'Family dal', slots: ['lunch'], recipe: [{ id: 'toor-dal', grams: 200 }] }], prices: [{ price: 275 }], plan: [{ servings: 1.5 }], marks: [{ state: 'have' }] });
   });
 
   it('hides every table from other accounts and from visitors', async () => {

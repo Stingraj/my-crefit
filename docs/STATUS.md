@@ -1,6 +1,6 @@
 # Status
 
-Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.8.0: one app with running plans, yoga, walks and rides, Friends, long challenges, achievements for everything you save, things Mo can wear, and reminders.
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.8.0: one app with running plans, yoga, walks and rides, a food tracker with a meal plan and shopping list, Friends, long challenges, achievements for everything you save, things Mo can wear, and reminders.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -39,7 +39,11 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Long challenges | A few small things every day for 3 to 365 days: four ready ones (7, 21, 30 and 75 days) or your own. Moving, water, sleep, meals and skills tick themselves from what you save. Everything can also be ticked by hand. Yesterday can be filled in until midnight. A missed day is added at the end, or you start again at day 1, as you choose. Tasks about eating less, skipping meals or losing weight are refused |
 | Achievements | 39, for training days, weeks in a row, skills, records, sleep, food, water and challenges. They are worked out from your records each time. None is about your weight or about eating less. Today celebrates new ones once |
 | What Mo wears | 13 things, each earned with an achievement, from wristbands to a crown. He wears them wherever he moves in 3D, and can try on what you haven’t earned yet |
-| Food | 85 common Indian and everyday foods with estimated energy, protein, carbs, fat and price. Log meals, add your own, and get suggestions that fit your diet, your budget and what is left today. No weight-loss target for people with a health condition, from 70 years, or with a low weight |
+| Food | 85 common Indian and everyday dishes. Energy, protein, carbs, fat and price are added up from 68 ingredients. Log with one tap and undo it, change an amount, repeat a meal or a whole day. Your energy target rises with the training you really did. No weight-loss target for people with a health condition, from 70 years, or with a low weight |
+| Your own food | Type in ingredients and portions, and the app works out the rest. Or type in the numbers from a label |
+| Meal ideas | They fit your diet and what is left of today's energy, protein and money, and each says why. Swap one and the others stay |
+| Meal plan | One to seven days, with meals that share ingredients. Change an amount, take another idea, choose a meal yourself, or remove it |
+| Shopping list | Adds up the plan in whole packs, sorted the way a shop is. Mark what is at home and what is in the basket, enter your own prices, and send the list. It says when the bill is over your budget, and by how much |
 | Sleep and weight | One entry a night and a day. A short night makes today's session lighter |
 | Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance walked, cycled and skated, clean tries, what got better, levels, best results |
 | Profile | Change every answer, light or dark look, export or delete your data |
@@ -71,7 +75,7 @@ The camera check does not count reps.
 | Phase | What |
 |---|---|
 | 4 | Counting reps with the camera, camera Body Check, form feedback |
-| 5 | Recipes with ingredients and steps, cheaper swaps, your own local prices, a whole day planned for one budget |
+| 5 | Cooking steps, foods you want to avoid, ordering from a shop inside the app, logging with a barcode or a photo |
 | 7 | Weekly plans for strength, trick video library, health data |
 
 ## Blocked or waiting
@@ -90,7 +94,10 @@ The camera check does not count reps.
 - A challenge follows the clock of the phone. The same challenge on two phones in different time zones can end a day at different times.
 - Small pictures of Mo, for example in the tab bar and in lists, don’t show what he wears.
 - The check for unsafe challenge tasks reads English words. It can’t catch everything.
-- Energy, nutrients and prices of foods are estimates for a usual serving, not values from the official Indian food tables.
+- Energy and nutrients are calculated from raw ingredients, with values from the public USDA tables, not from the official Indian food tables. Tea, samosa and vada pav are plain estimates. Your own cooking can differ, most of all in oil.
+- Prices are estimates until you enter yours. Salt, spices, water and cooking gas are not counted.
+- There is no way to leave out a food because of an allergy yet. Check every idea yourself.
+- The meals of a day stay within your budget. The bill in the shop can be higher, because shops sell whole packs. The list says so.
 - The iPhone app would include a large camera model that isn't used. It is already left out on Android.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup. The same is true for routes, except that the data export does include them.

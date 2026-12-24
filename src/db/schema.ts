@@ -87,6 +87,21 @@ export const CHALLENGES = `
   ALTER TABLE profiles ADD COLUMN mo_wears TEXT NOT NULL DEFAULT '[]';
   `;
 
+/** Your own foods and prices, the meals you planned, and what you ticked on the shopping list. */
+export const KITCHEN = `
+  -- A food with typed numbers, or a recipe. A recipe is worked out from its ingredients, so its numbers stay empty here.
+  CREATE TABLE own_foods (${synced},
+    name TEXT NOT NULL, serving TEXT NOT NULL DEFAULT '1 serving', slots TEXT NOT NULL DEFAULT '[]', portions REAL NOT NULL DEFAULT 1,
+    kcal REAL, protein REAL, carbs REAL, fat REAL, price REAL, recipe TEXT NOT NULL DEFAULT '[]');
+
+  -- What you pay for one pack. The pack is in grams, millilitres or pieces, like the ingredient.
+  CREATE TABLE food_prices (${synced}, ingredient_id TEXT NOT NULL, pack REAL NOT NULL, price REAL NOT NULL);
+
+  -- The shopping list is not stored. It is added up from these meals.
+  CREATE TABLE planned_meals (${synced}, day TEXT NOT NULL, meal TEXT NOT NULL, food_id TEXT NOT NULL, servings REAL NOT NULL DEFAULT 1);
+  CREATE TABLE shopping_marks (${synced}, ingredient_id TEXT NOT NULL, state TEXT NOT NULL);
+  `;
+
 /** Either SQL to run, or SQL that is only run when the table (or `table.column`) it is named after doesn't exist yet. */
 type Migration = string | Record<string, string>;
 
@@ -145,8 +160,8 @@ const MIGRATIONS: Migration[] = [
   { activity_shares: ACTIVITY_SHARES, sleep_logs: DAILY_COACH },
   { shoes: RUNNING },
   { 'tracks.auto_pause': PAUSE_AND_VOICE },
-  // Friends, running and the voice were built side by side, so test apps had them in a different order. Every phone gets what it is missing.
-  { activity_shares: ACTIVITY_SHARES, shoes: RUNNING, 'tracks.auto_pause': PAUSE_AND_VOICE, day_challenges: CHALLENGES },
+  // Friends, running, food and the voice were built side by side, so test apps had them in a different order. Every phone gets what it is missing.
+  { activity_shares: ACTIVITY_SHARES, shoes: RUNNING, 'tracks.auto_pause': PAUSE_AND_VOICE, own_foods: KITCHEN, day_challenges: CHALLENGES },
 ];
 
 /** Tables that sync, parents before children. */
@@ -173,6 +188,10 @@ export const SYNCED = {
   outings: { json: ['splits', 'efforts'], bool: [] },
   day_challenges: { json: ['tasks'], bool: [] },
   challenge_ticks: { json: [], bool: [] },
+  own_foods: { json: ['slots', 'recipe'], bool: [] },
+  food_prices: { json: [], bool: [] },
+  planned_meals: { json: [], bool: [] },
+  shopping_marks: { json: [], bool: [] },
 } as const satisfies Record<string, { json: readonly string[]; bool: readonly string[] }>;
 
 export type SyncedTable = keyof typeof SYNCED;

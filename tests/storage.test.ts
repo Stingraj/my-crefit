@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
-import { ACTIVITY_SHARES, DAILY_COACH, migrate, OUTINGS, RUNNING } from '@/db/schema';
+import { ACTIVITY_SHARES, DAILY_COACH, KITCHEN, migrate, OUTINGS, RUNNING } from '@/db/schema';
 import { challengeState as dayState } from '@/domain/challenge';
 import { bestOf, qualifyingDays } from '@/domain/evidence';
 import { challengeState } from '@/domain/rewards';
@@ -128,7 +128,7 @@ describe('storage on the phone', () => {
   const VOICE = 'ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0; ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;';
   it.each([
     ['0.7.0, without Friends', RUNNING, 5], ['the voice, without Friends', `${RUNNING} ${VOICE}`, 6], ['Friends, without running', ACTIVITY_SHARES, 5],
-    ['Friends and running, without the voice', `${ACTIVITY_SHARES} ${RUNNING}`, 6], ['all three', `${ACTIVITY_SHARES} ${RUNNING} ${VOICE}`, 7], ['none of them', '', 4],
+    ['Friends and running, without the voice', `${ACTIVITY_SHARES} ${RUNNING}`, 6], ['all three', `${ACTIVITY_SHARES} ${RUNNING} ${VOICE}`, 7], ['food, without Friends', `${RUNNING} ${KITCHEN}`, 6], ['none of them', '', 4],
   ])('gives a phone with %s everything that is missing', async (_, sql, version) => {
     const dir = mkdtempSync(join(tmpdir(), 'motion-'));
     const file = join(dir, 'motion.db');
@@ -141,6 +141,7 @@ describe('storage on the phone', () => {
     expect(await db.all(tables)).toEqual(await fresh.db.all(tables));
     expect(await repo.shareState('s')).toBe('private');
     expect(await repo.dayChallenges()).toEqual({ list: [], ticks: [] });
+    expect(await repo.kitchen()).toEqual({ own: [], prices: [], plan: [], marks: [] });
     fresh.close();
     close();
     rmSync(dir, { recursive: true });
@@ -627,5 +628,83 @@ describe('challenges over several days', () => {
     expect((await repo.profile())!.mo_wears).toEqual(['cap', 'medal']);
     close();
     rmSync(dir, { recursive: true });
+  });
+});
+
+describe('your kitchen', () => {
+  const dal = { name: 'Family dal', serving: '1 bowl', slots: ['lunch' as const], portions: 4, kcal: null, protein: null, carbs: null, fat: null, price: null, recipe: [{ id: 'toor-dal', grams: 200 }] };
+
+  it('opens a phone from before the kitchen and keeps its meals', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 4);
+    await old.db.exec("INSERT INTO meal_logs (id, created_at, updated_at, dirty, day, meal, food_id, name, servings, kcal, protein, carbs, fat) VALUES ('m', '2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', 0, '2026-03-01', 'lunch', 'dal-rice', 'Dal and rice', 1, 420, 15, 73, 7);");
+    old.close();
+    const { repo, close } = await openTestDb(file);
+    expect(await repo.meals()).toMatchObject([{ id: 'm', kcal: 420 }]); // The numbers it was logged with.
+    expect(await repo.kitchen()).toEqual({ own: [], prices: [], plan: [], marks: [] });
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('corrects a meal, and logs several at once', async () => {
+    const { repo } = await openTestDb();
+    const base = { food_id: null, servings: 1, kcal: 300, protein: 10, carbs: 40, fat: 8 };
+    await repo.addMeals([{ ...base, day: '2026-03-04', meal: 'breakfast', name: 'Poha' }, { ...base, day: '2026-03-04', meal: 'breakfast', name: 'Banana' }]);
+    const [poha] = await repo.meals();
+    await repo.updateMeal(poha!.id, { servings: 2, kcal: 600, meal: 'lunch' });
+    expect(await repo.meals()).toMatchObject([{ name: 'Poha', servings: 2, kcal: 600, meal: 'lunch', protein: 10 }, { name: 'Banana', kcal: 300 }]);
+    expect(await repo.exportAll()).toMatchObject({ meal_logs: [{ name: 'Poha' }, { name: 'Banana' }], own_foods: [] });
+  });
+
+  it('saves, changes and deletes your own food, and takes it off the plan', async () => {
+    const { repo } = await openTestDb();
+    const id = await repo.saveOwnFood(null, dal);
+    expect((await repo.kitchen()).own).toEqual([{ id, ...dal }]);
+    await repo.saveOwnFood(id, { ...dal, portions: 2 });
+    expect((await repo.kitchen()).own).toMatchObject([{ id, portions: 2 }]);
+    await repo.addMeal({ meal: 'lunch', food_id: id, name: dal.name, servings: 1, kcal: 172, protein: 11, carbs: 31, fat: 1 });
+    await repo.replacePlan([{ day: '2026-03-05', meal: 'lunch', food_id: id, servings: 1 }, { day: '2026-03-05', meal: 'dinner', food_id: 'dal-rice', servings: 1 }]);
+    await repo.deleteOwnFood(id);
+    const kitchen = await repo.kitchen();
+    expect(kitchen.own).toEqual([]);
+    expect(kitchen.plan).toMatchObject([{ food_id: 'dal-rice' }]);
+    expect(await repo.meals()).toMatchObject([{ name: 'Family dal', kcal: 172 }]); // What you ate stays.
+  });
+
+  it('keeps one price for each ingredient', async () => {
+    const { repo } = await openTestDb();
+    await repo.savePrice('rice', { pack: 5000, price: 275 });
+    await repo.savePrice('rice', { pack: 1000, price: 70 });
+    await repo.savePrice('oil', { pack: 1000, price: 150 });
+    expect((await repo.kitchen()).prices).toMatchObject([{ ingredient_id: 'rice', pack: 1000, price: 70 }, { ingredient_id: 'oil', price: 150 }]);
+    await repo.savePrice('rice', null);
+    expect((await repo.kitchen()).prices.map((p) => p.ingredient_id)).toEqual(['oil']);
+  });
+
+  it('starts a new list with a new plan, and remembers what is at home', async () => {
+    const { repo } = await openTestDb();
+    await repo.replacePlan([{ day: '2026-03-04', meal: 'lunch', food_id: 'dal-rice', servings: 1 }]);
+    await repo.markShopping('rice', 'have');
+    await repo.markShopping('onion', 'bought');
+    await repo.markShopping('oil', 'bought');
+    await repo.markShopping('oil', null);
+    expect((await repo.kitchen()).marks).toEqual([{ ingredient_id: 'rice', state: 'have' }, { ingredient_id: 'onion', state: 'bought' }]);
+    await repo.replacePlan([{ day: '2026-03-05', meal: 'dinner', food_id: 'poha', servings: 1.5 }]);
+    const kitchen = await repo.kitchen();
+    expect(kitchen.plan).toMatchObject([{ day: '2026-03-05', meal: 'dinner', food_id: 'poha', servings: 1.5 }]);
+    expect(kitchen.marks).toEqual([{ ingredient_id: 'rice', state: 'have' }]);
+    await repo.updatePlanned(kitchen.plan[0]!.id, { food_id: 'upma', servings: 1 });
+    expect((await repo.kitchen()).plan).toMatchObject([{ food_id: 'upma', servings: 1 }]);
+    await repo.deletePlanned(kitchen.plan[0]!.id);
+    expect((await repo.kitchen()).plan).toEqual([]);
+  });
+
+  it('starts empty after everything is deleted', async () => {
+    const { repo } = await openTestDb();
+    await repo.saveOwnFood(null, dal);
+    await repo.savePrice('rice', { pack: 1000, price: 70 });
+    await repo.wipe();
+    expect(await repo.kitchen()).toEqual({ own: [], prices: [], plan: [], marks: [] });
   });
 });
