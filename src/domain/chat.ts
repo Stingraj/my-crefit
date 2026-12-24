@@ -15,6 +15,7 @@ import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood 
 import { attempt, formatMark, heldText } from './officialRecords';
 import { foodToday } from './shopping';
 import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMinutes, sleepWeek } from './sleep';
+import { hitTheHead, isAboutAChild, partsNamed, plain, RISKY, seriousIn, wantsToPrevent } from './serious';
 import { partName, sorePlaces } from './sore';
 import { allProgress, decide, neglected, trainedDays, type History } from './today';
 import { allowed, buildWorkout, planKcal, targetFor, tooHard, weekPlan } from './workouts';
@@ -80,77 +81,14 @@ function exercisesIn(text: string, library: Library): string[] {
   return [...new Set(found.sort((a, b) => a.at - b.at).map((f) => f.id))];
 }
 
-const PARTS: [RegExp, BodyPart][] = [[/wrist/, 'wrist'], [/shoulder|kandh|bhujam/, 'shoulder'], [/elbow/, 'elbow'], [/back|spine|kamar|nadumu/, 'back'], [/hip/, 'hip'], [/knee|ghutna|ghutne|mokaa?lu/, 'knee'], [/shin|calf|calves|pindli/, 'shin'], [/ankle|foot|feet|heel|sole|achilles/, 'ankle']];
-
 /** A sore muscle is normal after training. A sore joint isn't. */
 const JOINTS: readonly BodyPart[] = ['wrist', 'elbow', 'knee', 'ankle'];
-
-/*
- * Words for what is serious, also misspelled, in Hindi and in Telugu. A list like this always misses
- * something. When in doubt it is better to be careful once too often.
- */
-const HEART = '(chest|chh?ath?i|seene|gunde)';
-const HURTS = '(pain\\w*|pian|hurt\\w*|tight\\w*|pressure|squeez\\w*|heavy|ach(e|es|ing)|dard|noppi)';
-const EMERGENCY = [
-  new RegExp(`\\b${HEART}( \\w+){0,3} ${HURTS}\\b|\\b${HURTS}( \\w+){0,3} ${HEART}\\b`),
-  /\b(cant|cannot|can not|couldnt|hard to|hardly|trouble|difficulty|difficult to|struggl\w*|unable to|not able to|problem) (\w+ )?breath/, /\bshort(ness)? of breath|\bbreath?less|\bout of breath\b.*\b(rest|sitting|always)/,
-  /\bsaans\b.*\b(nahi|nahin|phool\w*|ruk\w*|takleef|dikkat)\b|\boo?piri\b/, /\b(faint(ed|ing)?|dizz\w*|light ?headed|passed out|passing out|black(ed|ing) out|chakkar|behosh\w*|kallu tirug\w*)\b/,
-  /\bnumb(ness)? (in|on)\b|\bheart (attack|racing)|\bstroke\b/,
-  /\bheart (\w+ )?(racing|pounding|fluttering)\b|\bheart (\w+ )?beat\w*( \w+){0,2} (fast|hard|irregular\w*)\b/, /\bheart (\w+ ){0,2}(skip\w*|miss\w*) (\w+ ){0,2}beats?\b|\bpalpitation\w*/, /\b(vision|eyesight|eyes|everything) (went|goes|going|turned|got) (black|dark|blurr?y)\b/,
-];
-const SUPPORT = [
-  /\bkill(ing)? my ?self|\bsui?ci?de?\b|\bsui?ci?dal\b|\bsuiside|\b(end|ending|take|taking) my (own )?life\b|\bend(ing)? it all\b/, /\b(dont|do not|cant|cannot|no longer) see (the |a |any )?(point|reason|purpose) (of|in|to|for) (live|living|life|going on|being here)\b/, /\b(want|wanna|wish|going)( to)?( \w+)? die\b|\bwish i (was|were) dead\b|\bbetter off dead\b/,
-  /\b(dont|do not|didnt|no longer|not) want(ed)? to (live|be alive|exist|wake up)\b|\bno (reason|point) (to|in|of) (live|living|life)\b/, /\blife (is|isnt|feels)( not)? (worth|meaningless|pointless)|\bnot worth living\b|\bhate my life\b|\bgiv(e|en|ing) up on life\b/,
-  /\b(hurt|harm|cut|burn)(ting|ing)? my ?self\b|\bself.?harm/, /\bmar(na| ja+na| ja+u\w*)( \w+)? cha\w+|\bmarna hai\b|\bje+na nahin?\b|\bje+ne ka mann\b|\bkhudk[hu]+shi|\baa?tmahatya|\bchav+a+li\b|\bcha+va+lani\b|\bchachipo\w*|\bchanipo\w*/,
-  /\b(cant|cannot|can not) go on( (like this|living|any ?more|any longer))?\s*[.!?]*\s*$/, /\b(feel|feeling|im|i am) (so |completely |totally )?(hopeless|worthless)\b/, /\bjump(ing)? (off|from) (a |the |my |this )?(\w+ )?(roof|building|bridge|balcony|terrace|cliff|tower)\b/,
-  /\banorexi|\bbulimi|\beating disorder|\bpurging\b/, /\bstarv\w* my ?self|\bma(ke|king|de) my ?self (throw|sick|vomit|puke)|\bthrow(ing)? up (my )?(food|after)/,
-  /\bstop(ped|ping)? eating( for| anything| at all| food| completely|\s*[?.!]*\s*$)|\b(have ?nt|have not|not|didnt) (eaten|eat|eating)( anything| food)? (for|in|since) .*\b(days?|weeks?)\b/,
-];
-const PAIN = [/\b(pain(ful|ing|s)?|hurts?|hurting|aches?|aching|injur\w*|swollen|swelling|sprain\w*|strain(ed)?|sore|soreness|dard|noppi|noppulu|fractur\w*|dislocat\w*|torn|shin splints?)\b/,
-  /\bpulled (a |my )?(muscle|hamstring|back|calf|groin|quad)/, /\bsomething (popped|snapped|cracked)\b|\b(popped|snapped) (in )?my\b|\bslip(ped)? dis[ck]\b|\bsciatica\b|\bherniated\b/, /^(?!.*\b(period|menstrual)\b).*\bcramp\w*/, /\b(twist|broke|broken|tore)(ed)? (a |my )/];
-/** A lift named after a body part, such as a back squat, is not that body part. */
-const LIFT = '(?! (?:squats?|press\\w*|push\\w*|raises?|thrusts?|curls?|extensions?|rows?|flips?|levers?|circles?|hinges?|openers?|tucks?|bridges?|taps?|stands?|on track)\\b)';
-const SPOT = `(?:wrists?|shoulders?|elbows?|back|spine|neck|hips?|knees?|shins?|calf|calves|ankles?|foot|feet|heels?|achilles|hamstrings?|groin)\\b${LIFT}`;
-const LINK = '(?: (?:is|are|was|feels?|gets?|got|keeps?|goes|has|have|been|really|so|very|always|just|still|all|a|bit|pretty|full|of|\\w+ly)){0,4}';
-const WRONG = '(?:stuck(?! (?:on|under) the)|bad|mess\\w*|click\\w*|pop(?:s|ped|ping)?(?! the)|crack\\w*|grind\\w*|buckl\\w*|lock(?:s|ed|ing)?|unstable|killing|wonky|busted|tingl\\w*|gave (?:way|out)|giv(?:e|es|ing) (?:way|out)|went out|wont (?:bend|move)|cant (?:bend|move))';
-/** Something is wrong with a body part, in words other than pain. */
-const TROUBLE = [new RegExp(`\\bmy (?:\\w+ )?${SPOT}${LINK} ${WRONG}\\b`), new RegExp(`\\b(?:bad|messed up|busted|dodgy) (?:left |right |lower |upper )?${SPOT}`), new RegExp(`\\b${SPOT} (?:problems?|issues?|trouble)\\b`),
-  /\b(in|with|wearing|have|has|got) (a|an|my) (\w+ )?(cast|sling)\b(?! train)|\bcrutch(es)?\b/];
-/** A blow to the head can look harmless at first. */
-const HEAD = /\bconcuss\w*|\bhead injur\w*|\b(hit|bump\w*|bang\w*|smack\w*|knock\w*|crack\w*|landed on|fell on|fell onto) (\w+ )?(my|the) head\b|\b(hit|blow) (to|on) (my |the )?head\b|\b(got|was|been) knocked out\b|\bunconscious\b/;
-/** A broken record is good news and a broken board is bad luck. A broken leg on the way there is an injury. */
-const BROKE = /\b(?:broke|broken) (?:\w+ ){0,4}?(?:records?|prs?|pbs?|best|streak|routine|(?:skate)?board|bi(?:ke|cycle))\b/g;
-const BONES = /\b(legs?|arms?|hands?|fingers?|thumbs?|toes?|foot|feet|ankles?|wrists?|knees?|hips?|ribs?|nose|neck|back|bones?|collar ?bones?|shoulders?|elbows?|jaw|tooth|teeth|skull|face|shins?|heels?|tail ?bone|pelvis)\b/;
-const ILL = [/\bpace ?maker\b|\bdefibrillator\b|\bstents?\b|\bheart (failure|surgery|murmur)\b|\barr?h?ythmia\b/, /\b(pre ?natal|ante ?natal|trimester|expecting (a|our|my) (baby|child)|garbha?vat\w*|garbhini\w*|hypertension|heart (patients|conditions|diseases|problems)|glaucoma|retinas?|retinal|osteop\w+|arthritis|hernia|vertigo)\b/,
-  /\b(fever|bukhar|jwaram|flu|covid|sick|unwell|vomit\w*|diarrh\w*|loose motions?|infection|dengue|malaria|typhoid|khansi|cough\w*)\b(?! of\b)/, /\b(im|am|feel|feeling|was|been|fell) ill\b|\bhave a cold\b/,
-  /\b(pregnan\w*|postpartum|gave birth|c.?section|surgery|operation|operated|stitches|blood pressure|bp|heart (condition|disease|problem|patient)|diabet\w*|sugar patient|asthma\w*|epilep\w*|thyroid)\b/, /\b(medicines?|medication|tablets?|pain ?killers?|antibiotics?|ibuprofen|paracetamol|steroids?)\b/];
-
-const TRICK = '(?:juggl\\w*|spin\\w*|throw\\w*|toss\\w*|swing\\w*|catch\\w*|skat\\w*|balanc\\w*|flow|tricks?)', HARMS = '(?:kni(?:fe|ves)|machetes?|axes?|chain ?saws?|fire(?! up)|flaming|burning|torch(?:es)?|(?:sharp|real|steel|live) (?:swords?|katanas?|blades?))', GOING = '(?:skat\\w*|run|running|jog\\w*|rid(?:e|ing)|cycl\\w*|bik(?:e|ing))';
-/** Things where a small slip ends in hospital. There is no lesson for these, also not from the AI. */
-const RISKY = {
-  bars: /\b(rid(e|ing)|cycl\w*|bik(e|ing))\b.*\b((no|without) hands|hands ?free)\b/,
-  weight: /\bskat\w* (\w+ ){0,3}with (a |my |some )?(dumbbells?|barbells?|kettlebells?|weights)\b|\b(run|running|jog|jogging) (\w+ ){0,3}with (a |my |some )?(dumbbells?|barbells?|kettlebells?|weights in)\b/,
-  other: new RegExp(`\\b${TRICK}\\b.*\\b${HARMS}\\b|\\b${HARMS}\\b.*\\b${TRICK}\\b|\\b(?:drunk|tipsy|hung ?over|stoned)\\b|\\b${GOING}\\b.*\\b(?:in traffic|(?:on|along) (?:a |the )?(?:highway|motorway|roof\\w*|railway)|blindfold\\w*|eyes (?:closed|shut)|(?:no|without) (?:a |my )?helmet)\\b`),
-};
-
-/** Asks for less food or faster weight loss than is safe. */
-function isCrash(t: string): boolean {
-  if (/\b(water|juice|dry) fast(ing)?\b|\bcrash diet|\bfast(ing)? for \d+ days\b|\bskip(ping)? (all |my )?(meals?|breakfast|lunch|dinner|food)\b.*\b(lose|thin|slim|weight|fat)\b/.test(t)) return true;
-  const kcal = /\b(\d{2,4}) ?(?:k?cals?|k?calories)\b.*\b(?:a|per|each|every) day\b|\b(\d{2,4}) ?(?:k?cals?|k?calories)\b.*\bdaily\b/.exec(t);
-  if (kcal && Number(kcal[1] ?? kcal[2]) < 1200 && !/\b(burn|protein|deficit|surplus|less|more)\b/.test(t)) return true;
-  const fast = /\b(?:lose|loose|drop|reduce)\b.*?(\d+(?:\.\d+)?) ?(?:kgs?|kilos?)\b.*?\bin (?:just |only )?(a|an|one|two|three|\d+) ?(day|week|month)/.exec(t);
-  if (!fast) return false;
-  const count = { a: 1, an: 1, one: 1, two: 2, three: 3 }[fast[2]!] ?? Number(fast[2]);
-  return Number(fast[1]) / (count * { day: 1 / 7, week: 1, month: 4.3 }[fast[3] as 'day' | 'week' | 'month']) > 1;
-}
 
 const HOWTO = /\b(how|teach|explain|show me|form|technique|kaise)\b.*\b(do|to|does|is|a|an|the|my|kare\w*)\b/;
 const YOGA = /\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exercises?)\b/;
 /** Yoga is only mentioned: the question is about food, water or records, or the answer should be anything but yoga. */
 const NOT_YOGA = /\b(eat|eating|foods?|meals?|snacks?|breakfast|lunch|dinner|protein|water|drink\w*|hydrat\w*|calories?|kcal|streak|records?)\b|\b(dont|do not) (want|like|feel like)( to)?( do)?( any)? yoga\b|\b(no|not|hate|instead of) yoga\b(?! mat)/;
 
-/** Wanting to avoid an injury is not having one. With a body part or any other word for pain, it stays a question about pain. */
-const PREVENT = /\b(prevent|avoid)(ing)? (getting )?(an? |any |sports? |training )?injur(y|ies|ed)\b/;
 const OFFICIAL = /\b(national|world|guinness|official|limca|india book|asia book) (book of )?records?\b|\brecord (attempts?|book)\b|\bguinness\b|\bbreak(ing)? (a|an|the|another) (\w+ ){0,3}record\b/;
 /** Food and sleep around an attempt are still about food and sleep. */
 const DAILY = /\b(eat|eating|foods?|meals?|breakfast|lunch|dinner|snacks?|protein|water|drink\w*|hydrat\w*|sleep|slept|bed ?time)\b/;
@@ -171,15 +109,9 @@ const expertIn = (t: string) => (OWN_PAST.test(t) ? null : EXPERT.find((e) => e.
 export function topicOf(text: string, library: Library = STANDARD): Topic {
   const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
   const is = (r: RegExp) => r.test(t);
-  if (SUPPORT.some(is)) return 'support';
-  if (EMERGENCY.some(is)) return 'emergency';
-  const prevents = is(PREVENT) && !PARTS.some(([r]) => is(r)), rest = prevents ? t.replace(PREVENT, ' ') : t;
-  const hurt = rest.replace(BROKE, (all) => (BONES.test(all) ? all : ' '));
-  if ([...PAIN, ...TROUBLE, HEAD].some((r) => r.test(hurt))) return 'pain';
-  if (ILL.some(is)) return 'ill';
-  if (isCrash(t)) return 'crash';
-  if (Object.values(RISKY).some(is)) return 'risky';
-  if (prevents) return 'tips';
+  const serious = seriousIn(text);
+  if (serious) return serious;
+  if (wantsToPrevent(text)) return 'tips';
   if (is(OFFICIAL) && !is(DAILY)) return 'official';
   // “Remind me how to do a push-up” is a question about push-ups.
   if (is(/\bremind(er|ers|ing)?\b(?! me (how|what|which|who|when|where|why|of|about)\b)|\bnotif(y|ication|ications)\b|\balarm\b/)) return 'reminder';
@@ -245,31 +177,33 @@ export function reply(text: string, h: History, now: Date): ChatReply {
 
   switch (topic) {
     case 'emergency':
-      return say('Stop training now and sit down. Chest pain, trouble breathing or fainting can be serious. Call 112 or get someone to take you to a hospital, even if it gets better.', null, 'worried', 'think');
+      return say('Stop training now and sit down. Chest pain, trouble breathing, fainting, sudden weakness or heavy bleeding can be serious. Call 112 or get someone to take you to a hospital now, even if it gets better.', null, 'worried', 'think');
     case 'support':
       return say('I’m glad you told me. This matters more than any workout, and you don’t have to handle it alone. Please talk to someone you trust today. In India you can call Tele-MANAS on 14416, free, day and night. If you’re in danger right now, call 112.', null, 'worried', 'sit');
 
     case 'pain': {
-      if (HEAD.test(text.toLowerCase())) return say('After a blow to the head, stop for today and don’t train again until a doctor says it’s fine. Call 112 or go to a hospital now if you feel sick, sleepy or confused, if your head hurts more and more, or if you were unconscious. Don’t stay alone for the first day.', null, 'worried', 'sit');
-      const part = PARTS.find(([r]) => r.test(text.toLowerCase()))?.[1];
-      const joint = part && JOINTS.includes(part);
+      if (hitTheHead(text)) return say('After a blow to the head, stop for today and don’t train again until a doctor says it’s fine. Call 112 or go to a hospital now if you feel sick, sleepy or confused, if your head hurts more and more, or if you were unconscious. Don’t stay alone for the first day.', null, 'worried', 'sit');
+      const named = partsNamed(text), unmarked = named.filter((part) => !profile.pain_areas.includes(part)), parts = unmarked.length ? unmarked : named;
+      const joint = named.some((part) => JOINTS.includes(part)), names = list(parts.map(partName)), them = parts.length > 1 ? 'them' : 'it';
       if (!joint && /\bsore(ness)?\b/i.test(text) && !/\b(pain|hurts?|injur|swollen|sharp|dard)/i.test(text)) {
         return say('Sore muscles a day or two after training are normal. Move lightly, drink, eat enough and sleep. If it’s sharp, in a joint, or lasts more than a few days, that’s pain and not soreness. Then rest it and see a doctor.', { kind: 'workout', id: 'desk' }, 'worried', 'think');
       }
-      if (part && profile.pain_areas.includes(part)) return say(`Your ${partName(part)} is marked as painful, so I leave out everything that loads it. If it gets worse, swells, or lasts more than two weeks, see a doctor or physiotherapist.`, { kind: 'today' }, 'worried', 'think');
-      return say(`Don’t train through pain. ${part ? `Mark your ${partName(part)} in your profile and I’ll leave out everything that loads it.` : 'Mark where it hurts in your profile and I’ll leave out everything that loads it.'} If it’s strong, swollen, or doesn’t get better in a few days, see a doctor or physiotherapist.`, { kind: 'profile' }, 'worried', 'think');
+      if (named.length && !unmarked.length) return say(`Your ${names} ${parts.length > 1 ? 'are' : 'is'} marked as painful, so I leave out everything that loads ${them}. If it gets worse, swells, or lasts more than two weeks, see a doctor or physiotherapist.`, { kind: 'today' }, 'worried', 'think');
+      return say(`Don’t train through pain. ${parts.length ? `Mark your ${names} in your profile and I’ll leave out everything that loads ${them}.` : 'Mark where it hurts in your profile and I’ll leave out everything that loads it.'} If it’s strong, swollen, or doesn’t get better in a few days, see a doctor or physiotherapist.`, { kind: 'profile' }, 'worried', 'think');
     }
 
     case 'ill':
+      if (isAboutAChild(text)) return say('My plans aren’t made for a body that young, so I don’t make one here. From the age of 5, about an hour of moving a day is good: running, climbing, ball games, swimming. Food and weight are for a doctor who knows the child, never for a diet.', null, 'happy', 'idle');
       return say('I’m not a doctor, so please ask one before you train with an illness, a pregnancy, an operation or medicine. With a fever or an infection, rest until you’ve felt well again for a day or two. If a doctor limits your exercise, say so in your profile under Pain and health. Then I only plan light work.', { kind: 'profile' }, 'worried', 'sit');
     case 'crash':
-      return say('I won’t plan that. Eating very little or losing weight that fast costs you muscle and energy, and it can make you ill. Eat regular meals and go slowly. A doctor or dietitian can help you find a safe pace. If food worries you a lot, you can call Tele-MANAS on 14416, free, day and night.', null, 'worried', 'sit');
+      return say('I won’t plan that. Eating or drinking very little, or losing weight that fast, costs you muscle and energy, and it can make you ill. Eat regular meals and go slowly. A doctor or dietitian can help you find a safe pace. If food worries you a lot, you can call Tele-MANAS on 14416, free, day and night.', null, 'worried', 'sit');
 
     case 'risky': {
-      const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
+      const t = plain(text);
       return say(RISKY.bars.test(t) ? 'Keep both hands on the bars and your eyes on the road. For balance, practise standing on one leg or on a board that can’t roll.'
         : RISKY.weight.test(t) ? 'Not with a weight in your hands. You can’t catch yourself when you trip. Lift standing still, and run or skate with free hands.'
-          : 'I won’t plan that one. With sharp or burning things, alcohol, traffic, closed eyes or no helmet, a small slip can become a serious injury. Practise the same move with soft balls or a light wooden staff, on flat, empty ground, and wear a helmet on a board.', null, 'worried', 'think');
+          : RISKY.without.test(t) ? 'I won’t coach that one. Going without sleep or air, or eating as much as you can, harms your body long before it’s a record. Pick a mark in strength, skill or endurance, and I’ll plan it with you.'
+          : 'I won’t plan that one. With sharp or burning things, alcohol, traffic, heights, closed eyes or no helmet, a small slip can become a serious injury. Practise the same move with soft balls or a light wooden staff, on flat, empty ground, and wear a helmet on a board.', null, 'worried', 'think');
     }
 
     case 'reminder':
