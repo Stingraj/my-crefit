@@ -214,18 +214,50 @@ export const SYNCED = {
 export type SyncedTable = keyof typeof SYNCED;
 export const SYNCED_TABLES = Object.keys(SYNCED) as SyncedTable[];
 
+/** Columns by synced table. */
+export type Columns = Partial<Record<SyncedTable, string[]>>;
+/** The setting that remembers which columns this phone got with an update, until the next download has filled them. */
+export const NEW_COLUMNS = 'new_columns';
+export const columnsOf = async (db: Db, table: string) => db.all<{ name: string; type: string; dflt_value: string | null }>('SELECT name, type, dflt_value FROM pragma_table_info(?)', [table]);
+
+async function allColumns(db: Db): Promise<Columns> {
+  const out: Columns = {};
+  for (const table of SYNCED_TABLES) { const names = (await columnsOf(db, table)).map((c) => c.name); if (names.length) out[table] = names; }
+  return out;
+}
+
+/**
+ * Rows that came from the account before an update miss what the older app couldn't save.
+ * So the next sync looks at everything once more, and fills the new columns.
+ */
+async function rememberNew(tx: Db, before: Columns) {
+  const after = await allColumns(tx);
+  const [saved] = await tx.all<{ value: string }>('SELECT value FROM settings WHERE key = ?', [NEW_COLUMNS]);
+  const all: Columns = saved ? JSON.parse(saved.value) as Columns : {};
+  let found = false;
+  for (const table of SYNCED_TABLES) {
+    const added = before[table] ? after[table]!.filter((c) => !before[table]!.includes(c)) : [];
+    if (added.length) { found = true; all[table] = [...(all[table] ?? []), ...added]; }
+  }
+  if (!found) return;
+  await tx.run("DELETE FROM settings WHERE key = 'cursors'");
+  await tx.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [NEW_COLUMNS, JSON.stringify(all)]);
+}
+
 /** `until` is for tests that need a phone with an older version of the app. */
 export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> {
   const [row] = await db.all<{ user_version: number }>('PRAGMA user_version');
   for (let version = row?.user_version ?? 0; version < until; version++) {
     await db.transaction(async (tx) => {
       const step = MIGRATIONS[version]!;
+      const before = version ? await allColumns(tx) : {};
       if (typeof step === 'string') await tx.exec(step);
       else for (const [table, sql] of Object.entries(step)) {
         const [name, column] = table.split('.');
         const known = await tx.all(column ? 'SELECT name FROM pragma_table_info(?) WHERE name = ?' : "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", column ? [name!, column] : [name!]);
         if (!known.length) await tx.exec(sql);
       }
+      if (version) await rememberNew(tx, before);
       await tx.exec(`PRAGMA user_version = ${version + 1}`);
     });
   }

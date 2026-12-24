@@ -1,12 +1,21 @@
 import { encode, upsertRow } from '@/db/repo';
-import { SYNCED, SYNCED_TABLES, type SyncedTable } from '@/db/schema';
+import { columnsOf, NEW_COLUMNS, SYNCED, SYNCED_TABLES, type Columns, type SyncedTable } from '@/db/schema';
 import type { Db, Row } from '@/db/types';
+
+/** The server answered, but it won't take these rows or doesn't know this table. Trying again later doesn't help the other rows. */
+export class Refused extends Error {}
+
+/** The last row of a page. The next page starts right after it. */
+export type Mark = { at: string; id: string };
 
 /** What the engine needs from a server. Rows travel as plain JSON objects. */
 export type Remote = {
   push(table: SyncedTable, rows: Record<string, unknown>[]): Promise<void>;
-  /** Rows stamped by the server at or after `since`, oldest first. */
-  pull(table: SyncedTable, since: string | null, offset: number, limit: number): Promise<(Record<string, unknown> & { id: string; synced_at: string; updated_at: string })[]>;
+  /**
+   * Rows stamped by the server at or after `since`, oldest first, or those right after `after`.
+   * Counting rows instead would skip some when another phone uploads in between.
+   */
+  pull(table: SyncedTable, since: string | null, after: Mark | null, limit: number): Promise<(Record<string, unknown> & { id: string; synced_at: string; updated_at: string })[]>;
 };
 
 export type Cursors = Partial<Record<SyncedTable, string>>;
@@ -19,11 +28,13 @@ const OVERLAP_MS = 10_000;
 const time = (value: unknown) => new Date(String(value)).getTime();
 const iso = (value: unknown) => (value === null || value === undefined ? null : new Date(String(value)).toISOString());
 
-function toRemote(table: SyncedTable, row: Row): Record<string, unknown> {
+function toRemote(table: SyncedTable, row: Row, whole: ReadonlySet<string>): Record<string, unknown> {
   const { dirty: _dirty, ...rest } = row;
   const out: Record<string, unknown> = { ...rest };
   for (const key of SYNCED[table].json) out[key] = JSON.parse(String(row[key]));
   for (const key of SYNCED[table].bool) out[key] = row[key] === 1;
+  // SQLite keeps 37.5 in a column for whole numbers. Postgres refuses it.
+  for (const [key, value] of Object.entries(out)) if (typeof value === 'number' && whole.has(key)) out[key] = Math.round(value);
   return out;
 }
 
@@ -37,68 +48,92 @@ function toLocal(table: SyncedTable, row: Record<string, unknown>, columns: Read
 /**
  * Downloads changes, then uploads this phone's changes. Safe to repeat and safe to
  * interrupt: a row stays marked for upload until the server has it.
+ * A row the server refuses stays on the phone and doesn't hold up the others.
  */
-export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promise<{ cursors: Cursors; pulled: number; pushed: number }> {
+export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promise<{ cursors: Cursors; pulled: number; pushed: number; refused: number }> {
   const next: Cursors = { ...cursors };
-  let pulled = 0;
-  let pushed = 0;
+  let pulled = 0, pushed = 0, refused = 0;
+  const [saved] = await db.all<{ value: string }>('SELECT value FROM settings WHERE key = ?', [NEW_COLUMNS]);
+  const added = saved ? JSON.parse(saved.value) as Columns : {};
 
   for (const table of SYNCED_TABLES) {
-    const columns = new Set((await db.all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name));
+    const info = await columnsOf(db, table);
+    const columns = new Set(info.map((c) => c.name));
+    const empty = info.filter((c) => added[table]?.includes(c.name));
     const since = cursors[table] ? new Date(time(cursors[table]) - OVERLAP_MS).toISOString() : null;
-    for (let offset = 0; ; offset += PAGE) {
-      const rows = await remote.pull(table, since, offset, PAGE);
+    for (let after: Mark | null = null; ;) {
+      let rows: Awaited<ReturnType<Remote['pull']>>;
+      try { rows = await remote.pull(table, since, after, PAGE); } catch (error) { if (error instanceof Refused) break; throw error; }
       await db.transaction(async (tx) => {
         for (const row of rows) {
-          if (table === 'profiles') await adoptProfileId(tx, row.id);
+          if (table === 'profiles' && await joinProfiles(tx, row, columns)) { pulled++; continue; }
           const [mine] = await tx.all<{ updated_at: string }>(`SELECT updated_at FROM ${table} WHERE id = ?`, [row.id]);
           if (!mine || time(row.updated_at) > time(mine.updated_at)) {
             await upsertRow(tx, table, toLocal(table, row, columns));
             pulled++;
-          } else if (table === 'exercises') await fillParts(tx, row);
+          } else if (empty.length) {
+            // This phone's row wins, but its new columns are still empty. A value chosen since the update stays.
+            const theirs = toLocal(table, row, columns);
+            for (const { name, dflt_value } of empty) if (theirs[name] !== undefined) await tx.run(`UPDATE ${table} SET ${name} = ? WHERE id = ? AND ${name} IS ${dflt_value ?? 'NULL'}`, [theirs[name], row.id]);
+            pulled++;
+          }
         }
       });
       const last = rows.at(-1);
-      if (last && (!next[table] || time(last.synced_at) > time(next[table]))) next[table] = last.synced_at;
+      if (!last) break;
+      if (!next[table] || time(last.synced_at) > time(next[table])) next[table] = last.synced_at;
+      after = { at: last.synced_at, id: last.id };
       if (rows.length < PAGE) break;
     }
   }
+  if (saved) await db.run('DELETE FROM settings WHERE key = ?', [NEW_COLUMNS]);
 
   for (const table of SYNCED_TABLES) {
-    for (;;) {
-      const rows = await db.all(`SELECT * FROM ${table} WHERE dirty = 1 ORDER BY created_at LIMIT ${PAGE}`);
+    const whole = new Set((await columnsOf(db, table)).filter((c) => c.type === 'INTEGER').map((c) => c.name));
+    /** Looks for refused rows in halves, so one bad row among hundreds is found quickly. */
+    const send = async (rows: Row[]): Promise<Row[]> => {
+      try { await remote.push(table, rows.map((row) => toRemote(table, row, whole))); return []; } catch (error) {
+        if (!(error instanceof Refused)) throw error;
+        if (rows.length === 1) return rows;
+        const half = Math.ceil(rows.length / 2);
+        return [...await send(rows.slice(0, half)), ...await send(rows.slice(half))];
+      }
+    };
+    for (let skip = 0; ;) {
+      const rows = await db.all(`SELECT * FROM ${table} WHERE dirty = 1 ORDER BY created_at, id LIMIT ${PAGE} OFFSET ${skip}`);
       if (!rows.length) break;
-      await remote.push(table, rows.map((row) => toRemote(table, row)));
+      const bad = await send(rows);
       await db.transaction(async (tx) => {
         // If the row changed again during the upload it stays marked.
-        for (const row of rows) await tx.run(`UPDATE ${table} SET dirty = 0 WHERE id = ? AND updated_at = ?`, [row.id!, row.updated_at!]);
+        for (const row of rows) if (!bad.includes(row)) await tx.run(`UPDATE ${table} SET dirty = 0 WHERE id = ? AND updated_at = ?`, [row.id!, row.updated_at!]);
       });
-      pushed += rows.length;
+      pushed += rows.length - bad.length;
+      refused += bad.length;
+      skip += bad.length;
       if (rows.length < PAGE) break;
     }
   }
-  return { cursors: next, pulled, pushed };
-}
-
-/** A phone that got a combo before it knew about parts takes them from the server, whichever of the two rows is newer. */
-async function fillParts(tx: Db, row: Record<string, unknown> & { id: string }) {
-  if (Array.isArray(row.parts) && row.parts.length) await tx.run("UPDATE exercises SET parts = ?, style = ? WHERE id = ? AND parts = '[]'", [JSON.stringify(row.parts), String(row.style ?? 'row'), row.id]);
+  return { cursors: next, pulled, pushed, refused };
 }
 
 /**
- * An account has one profile. Someone who set up this phone as a guest and then
- * signs in to an existing account has two, so the phone's copy takes the account's id.
- * The newer of the two then wins, like any other row.
+ * An account has one profile. Someone who set up this phone as a guest and then signs in to an existing account has two.
+ * The account's profile stays, because it holds more than the few answers a new phone asks for.
+ * What hurts and a health condition are added to it, so nothing the user just said about safety gets lost.
  */
-async function adoptProfileId(tx: Db, id: string) {
-  const others = await tx.all<{ id: string }>('SELECT id FROM profiles WHERE id <> ? ORDER BY updated_at DESC', [id]);
-  if (!others.length) return;
-  const [exists] = await tx.all('SELECT id FROM profiles WHERE id = ?', [id]);
-  if (exists) await tx.run('DELETE FROM profiles WHERE id <> ?', [id]);
-  else {
-    await tx.run('DELETE FROM profiles WHERE id NOT IN (?)', [others[0]!.id]);
-    await tx.run('UPDATE profiles SET id = ? WHERE id = ?', [id, others[0]!.id]);
-  }
+async function joinProfiles(tx: Db, row: Record<string, unknown> & { id: string }, columns: ReadonlySet<string>): Promise<boolean> {
+  const [guest] = await tx.all<{ pain_areas: string; medical_flag: number }>('SELECT pain_areas, medical_flag FROM profiles WHERE id <> ? ORDER BY updated_at DESC', [row.id]);
+  if (!guest) return false;
+  await tx.run('DELETE FROM profiles WHERE id <> ?', [row.id]);
+  if ((await tx.all('SELECT id FROM profiles WHERE id = ?', [row.id])).length) return false;
+  const theirs = (row.pain_areas ?? []) as string[];
+  const hurts = [...new Set([...theirs, ...JSON.parse(guest.pain_areas) as string[]])];
+  const mine = toLocal('profiles', row, columns);
+  const more = hurts.length > theirs.length || (guest.medical_flag === 1 && !row.medical_flag);
+  await upsertRow(tx, 'profiles', more
+    ? { ...mine, pain_areas: JSON.stringify(hurts), medical_flag: Number(guest.medical_flag === 1 || !!row.medical_flag), updated_at: new Date(Math.max(Date.now(), time(row.updated_at) + 1)).toISOString(), dirty: 1 }
+    : mine);
+  return true;
 }
 
 /** Rows that exist only on this phone so far. */
