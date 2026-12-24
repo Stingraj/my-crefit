@@ -135,7 +135,7 @@ export default function Today() {
 
         <DayCard history={history} />
 
-        <Press label={`${done} of ${profile.days_per_week} training days this week. ${weekLine(done, profile.days_per_week, streak)}`} onPress={() => router.push('/progress')} style={{ marginTop: space.m }}>
+        <Press label={`${done} of ${profile.days_per_week} training days ${weekLine(done, profile.days_per_week, streak)}`} onPress={() => router.push('/progress')} style={{ marginTop: space.m }}>
           <WeekCard days={days} today={today} goal={profile.days_per_week} />
         </Press>
       </Screen>
