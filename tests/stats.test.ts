@@ -1,7 +1,7 @@
 import { STANDARD } from '@/content/library';
 import type { Session, TrainingSet } from '@/db/repo';
 import { EMPTY_SET } from '@/domain/evidence';
-import { dailyPoints, improvements, minutesPerBucket, rangeOf, sameStretchBefore, totals } from '@/domain/stats';
+import { dailyPoints, datesOf, improvements, minutesPerBucket, rangeOf, sameStretchBefore, totals } from '@/domain/stats';
 
 const TODAY = '2026-03-04'; // a Wednesday
 const run = STANDARD.all.find((x) => x.category === 'running' && x.measure === 'distance')!;
@@ -22,6 +22,13 @@ describe('periods', () => {
     expect(rangeOf('month', TODAY).buckets).toHaveLength(31);
     expect(rangeOf('year', TODAY).buckets).toHaveLength(12);
     expect(rangeOf('year', '2028-02-29').buckets[1]).toMatchObject({ from: '2028-02-01', to: '2028-02-29' });
+  });
+
+  it('says the dates of a period', () => {
+    expect(datesOf('week', rangeOf('week', TODAY))).toBe('2 to 8 March');
+    expect(datesOf('week', rangeOf('week', TODAY, 1))).toBe('23 February to 1 March');
+    expect(datesOf('month', rangeOf('month', TODAY, 1))).toBe('February 2026');
+    expect(datesOf('year', rangeOf('year', TODAY, 1))).toBe('2025');
   });
 
   it('compares an unfinished period with the same stretch before', () => {

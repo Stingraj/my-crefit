@@ -1,7 +1,9 @@
 import type { Library } from '@/content/library';
 import type { Session, TrainingSet } from '@/db/repo';
 
-import type { Day } from './dates';
+import { clock, dayLabel, type Day } from './dates';
+import { formatPace } from './evidence';
+import { formatKm } from './runs';
 import type { Period } from './stats';
 import { sessionMinutes } from './today';
 
@@ -10,7 +12,11 @@ export type Part = 'run' | 'skate' | 'workout';
 export type Filter = 'all' | Part;
 
 /** One session in the history, or the part of it that fits the filter. */
-export type Activity = { session: Session; kind: Part | 'mixed'; sets: number; metres: number; seconds: number };
+export type Activity = {
+  session: Session; kind: Part | 'mixed'; sets: number; metres: number; seconds: number;
+  /** The recorded time to the second, when every set has one. `seconds` is what counts in the totals. */
+  timed: number | null;
+};
 
 const partOf = (set: TrainingSet, library: Library): Part => {
   const category = library.find(set.step_id)?.category;
@@ -32,14 +38,25 @@ export function activities(h: { sessions: readonly Session[]; sets: readonly Tra
       : filter === 'run' ? (parts.size > 1 || mine.every((s) => s.seconds) ? timed : whole)
         : parts.size === 1 ? whole
           : filter === 'skate' ? timed : Math.max(0, whole - add(all.filter((s) => partOf(s, h.library) !== 'workout'), 'seconds'));
-    return [{ session, kind: parts.size > 1 ? 'mixed' : [...parts][0]!, sets: mine.length, metres: add(mine.filter((s) => partOf(s, h.library) !== 'workout'), 'metres'), seconds }];
+    return [{ session, kind: filter !== 'all' ? filter : parts.size > 1 ? 'mixed' : [...parts][0]!, sets: mine.length, metres: add(mine.filter((s) => partOf(s, h.library) !== 'workout'), 'metres'), seconds, timed: mine.every((s) => s.seconds) ? timed : null }];
   });
+}
+
+/** One line of the list: when it was, the numbers behind it, and the one that matters most. */
+export function describeActivity({ session, kind, sets, metres, seconds, timed }: Activity, today: Day): { detail: string; value: string } {
+  const line = (...parts: string[]) => [dayLabel(session.day, today), ...parts].filter(Boolean).join(', ');
+  const time = seconds ? timeText(seconds) : '';
+  const count = `${sets} ${sets === 1 ? 'set' : 'sets'}`;
+  const way = metres ? formatKm(metres) : '';
+  if (kind === 'run' && way) return { detail: line(timed ? clock(timed) : time, timed && metres >= 1000 ? formatPace(timed / (metres / 1000)) : ''), value: way };
+  if (kind === 'skate' && way) return { detail: line(time), value: way };
+  return { detail: line(count, way), value: time };
 }
 
 export type Sum = { count: number; metres: number; seconds: number };
 export const sumUp = (list: readonly Activity[]): Sum => list.reduce((n, a) => ({ count: n.count + 1, metres: n.metres + a.metres, seconds: n.seconds + a.seconds }), { count: 0, metres: 0, seconds: 0 });
 
-/** Distances in lists and totals. */
+/** Distances in totals. */
 export const kmText = (metres: number) => `${Number((metres / 1000).toFixed(1))} km`;
 
 export function timeText(seconds: number): string {

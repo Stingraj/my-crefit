@@ -38,6 +38,14 @@ export function rangeOf(period: Period, today: Day, back = 0): Range {
   };
 }
 
+/** The dates of a period in words, such as "2 to 8 March" or "March 2026". */
+export function datesOf(period: Period, { from, to }: Pick<Range, 'from' | 'to'>): string {
+  if (period === 'year') return from.slice(0, 4);
+  if (period === 'month') return text(from, { month: 'long', year: 'numeric' });
+  const end = { day: 'numeric', month: 'long' } as const;
+  return `${text(from, from.slice(0, 7) === to.slice(0, 7) ? { day: 'numeric' } : end)} to ${text(to, end)}`;
+}
+
 /** The same stretch of the period before, so an unfinished week is not compared with a full one. */
 export function sameStretchBefore(period: Period, today: Day): { from: Day; to: Day } {
   const now = rangeOf(period, today);

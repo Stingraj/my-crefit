@@ -1,6 +1,6 @@
 import { STANDARD } from '@/content/library';
 import type { Session, TrainingSet } from '@/db/repo';
-import { activities, compareText, sumUp, timeText, type Filter } from '@/domain/activities';
+import { activities, compareText, describeActivity, sumUp, timeText, type Filter } from '@/domain/activities';
 import { stretchBefore, totals } from '@/domain/stats';
 
 import { EMPTY_SET } from './support/db';
@@ -34,6 +34,13 @@ describe('activities', () => {
     expect(march('run').map((a) => [a.session.id, a.metres, a.seconds])).toEqual([[mixed.row.id, 3000, 1200], [untimed.row.id, 4000, 1500], [easy.row.id, 5000, 1810]]);
     expect(march('workout').map((a) => [a.session.id, a.sets, a.seconds])).toEqual([[strength.row.id, 1, 2700], [mixed.row.id, 2, 2400]]);
     expect(march('skate').map((a) => [a.session.id, a.seconds])).toEqual([[skate.row.id, 2400]]);
+  });
+
+  it('describes each one by what matters most', () => {
+    const lines = (filter: Filter) => march(filter).map((a) => Object.values(describeActivity(a, '2026-03-05')));
+    expect(lines('all')).toEqual([['Today, 1 set', '45 min'], ['Yesterday, 1 set', '40 min'], ['Yesterday, 3 sets, 3 km', '1 h'], ['2 days ago, 25 min', '4 km'], ['3 days ago, 30:10, 6:02 per km', '5 km']]);
+    expect(lines('run')[0]).toEqual(['Yesterday, 20:00, 6:40 per km', '3 km']);
+    expect(lines('workout')[1]).toEqual(['Yesterday, 2 sets', '40 min']);
   });
 
   it('adds up to the same numbers as Progress', () => {

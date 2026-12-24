@@ -10,8 +10,9 @@ import { Waiting } from '@/components/State';
 import { space } from '@/design/tokens';
 import { Button, Row, Screen, Section, Text } from '@/design/ui';
 import { currentLevels, weakLinks } from '@/domain/bodyCheck';
-import { dayLabel, weekStreak } from '@/domain/dates';
+import { dayLabel, describeDay, weekStreak } from '@/domain/dates';
 import { bestOf, formatBest, formatPace, stageOf } from '@/domain/evidence';
+import { formatKm, runRecords } from '@/domain/runs';
 import { improvements, minutesPerBucket, rangeOf, sameStretchBefore, totals, type Period, type Totals } from '@/domain/stats';
 import { allProgress, sessionMinutes, trainedDays, type History } from '@/domain/today';
 import { useHistory } from '@/lib/history';
@@ -21,7 +22,6 @@ const PERIODS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Mon
 
 export default function Progress() {
   const { data: history, error, retry } = useHistory();
-  const [shown, setShown] = useState(PAGE);
   const [bests, setBests] = useState(PAGE);
   if (!history) return <Waiting error={error} retry={retry} />;
   const { sessions, sets, checks, profile, today, library } = history;
@@ -44,6 +44,7 @@ export default function Progress() {
   const days = trainedDays(sets);
   const minutes = sessions.reduce((n, s) => n + sessionMinutes(s, sets), 0);
   const streak = weekStreak(days, today, profile.days_per_week);
+  const { longest } = runRecords(history);
   const levels = check ? currentLevels(check.results, allProgress(history)) : [];
   const records = [...new Set(sets.map((s) => s.step_id))].flatMap((id) => {
     const step = library.find(id);
@@ -57,6 +58,11 @@ export default function Progress() {
         {sessions.length ? `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'} on ${days.length} ${days.length === 1 ? 'day' : 'days'}, ${duration(minutes)} in total.${streak ? ` ${streak} ${streak === 1 ? 'week' : 'weeks'} in a row at your goal.` : ''}` : 'No sessions yet. Your first one appears here.'}
       </Text>
       {sessions.length ? <Trends history={history} /> : null}
+      <Section title="History">
+        {sessions.length ? <Row title="All sessions" detail={`Last one: ${sessions[0]!.title}, ${describeDay(sessions[0]!.day, today)}`} value={String(sessions.length)} last={!longest} onPress={() => router.push('/history')} /> : null}
+        {longest ? <Row title="Runs and records" detail={`Longest run: ${describeDay(longest.day, today)}`} value={formatKm(longest.value)} last onPress={() => router.push('/history?filter=run')} /> : null}
+        <Button kind="quiet" style={{ marginTop: space.m }} title="Log a past workout" onPress={() => router.push('/log')} />
+      </Section>
 
       <Section title="Levels">
         {check ? (
@@ -84,14 +90,6 @@ export default function Progress() {
         </Section>
       ) : null}
 
-      <Section title="Sessions">
-        {sessions.slice(0, shown).map((s, i, list) => {
-          const count = sets.filter((x) => x.session_id === s.id).length;
-          return <Row key={s.id} title={s.title} detail={dayLabel(s.day, today)} value={`${count} ${count === 1 ? 'set' : 'sets'}`} last={i === list.length - 1} onPress={() => router.push(`/session/${s.id}`)} />;
-        })}
-        {sessions.length > shown ? <Button kind="text" title="Show older sessions" onPress={() => setShown(shown + 10)} /> : null}
-        <Button kind="quiet" style={{ marginTop: space.m }} title="Log a past workout" onPress={() => router.push('/log')} />
-      </Section>
     </Screen>
   );
 }
