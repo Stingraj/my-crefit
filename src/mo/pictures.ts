@@ -10,6 +10,8 @@ export const PICTURES: Record<MoveName, number> = {
   'flex': require('@assets/mo/flex.webp'),
   'think': require('@assets/mo/think.webp'),
   'point': require('@assets/mo/point.webp'),
+  'chat': require('@assets/mo/chat.webp'),
+  'listen': require('@assets/mo/listen.webp'),
   'sleep': require('@assets/mo/sleep.webp'),
   'sit': require('@assets/mo/sit.webp'),
   'eat': require('@assets/mo/eat.webp'),

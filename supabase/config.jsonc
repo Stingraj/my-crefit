@@ -508,6 +508,12 @@
       "verify_jwt": true,
       "import_map": "./functions/coach/deno.json",
       "entrypoint": "./functions/coach/index.ts"
+    },
+    "speak": {
+      "enabled": true,
+      "verify_jwt": true,
+      "import_map": "./functions/speak/deno.json",
+      "entrypoint": "./functions/speak/index.ts"
     }
   }
 }

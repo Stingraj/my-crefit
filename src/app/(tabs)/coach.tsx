@@ -4,24 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FoodIcon } from '@/components/FoodIcon';
-import { Thumb } from '@/components/Hero';
+import { ChatCard } from '@/components/ChatCard';
 import { Waiting } from '@/components/State';
-import { focusTint } from '@/components/workout';
-import { findWorkout } from '@/content/workouts';
 import { getRepo, useRepo, type ChatMessage } from '@/db';
 import { getSetting } from '@/db/settings';
 import { useTheme } from '@/design/theme';
 import { font, gutter, radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Chip, Chips, Icon, IconButton, Press, Speech as Bubble, Text } from '@/design/ui';
-import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, staysPrivate, type Card } from '@/domain/chat';
-import { decide, type History } from '@/domain/today';
-import { buildWorkout } from '@/domain/workouts';
+import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, staysPrivate } from '@/domain/chat';
+import type { History } from '@/domain/today';
 import { askAi } from '@/lib/ai';
 import { confirm } from '@/lib/confirm';
-import { asMeal, ideaPrice } from '@/domain/food';
-import { bookOf } from '@/domain/kitchen';
 import { useHistory } from '@/lib/history';
 import { Mo, MoFace, MoPicture, type Mood, type MoveName } from '@/mo/Mo';
 
@@ -81,10 +75,11 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
     <View style={{ flex: 1, backgroundColor: theme.background, paddingTop: insets.top }}>
       <KeyboardAvoidingView style={styles.column} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <View style={[styles.head, { backgroundColor: theme.sun }]}>
-          <Mo move={act.move} mood={act.mood} talking={act.talking} width={150} height={140} label={`${name}, your coach. Tap to play`} />
+          <Mo move={act.move} mood={act.mood} talking={act.talking} width={150} height={140} label={`${name}, your coach. Tap to talk`} onPress={() => router.push('/talk')} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text kind="title">{name}</Text>
             <Text kind="small">{getSetting('ai_coach', false) ? 'AI answers. Numbers are checked with your records' : 'Answers from your own records'}</Text>
+            <Button kind="quiet" small icon="mic" title="Talk" onPress={() => router.push('/talk')} style={{ alignSelf: 'flex-start', marginTop: space.xs }} />
           </View>
           {messages.length ? <IconButton icon="trash" label="Delete this chat" onPress={() => void clear()} /> : null}
         </View>
@@ -126,46 +121,6 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
   );
 }
 
-/** What you can do with an answer. */
-function ChatCard({ card, history }: { card: Card; history: History }) {
-  const theme = useTheme();
-  const link = (picture: React.ReactNode, title: string, detail: string, go: () => void) => (
-    <Press key={title} label={`${title}. ${detail}`} onPress={go} face={theme.card} edge={theme.edge} border={theme.edge} inner={styles.link}>
-      {picture}<View style={{ flex: 1 }}><Text kind="strong">{title}</Text><Text kind="small" tone="soft">{detail}</Text></View><Icon name="next" size={18} color={theme.soft} />
-    </Press>
-  );
-  const workout = (id: string, key: string) => {
-    const def = findWorkout(id);
-    if (!def) return null;
-    const { plan, minutes } = buildWorkout(def, history);
-    return <View key={key}>{link(<Thumb move={def.move} size={52} tint={focusTint(theme, def.focus)} />, def.title, `${minutes} min, ${plan.length} exercises`, () => router.push(`/workout/${def.id}`))}</View>;
-  };
-  switch (card.kind) {
-    case 'today': { const a = decide(history); return a.plan.length ? link(<Thumb move={history.library.find(a.plan[0]!.step_id)!.move} size={52} />, a.title, `${a.minutes} min, ${a.plan.length} ${a.plan.length === 1 ? 'exercise' : 'exercises'}`, () => router.push('/workout/today')) : null; }
-    case 'workout': return workout(card.id, card.id);
-    case 'week': return <View style={{ gap: space.s }}>{card.ids.map((id, i) => workout(id, `${id}${i}`))}</View>;
-    case 'exercise': { const step = history.library.find(card.id); return step ? link(<Thumb move={step.move} size={52} />, step.title, step.own ? 'Open it' : 'See Mo do it', () => router.push(`/exercise/${step.id}`)) : null; }
-    case 'food': {
-      const book = bookOf(history.kitchen);
-      return <View style={{ gap: space.s }}>{card.ids.flatMap((id, i) => {
-        const food = book.food(id), servings = card.servings?.[i] ?? 1;
-        if (!food) return [];
-        const x = asMeal(food, 'lunch', servings);
-        return [link(<FoodIcon look={food.look} size={52} />, food.name, `${servings === 1 ? '' : `${servings} servings, `}${x.kcal} kcal, ${Math.round(x.protein)} g protein, ₹${ideaPrice({ food, servings })}`, () => router.push('/food'))];
-      })}</View>;
-    }
-    case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => { void getRepo().then((r) => r.addWater(250)); bump('success'); }} />;
-    case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
-    case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;
-    case 'check': return <Button kind="quiet" small title="Start the Body Check" onPress={() => router.push('/body-check')} />;
-    case 'challenge': return <Button kind="quiet" small icon="calendar" title={card.id ? 'Open my challenge' : 'See the challenges'} onPress={() => router.push(card.id ? `/challenges/${card.id}` : '/challenges')} />;
-    case 'achievements': return <Button kind="quiet" small icon="medal" title="See my achievements" onPress={() => router.push('/achievements')} />;
-    case 'reminders': return <Button kind="quiet" small icon="bell" title="Open reminders" onPress={() => router.push('/profile/reminders')} />;
-    case 'profile': return <Button kind="quiet" small icon="person" title="Open my profile" onPress={() => router.push('/profile')} />;
-    default: return null;
-  }
-}
-
 const styles = StyleSheet.create({
   column: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginHorizontal: gutter, marginTop: space.s, paddingRight: space.s, borderRadius: radius.l, overflow: 'hidden' },
@@ -176,5 +131,4 @@ const styles = StyleSheet.create({
   composer: { flexDirection: 'row', alignItems: 'center', borderWidth: 2, borderRadius: radius.pill, paddingLeft: space.l, padding: 4 },
   input: { flex: 1, minWidth: 0, minHeight: 44, fontFamily: font.regular, fontSize: 16 },
   send: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center' },
-  link: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, paddingRight: space.m },
 });

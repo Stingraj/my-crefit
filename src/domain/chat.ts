@@ -5,6 +5,7 @@ import type { MoveName } from '@/mo/moves';
 
 import { achievements, earnedOnly, nextUp, soFar } from './achievements';
 import { currentChallenge } from './challenge';
+import { countAnswer, countIn, lastDays } from './counted';
 import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood } from './food';
@@ -20,7 +21,7 @@ export type Card =
   | { kind: 'food'; ids: string[]; /** One for each id, or one serving. */ servings?: number[] } | { kind: 'sleep' } | { kind: 'water' } | { kind: 'progress' } | { kind: 'check' } | { kind: 'profile' }
   | { kind: 'challenge'; id: string | null } | { kind: 'achievements' } | { kind: 'reminders' };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'reminder' | 'challenge' | 'achievement' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'reminder' | 'count' | 'well' | 'low' | 'challenge' | 'achievement' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
 export const STARTERS = ['What should I train today?', 'I only have 10 minutes', 'What should I eat?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'Give me a challenge', 'How much water?'];
@@ -108,6 +109,14 @@ const YOGA = /\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exerci
 /** Yoga is only mentioned: the question is about food, water or records, or the answer should be anything but yoga. */
 const NOT_YOGA = /\b(eat|eating|foods?|meals?|snacks?|breakfast|lunch|dinner|protein|water|drink\w*|hydrat\w*|calories?|kcal|streak|records?)\b|\b(dont|do not) (want|like|feel like)( to)?( do)?( any)? yoga\b|\b(no|not|hate|instead of) yoga\b(?! mat)/;
 
+/** The whole message is an answer to “How are you?”. */
+const FEELING = (words: string) => new RegExp(`^\\W*(?:(?:yeah|yes|oh|well|hey|hi|mo|im|i am|i feel|feeling|doing|its|it was|been|ive been|today|all|just|a|bit|little|quite|pretty|really|very|so|kind of|not|too)\\W+)*(?:${words})(?:\\W+(?:today|actually|thanks|thank you|and you|you|right now|now|mo|really|day|how about|how are|about))*\\W*$`);
+const WELL = FEELING('good|great|fine|well|amazing|awesome|fantastic|wonderful|happy|excited|alright|energetic|strong|bad');
+const LOW = FEELING('good|great|well|happy|bad|low|down|meh|so so|sad|rough|terrible|awful|horrible|lonely|anxious|stressed|upset|frustrated|overwhelmed');
+/** “Not bad” is good and “not great” isn't. */
+const feelsWell = (t: string) => WELL.test(t) && /\bnot\b/.test(t) === /\bbad\b/.test(t);
+const feelsLow = (t: string) => LOW.test(t) && !feelsWell(t);
+
 /** What a message is about. Safety is checked first, whatever else the message says. */
 export function topicOf(text: string, library: Library = STANDARD): Topic {
   const t = ` ${text.toLowerCase().replace(/[’']/g, '')} `;
@@ -117,6 +126,11 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (PAIN.some(is)) return 'pain';
   if (ILL.some(is)) return 'ill';
   if (isCrash(t)) return 'crash';
+  if (feelsWell(t)) return 'well';
+  if (feelsLow(t)) return 'low';
+  // The day doesn't matter here, only whether something is to be counted.
+  const counted = countIn(text, '2000-01-01');
+  if (counted && countAnswer(counted, { library, sets: [], sessions: [] })) return 'count';
   // “Remind me how to do a push-up” is a question about push-ups.
   if (is(/\bremind(er|ers|ing)?\b(?! me (how|what|which|who|when|where|why|of|about)\b)|\bnotif(y|ication|ications)\b|\balarm\b/)) return 'reminder';
   if (is(/\bchallenges?\b/)) return 'challenge';
@@ -191,6 +205,19 @@ export function reply(text: string, h: History, now: Date): ChatReply {
       return say('I’m not a doctor, so please ask one before you train with an illness, a pregnancy, an operation or medicine. With a fever or an infection, rest until you’ve felt well again for a day or two. If a doctor limits your exercise, say so in your profile under Pain and health. Then I only plan light work.', { kind: 'profile' }, 'worried', 'sit');
     case 'crash':
       return say('I won’t plan that. Eating very little or losing weight that fast costs you muscle and energy, and it can make you ill. Eat regular meals and go slowly. A doctor or dietitian can help you find a safe pace. If food worries you a lot, you can call Tele-MANAS on 14416, free, day and night.', null, 'worried', 'sit');
+
+    case 'count': {
+      const answer = countAnswer(countIn(text, today)!, h)!;
+      return say(answer.body, answer.exercise ? { kind: 'exercise', id: answer.exercise } : { kind: 'progress' }, 'proud', 'point');
+    }
+
+    case 'well': {
+      const advice = decide(h);
+      return advice.kind === 'train' && advice.plan.length ? say(`That’s good to hear! I have about ${advice.minutes} minutes ready for you today: ${advice.title.toLowerCase()}. Or we just talk.`, { kind: 'today' }, 'joy', 'cheer')
+        : say(`That’s good to hear! ${advice.message}`, advice.kind === 'check' ? { kind: 'check' } : null, 'joy', 'cheer');
+    }
+    case 'low':
+      return say('I’m sorry it’s one of those days. You don’t have to do much. Five quiet minutes of breathing or a short walk is enough, and resting is fine too. If it stays heavy, talk to someone you trust.', { kind: 'workout', id: 'yoga-breath' }, 'worried', 'sit');
 
     case 'reminder':
       return say('I can remind you on your phone to train, drink water, go to bed or finish your challenge. Pick what helps. I stay quiet when it’s already done.', { kind: 'reminders' }, 'happy', 'point');
@@ -379,6 +406,7 @@ export function coachFacts(h: History): string[] {
     ...(advice.plan.length ? [`Planned time: ${advice.minutes} minutes.${kcal ? ` About ${kcal} kcal.` : ''}`] : []),
     `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets, h.library).includes(d)).length} of ${profile.days_per_week}.`,
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
+    ...lastDays(h),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
     // Only numbers. What someone wrote as their own task stays on the phone.
     ...(running ? [`Challenge: day ${running.state.number} of ${running.challenge.days}, ${running.state.tasks.filter((t) => t.done).length} of ${running.state.tasks.length} tasks done today.`] : []),
