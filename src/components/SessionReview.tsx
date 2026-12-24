@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { Library } from '@/content/library';
-import { useRepo, type Outing, type Session, type TrainingSet } from '@/db';
+import { useRepo, type BodyCheck, type Outing, type Session, type TrainingSet } from '@/db';
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
@@ -27,16 +27,13 @@ import { WeekCard } from './Week';
 import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
-/** Coming back to a session later is not the moment to celebrate again. */
-const MOMENT = 20_000;
 
-/** What one finished session changed, worked out from its saved sets. */
-export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
+/** What one finished session changed, worked out from its saved sets. Only right after finishing, `justDone`, is the moment to celebrate and to go on to Today. */
+export function SessionReview({ session, sets, library, sessions, outings, checks, running, justDone }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; checks: BodyCheck[]; running: Running; justDone: boolean }) {
   const theme = useTheme();
   const today = useToday();
   const fresh = session.day === today;
   const { data, error, retry } = useRepo(async (repo) => { const [shapes, profile] = await Promise.all([repo.shapes(), repo.profile()]); return { shapes, profile }; });
-  const [justDone] = useState(() => !!session.finished_at && Date.now() - Date.parse(session.finished_at) < MOMENT);
   // The whole page comes at once, so no button moves under a finger.
   if (!data) return <Waiting error={error} retry={retry} />;
   const { shapes, profile } = data;
@@ -44,13 +41,13 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const outdoor = KINDS.flatMap((kind) => {
     const trips = tripsOf(kind, { sessions, sets, library, outings });
     const trip = trips.find((t) => t.session.id === session.id && (t.metres > 0 || t.recordings.length > 0));
-    return trip ? [{ kind, trip, trips }] : [];
+    return trip ? [{ kind, trip, trips, records: newRecords(kind, trip, trips, checks) }] : [];
   });
   const routesOf = (trip: Trip) => trip.recordings.filter((id) => shapes[id]);
   const routes = outdoor.flatMap(({ trip }) => routesOf(trip));
   const records = review.filter((r) => r.record).length;
   const firsts = review.filter((r) => r.first).length;
-  const faster = outdoor.flatMap(({ kind, trip, trips }) => newRecords(kind, trip, trips));
+  const faster = outdoor.flatMap((o) => o.records);
   const only = outdoor.length === 1 ? WORDS[outdoor[0]!.kind] : null;
   const saved = !fresh ? session.title : only && review.every((r) => library.find(r.id)?.category === only.category) ? `${only.title} saved` : 'Session saved';
   const minutes = sessionMinutes(session, sets);
@@ -72,7 +69,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const shared = outdoor.filter(({ trip }) => trip.metres > 0);
 
   return (
-    <Screen onBack={goBack} over={fresh && justDone ? <Confetti /> : undefined} footer={<Button title="Done" onPress={() => (fresh ? router.dismissTo('/') : goBack())} />}
+    <Screen onBack={goBack} over={fresh && justDone ? <Confetti /> : undefined} footer={<Button title="Done" onPress={() => (fresh && justDone ? router.dismissTo('/') : goBack())} />}
       top={mapped ? <RouteTop ids={routesOf(mapped.trip)} label={`Map of your ${mapped.kind}, ${distanceText(mapped.trip.metres)}`} />
         : <Hero move={fresh ? (best ? 'flex' : 'cheer') : 'idle'} mood={fresh ? (best ? 'proud' : 'joy') : 'happy'} height={230} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{faster.length === 1 ? `New record: ${faster[0]!.title.toLowerCase()}` : faster.length ? `${faster.length} new records` : records ? `${records} new ${records === 1 ? 'best' : 'bests'}` : saved}</Text>

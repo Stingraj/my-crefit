@@ -39,6 +39,14 @@ export function rangeOf(period: Period, today: Day, back = 0): Range {
   };
 }
 
+/** The dates of a period in words, such as "2 to 8 March" or "March 2026". */
+export function datesOf(period: Period, { from, to }: Pick<Range, 'from' | 'to'>): string {
+  if (period === 'year') return from.slice(0, 4);
+  if (period === 'month') return text(from, { month: 'long', year: 'numeric' });
+  const end = { day: 'numeric', month: 'long' } as const;
+  return `${text(from, from.slice(0, 7) === to.slice(0, 7) ? { day: 'numeric' } : end)} to ${text(to, end)}`;
+}
+
 /** The same stretch of the period before, so an unfinished week is not compared with a full one. */
 export function sameStretchBefore(period: Period, today: Day): { from: Day; to: Day } {
   const now = rangeOf(period, today);
@@ -46,6 +54,11 @@ export function sameStretchBefore(period: Period, today: Day): { from: Day; to: 
   if (period !== 'year') return { from: before.from, to: [addDays(before.from, daysBetween(now.from, today)), before.to].sort()[0]! };
   const day = `${before.from.slice(0, 4)}${today.slice(4)}`;
   return { from: before.from, to: day.endsWith('02-29') ? `${day.slice(0, 4)}-02-28` : day };
+}
+
+/** What to compare a period with. Older periods are complete, so they are compared with a complete one. */
+export function stretchBefore(period: Period, today: Day, back: number): { from: Day; to: Day } {
+  return back ? rangeOf(period, today, back + 1) : sameStretchBefore(period, today);
 }
 
 export type Totals = { sessions: number; days: number; minutes: number; sets: number; runMetres: number; walkMetres: number; rideMetres: number; pace: number | null; skates: number; skateMetres: number; tries: number; clean: number };
@@ -58,7 +71,8 @@ export function totals({ sessions, sets, library }: Records, from: Day, to: Day)
   const skates = new Set<string>();
   let skateMetres = 0, runMetres = 0, walkMetres = 0, rideMetres = 0, timedMetres = 0, timedSeconds = 0, tries = 0, clean = 0;
   for (const set of mine) {
-    const e = library.find(set.step_id), way = e ? wayOf(e) : null;
+    const e = library.find(set.step_id);
+    const way = e && wayOf(e);
     if (way === 'run' && set.metres) {
       runMetres += set.metres;
       if (set.seconds) { timedMetres += set.metres; timedSeconds += set.seconds; }

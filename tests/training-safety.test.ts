@@ -65,7 +65,8 @@ describe('what to aim for next', () => {
     expect(ask('what is my best push-up', { sets: [set('push-2', '2026-03-04', { reps: 40 })] }).body).toMatch(/41 reps/);
     expect(ask('what is my best push-up', { sets: [set('push-2', '2026-03-04', { reps: 40 })] }).body).not.toMatch(/aim for 12/);
     expect(ask('what is my best plank', { sets: [set('core-1', '2026-03-04', { seconds: 120 })] }).body).toMatch(/2:05|125/);
-    const far = ask('what is my best run', { sets: [set('run-easy', '2026-03-04', { metres: 9000, seconds: 3600 })] }).body;
+    const session = { id: '2026-03-04', day: '2026-03-04', title: 'Run', plan: [], started_at: '2026-03-04T08:00:00Z', finished_at: '2026-03-04T09:00:00Z', feeling: null, shoe_id: null };
+    const far = ask('what is my best run', { sessions: [session], sets: [set('run-easy', '2026-03-04', { metres: 9000, seconds: 3600 })] }).body;
     expect(far).toMatch(/9 km/);
     expect(far).not.toMatch(/aim for/);
   });

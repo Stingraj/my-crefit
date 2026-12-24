@@ -1,19 +1,19 @@
 import { Linking, Platform, View } from 'react-native';
 
+import { useRepo } from '@/db';
 import { useSetting } from '@/db/settings';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Screen, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
 import { keep as keepSafe } from '@/lib/keep';
-import { useOutings } from '@/lib/outings';
 import { clearMapCache } from '@/map/cache';
 
 /** What happens with someone's location, and the switches for it. */
 export default function LocationScreen() {
   const [keep, setKeep] = useSetting('keepRoutes', true);
   const [map, setMap] = useSetting('mapBackground', true);
-  const { data } = useOutings();
-  const count = Object.keys(data?.shapes ?? {}).length;
+  const { data: shapes } = useRepo((repo) => repo.shapes());
+  const count = Object.keys(shapes ?? {}).length;
   const remove = async () => {
     if (await confirm(`Delete ${count === 1 ? 'your saved route' : `all ${count} saved routes`}?`, 'The lines on the map and the charts drawn from them are deleted for good. Your distances, times and records stay.', 'Delete')) {
       if (await keepSafe((r) => r.deleteRoutes())) await clearMapCache().catch(() => undefined);
@@ -31,7 +31,7 @@ export default function LocationScreen() {
           ]} />
       </View>
       <Section title="Saved routes">
-        <Text tone="soft">{count ? `${count} ${count === 1 ? 'route is' : 'routes are'} saved on this phone.` : data ? 'No route is saved on this phone.' : ''}</Text>
+        <Text tone="soft">{count ? `${count} ${count === 1 ? 'route is' : 'routes are'} saved on this phone.` : shapes ? 'No route is saved on this phone.' : ''}</Text>
         {count ? <Button kind="danger" title={count === 1 ? 'Delete this route' : 'Delete all routes'} onPress={() => void remove()} /> : null}
       </Section>
       {Platform.OS === 'web' ? null : <Button kind="quiet" style={{ marginTop: space.xl }} title="Open the phone’s location settings" onPress={() => void Linking.openSettings()} />}

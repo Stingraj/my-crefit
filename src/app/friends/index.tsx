@@ -50,7 +50,7 @@ function Week() {
   const text = (days: number, minutes: number) => `${days} ${days === 1 ? 'day' : 'days'}, ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
   return (
     <View style={{ marginTop: space.l }}>
-      <Text tone="soft">Monday to Sunday. Training days count first, then minutes. Only shared sessions count.</Text>
+      <Text tone="soft">Monday to Sunday. Days with a shared session count first, then minutes.</Text>
       <Card style={{ marginTop: space.l, paddingVertical: space.xs }}>
         {data.map((p, i) => (
           <Row key={p.user_id} last={i === data.length - 1} title={p.user_id === me.user_id ? `${p.name} (you)` : p.name} detail={text(p.days, p.minutes)}

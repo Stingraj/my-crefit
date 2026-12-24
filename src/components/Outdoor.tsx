@@ -8,7 +8,7 @@ import { line, space } from '@/design/tokens';
 import { Button, Card, Icon, Row, Section, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
 import { km } from '@/domain/evidence';
-import { comparison, kmh, newRecords, topOf, WORDS, type Trip } from '@/domain/outings';
+import { comparison, kmh, topOf, WORDS, type OutdoorRecord, type Trip } from '@/domain/outings';
 import { usesSpeed, type Kind } from '@/domain/track';
 import { useToday } from '@/lib/history';
 import { RouteMap } from '@/map/RouteMap';
@@ -47,12 +47,11 @@ export function RouteTop({ ids, label }: { ids: string[]; label: string }) {
 }
 
 /** Numbers, comparison and kilometres of one finished run, walk, ride or skate. */
-export function OutdoorReview({ kind, trip, trips }: { kind: Kind; trip: Trip; trips: readonly Trip[] }) {
+export function OutdoorReview({ kind, trip, trips, records }: { kind: Kind; trip: Trip; trips: readonly Trip[]; records: readonly OutdoorRecord[] }) {
   const today = useToday();
   const theme = useTheme();
   const { outings, pace: speed } = trip;
   const compared = comparison(kind, trip, trips, today);
-  const records = newRecords(kind, trip, trips);
   const missing = outings.reduce((n, o) => n + o.lost_seconds, 0);
   const lost = missing >= 30 ? missing : 0;
   const top = usesSpeed(kind) ? topOf(trip) : null;

@@ -61,6 +61,14 @@ describe('evidence', () => {
     }
   });
 
+  it('asks back when a typed run is far beyond every run before it', () => {
+    const run = (metres: number, longest?: number) => oddRun({ category: 'running' }, { metres, seconds: null }, longest);
+    expect(run(21_100, 5000)).toBe('21.1 km is more than twice your longest run, 5 km.');
+    expect(run(42_200, 0)).toBe('42.2 km is far for the first run you save here.');
+    expect([run(21_100, 12_000), run(9_900, 0), run(9_900, 2000), run(21_100)]).toEqual([null, null, null, null]);
+    expect(oddRun({ category: 'cycling' }, { metres: 60_000, seconds: null }, 0)).toBeNull();
+  });
+
   it('asks back when a typed run can’t be true', () => {
     const run = (metres: number, seconds: number | null) => oddRun({ category: 'running' }, { metres, seconds });
     expect(run(52_000, 1800)).toContain('world record');

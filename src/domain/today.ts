@@ -1,12 +1,13 @@
 import { areasOf, STANDARD, type CategoryId, type Exercise, type Library } from '@/content/library';
 import { LEVELS, type Equipment, type LadderId } from '@/content/path';
-import type { BodyCheck, Kitchen, Meal, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
+import type { BodyCheck, Kitchen, Meal, Outing, PlanItem, Profile, Session, TrainingSet, WaterDay, Weight } from '@/db/repo';
 
 import { AREA_NAMES, currentLevels, ladderStarts, latestResults, weakLinks, type Area } from './bodyCheck';
 import type { ChallengeLog } from './challenge';
 import { addDays, daysBetween, describeDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, formatAmount, formatBest, ladderProgress, qualifyingDays, stageOf, type LadderProgress } from './evidence';
 import { attemptSoon, type OfficialRecord } from './officialRecords';
+import { proof } from './outings';
 import type { Challenge } from './rewards';
 import { runToday, type RunPlan } from './runPlan';
 import type { DistanceGoal, Shoe } from './running';
@@ -21,6 +22,8 @@ export type Running = { plans: RunPlan[]; goals: DistanceGoal[]; challenges: Cha
 
 export type History = {
   profile: Profile; checks: BodyCheck[]; sessions: Session[]; sets: TrainingSet[]; library: Library; today: Day;
+  /** What GPS measured. The routes themselves are not part of this. */
+  outings: Outing[];
   /** Newest first. */
   nights: Night[];
   /** These three are oldest first. */
@@ -63,7 +66,8 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function allProgress(h: Pick<History, 'checks' | 'sets' | 'library'>): Record<LadderId, LadderProgress> {
   const starts = ladderStarts(latestResults(h.checks));
-  return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, h.sets, starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
+  const setsOf = (l: Library['ladders'][number]) => (l.id === 'engine' ? l.steps.flatMap((s) => proof(h.library.find(s.id)!, h.sets, h.library)) : h.sets);
+  return Object.fromEntries(h.library.ladders.map((l) => [l.id, ladderProgress(l, setsOf(l), starts[l.id] ?? 0)])) as Record<LadderId, LadderProgress>;
 }
 
 /** Sets that make a training day. Five minutes of breathing or a walk are good for you, but don't take the place of a session. */
@@ -260,8 +264,9 @@ export function decide(h: History): Advice {
   }
   const level = place.find((p) => p.area === (main.ladder.id as Area));
   const name = NOUNS[main.ladder.id] ?? (profile.skill_names[main.ladder.id] ?? main.ladder.title).toLowerCase();
-  const best = bestOf(main.step, h.sets);
-  const goalDays = qualifyingDays(main.step, h.sets).length;
+  const proven = proof(main.step, h.sets, h.library);
+  const best = bestOf(main.step, proven);
+  const goalDays = qualifyingDays(main.step, proven).length;
   const target = formatAmount(main.step, main.step.rule.amount);
   let message: string;
 
@@ -310,6 +315,26 @@ export function sessionMinutes(session: Pick<Session, 'id' | 'started_at' | 'fin
   const open = session.finished_at ? (Date.parse(session.finished_at) - Date.parse(session.started_at)) / 1000 : 0;
   const recorded = sets.reduce((n, s) => (s.session_id === session.id ? n + (s.seconds ?? 0) : n), 0);
   return Math.max(1, Math.round(Math.max(open, recorded) / 60));
+}
+
+type Timed = { id?: string; seconds: number | null };
+/**
+ * The length of a session in minutes while its sets are typed in or corrected. A corrected time, a new set or a removed one
+ * changes a saved session by just that. Adding a missing time doesn't, because that time was always part of the session.
+ * `onlyRuns` is for a new entry with nothing but runs, walks and rides.
+ */
+export function followTime(saved: { minutes: number; sets: readonly Timed[] } | null, sets: readonly Timed[], onlyRuns = false): number {
+  const recorded = sets.reduce((n, s) => n + (s.seconds ?? 0), 0) / 60;
+  if (!saved) return onlyRuns && sets.length && sets.every((s) => s.seconds) ? Math.max(1, Math.round(recorded)) : Math.max(30, Math.round(recorded));
+  const before = new Map(saved.sets.map((s) => [s.id, s.seconds]));
+  let change = 0;
+  for (const { id, seconds } of sets) {
+    const old = id ? before.get(id) : 0;
+    before.delete(id);
+    if (seconds && (old || !id)) change += seconds - (old ?? 0);
+  }
+  for (const old of before.values()) change -= old ?? 0;
+  return Math.max(1, Math.round(Math.max(saved.minutes + change / 60, recorded)));
 }
 
 /** What changed because of one session. Compares it with everything recorded before. */

@@ -121,7 +121,7 @@ async function flight(browser) {
   await p.tap(/^(No run today|Still open|Today’s run)/); ok(await p.see(/A run saved with only its time adds no kilometres/), 'a run without a distance is explained');
   ok(await done(p) === 2, 'both runs keep their days');
   await p.at('2026-03-08T12:00:00-04:00'); ok(await p.see(/Sunday/) && await p.see('Today'), 'the clock change moves no run'); await p.shot('97-clock-change', true);
-  await p.tap('Go back'); await p.tab('Progress'); await p.page.getByRole('button', { name: /^Walk and run.*1 set$/ }).filter({ visible: true }).first().click(); await p.tap('Edit this session');
+  await p.tap('Go back'); await p.tab('Progress'); await p.page.getByRole('button', { name: /^Walk and run.*1 set, \d+ min$/ }).filter({ visible: true }).first().click(); await p.tap('Edit this session');
   await p.page.getByLabel(/set 1, kilometres$/).filter({ visible: true }).fill('2.5'); await p.tap('Save changes'); await p.see('How did it feel?'); await p.tap('Done'); await p.tab('Today');
   ok(await p.see('Running this week: 4.5 km'), 'a distance can be added to a timed run later');
 }
@@ -136,11 +136,11 @@ async function shoes(browser) {
   await p.fill('minutes', 40); await p.fill('distance', 6); await p.tap('Save this run'); await p.tap('Finish session'); ok(await p.see(/Blue road shoes has 704 km on it/), 'worn shoes are pointed out'); await p.shot('99-shoes-review', true); await p.tap('Done');
   await p.workouts(); await p.tap(/^Running plan/); ok(await p.see('Time to look at the soles'), 'the reminder is on the running screen');
   await p.tap('Add a pair'); await p.fill('Name', 'Red trail shoes'); await p.tap('Save shoes'); await p.see('Red trail shoes'); await p.tap('Go back');
-  await p.tab('Progress'); await p.page.getByRole('button', { name: /today, 1 set/i }).filter({ visible: true }).last().click(); await p.tap('Red trail shoes', 'radio'); await p.tap('Done');
+  await p.tab('Progress'); await p.page.getByRole('button', { name: /, Today, /i }).filter({ visible: true }).last().click(); await p.tap('Red trail shoes', 'radio'); await p.tap('Done');
   await p.workouts(); await p.tap(/^Running plan/); ok(/6 km/.test(await row(p, /^Red trail shoes/).innerText()) && /698 km/.test(await row(p, /^Blue road shoes/).innerText()), 'a run can move to the other pair');
   await p.tap(/^Blue road shoes/); await p.tap('Retire this pair'); ok(await p.see('Retired'), 'a pair can be retired'); await p.shot('100-shoes', true);
   await p.tap(/^All badges/); ok(await p.see(/^2 of 21 earned/), 'the badges are counted'); await p.shot('101-badges', true); await p.tap('Go back'); await p.tap('Go back');
-  await p.tab('Progress'); await p.page.getByRole('button', { name: /today, 1 set/i }).filter({ visible: true }).last().click(); await p.tap('Delete this session');
+  await p.tab('Progress'); await p.page.getByRole('button', { name: /, Today, /i }).filter({ visible: true }).last().click(); await p.tap('Delete this session');
   await p.workouts(); await p.tap(/^Running plan/); ok(/0 of 21/.test(await row(p, /^All badges/).innerText()), 'without the run its badges are gone');
 }
 

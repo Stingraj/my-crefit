@@ -126,12 +126,19 @@ export function setText(step: Measured & Pick<Exercise, 'category'>, set: SetEnt
   return (set.weight_kg ? `${formatKg(set.weight_kg)}, ${amount}` : amount) + time + way + pace;
 }
 
-/** Asks back when a typed run is most likely a typing mistake, because it would change records and the plan. */
-export function oddRun(step: Pick<Exercise, 'category'>, set: Pick<SetEntry, 'metres' | 'seconds'>): string | null {
+/** Nobody has run a kilometre in fewer seconds than this. */
+export const WORLD_RECORD = 130;
+/** From here on, a run far beyond everything before it is more likely a slip than a surprise. */
+const FAR = 10_000;
+
+/** Asks back when a typed run is most likely a typing mistake, because it would change records, the level and the plan. `longest` is the longest run saved so far. */
+export function oddRun(step: Pick<Exercise, 'category'>, set: Pick<SetEntry, 'metres' | 'seconds'>, longest?: number): string | null {
   if (step.category !== 'running' || !set.metres) return null;
   const distance = `${km(set.metres)} km`;
-  if (set.metres >= 1000 && set.seconds && set.seconds / (set.metres / 1000) < 130) return `${distance} in ${clock(set.seconds)} is faster than the world record.`;
-  return set.metres > 50_000 ? `${distance} is further than a marathon.` : null;
+  if (set.metres >= 1000 && set.seconds && set.seconds / (set.metres / 1000) < WORLD_RECORD) return `${distance} in ${clock(set.seconds)} is faster than the world record.`;
+  if (set.metres > 50_000) return `${distance} is further than a marathon.`;
+  if (longest === undefined || set.metres < FAR || set.metres <= longest * 2) return null;
+  return longest ? `${distance} is more than twice your longest run, ${km(longest)} km.` : `${distance} is far for the first run you save here.`;
 }
 
 /** Seconds for one kilometre, the way runners say it. */
