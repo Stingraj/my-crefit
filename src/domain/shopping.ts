@@ -4,16 +4,18 @@ import type { Meal, PlannedMeal, Profile, ShoppingMark } from '@/db/repo';
 
 import { addDays, type Day } from './dates';
 import { dayTarget, type DayTarget } from './energy';
-import { dayOf, leftOver, mealIdeas, mealsOn, SLOTS, type DayIdeas, type Nutrients } from './food';
+import { addUp, dayOf, leftOver, mealIdeas, mealsOn, SLOTS, type DayIdeas, type Nutrients } from './food';
 import { bookOf, sayPack, type Book } from './kitchen';
 import type { History } from './today';
 
 /** Bought ready to eat, or in packs that cost more than a week of food. Nobody plans these for a week. */
 const NOT_PLANNED = ['whey'];
 
-/** Meals for some days. They fit the diet, the energy and the budget of each day, and share ingredients so fewer packs are left over. `atHome` are ingredients that don't have to be bought, `logged` is what was eaten on the first day. */
-export function planMeals(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, targetOn: (day: Day) => Pick<Nutrients, 'kcal' | 'protein'> | null, from: Day, days: number, book: Book, turn = 0, atHome: readonly string[] = [], logged: readonly Meal[] = []): Omit<PlannedMeal, 'id'>[] {
-  const meals: Omit<PlannedMeal, 'id'>[] = [];
+type Planned = Omit<PlannedMeal, 'id'>;
+type TargetOn = (day: Day) => Pick<Nutrients, 'kcal' | 'protein'> | null;
+
+function onePlan(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, targetOn: TargetOn, from: Day, days: number, book: Book, turn: number, atHome: readonly string[], logged: readonly Meal[]): Planned[] {
+  const meals: Planned[] = [];
   const basket = new Set(atHome);
   for (let n = 0; n < days; n++) {
     const day = addDays(from, n);
@@ -27,6 +29,35 @@ export function planMeals(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, ta
     }
   }
   return meals;
+}
+
+/** How far the plan stays below the energy and protein of its days, as a share: 0 is enough of both. */
+function missing(plan: readonly Planned[], targetOn: TargetOn, logged: readonly Meal[], from: Day, book: Book): number {
+  const days = planDays(plan);
+  return days.reduce((n, day) => {
+    const target = targetOn(day);
+    if (!target) return n;
+    const { total } = plannedDay(plan, day, book);
+    const eaten = addUp(day === from ? logged : []);
+    return n + Math.max(0, 1 - (total.kcal + eaten.kcal) / target.kcal) + Math.max(0, 1 - (total.protein + eaten.protein) / target.protein);
+  }, 0) / Math.max(1, days.length);
+}
+
+/**
+ * Meals for some days. They fit the diet, the energy and the budget of each day, and share ingredients so fewer packs are left over.
+ * A few plans are made, and the one with the smallest bill in the shop wins, unless it gives you less to eat.
+ * `atHome` are ingredients that don't have to be bought, `logged` is what was eaten on the first day. `now` is the plan you want to be rid of.
+ */
+export function planMeals(profile: Pick<Profile, 'diet' | 'food_budget_inr'>, targetOn: TargetOn, from: Day, days: number, book: Book, turn = 0, atHome: readonly string[] = [], logged: readonly Meal[] = [], now: readonly Planned[] = []): Planned[] {
+  const tries = Math.min(6, Math.max(3, Math.ceil(15 / days)));
+  const have = atHome.map((ingredient_id) => ({ ingredient_id, state: 'have' as const }));
+  const plans = Array.from({ length: tries }, (_, k) => onePlan(profile, targetOn, from, days, book, turn * tries + k, atHome, logged));
+  const plates = (plan: readonly Planned[]) => plan.map((m) => m.food_id).sort().join();
+  const others = plans.filter((x) => plates(x) !== plates(now));
+  const most = Math.max(...plans.map((x) => x.length));
+  const cost = (plan: Planned[]) => shoppingList(plan, book, have, null, days).pay * (1 + missing(plan, targetOn, logged, from, book) * 4);
+  const enough = (others.length ? others : plans).filter((x) => x.length === most);
+  return (enough.length ? enough : plans).map((plan) => ({ plan, cost: cost(plan) })).reduce((a, b) => (b.cost < a.cost ? b : a)).plan;
 }
 
 export type ShoppingLine = {
@@ -51,7 +82,7 @@ export type ShoppingList = {
 export const planDays = (plan: readonly Pick<PlannedMeal, 'day'>[]): Day[] => [...new Set(plan.map((m) => m.day))].sort();
 
 /** Adds up the ingredients of all planned meals and rounds up to packs a shop sells. */
-export function shoppingList(plan: readonly PlannedMeal[], book: Book, marks: readonly ShoppingMark[], budget: number | null, days: number): ShoppingList {
+export function shoppingList(plan: readonly Planned[], book: Book, marks: readonly Pick<ShoppingMark, 'ingredient_id' | 'state'>[], budget: number | null, days: number): ShoppingList {
   const need = new Map<string, number>();
   for (const { food_id, servings } of plan) {
     const food: Food | undefined = book.food(food_id);
@@ -84,7 +115,7 @@ export function listText(list: ShoppingList, days: number): string {
 }
 
 /** Planned meals of one day as ideas, so one of them can be swapped. */
-export function plannedDay(plan: readonly PlannedMeal[], day: Day, book: Book) {
+export function plannedDay(plan: readonly Planned[], day: Day, book: Book) {
   return dayOf(SLOTS.flatMap(({ value }) => plan.filter((m) => m.day === day && m.meal === value)).flatMap((m) => { const food = book.food(m.food_id); return food ? [{ slot: m.meal, food, servings: m.servings }] : []; }));
 }
 

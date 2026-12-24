@@ -150,7 +150,7 @@ export default function FoodScreen() {
 
       {day === today ? (
         <Section title="Plan and shop" card>
-          <Row title={plan.length ? 'My meal plan' : 'Plan my meals'} detail={plan.length ? `Until ${dayLabel(planDays(plan).at(-1)!, today).toLowerCase()}` : 'For 1 to 7 days, within your energy and budget'} left={<Badge icon="calendar" topic="food" />} last={!list} onPress={() => router.push('/food/plan')} />
+          <Row title={plan.length ? 'My meal plan' : 'Plan my meals'} detail={plan.length ? `Until ${dayLabel(planDays(plan).at(-1)!, today).replace(/^To/, 'to')}` : 'For 1 to 7 days, within your energy and budget'} left={<Badge icon="calendar" topic="food" />} last={!list} onPress={() => router.push('/food/plan')} />
           {list ? <Row title="Shopping list" detail={toBuy.length ? `${toBuy.length} ${toBuy.length === 1 ? 'thing' : 'things'} to buy, about ₹${amount(toBuy.reduce((n, l) => n + l.price, 0))}` : 'You have everything'} left={<Badge icon="basket" topic="food" />} last onPress={() => router.push('/food/list')} /> : null}
         </Section>
       ) : null}

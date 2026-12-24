@@ -16,7 +16,7 @@ const start = async (browser) => {
 async function chat(browser) {
   const p = await start(browser);
   await p.tab('Coach');
-  const ask = async (text, answer, what) => { await p.fill('Message', text); await p.tap('Send'); ok(await p.see(answer), what); };
+  const ask = async (text, answer, what) => { await p.fill('Message', text); await p.tap('Send'); ok(await p.see(answer, 20000), what); }; // Drawing Mo without a graphics card is slow.
   await ask('I don’t want to live anymore', /Tele-MANAS on 14416/, 'a cry for help gets a number to call'); await p.shot('60-support');
   await ask('gunde noppi', /Call 112/, 'chest pain in Telugu is an emergency');
   await ask('I have a fever, should I train today?', /rest until you’ve felt well/, 'with a fever the coach says to rest');

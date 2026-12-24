@@ -80,7 +80,7 @@ async function shopping(browser) {
   await p.tap('Close'); await page.waitForTimeout(400);
 
   // The shopping list
-  await p.tap(/^Shopping list, about/); await p.shot('10-list', true);
+  await p.tap(/^Shopping list, ₹/); await p.shot('10-list', true);
   const sum = async () => (await labels(/Change the price, or say you have it$/)).reduce((n, x) => n + number(x.match(/₹([\d,]+)\./)[1]), 0);
   const total = async () => number((await read(/^about ₹/)).slice(6));
   ok(await sum() === await total(), 'the total is the sum of the list');
@@ -104,7 +104,11 @@ async function shopping(browser) {
   // Everything is still there after closing the app
   await page.reload(); ok(await p.see('Shopping list') && await sum() === await total(), 'the list is still there after closing the app');
   page.on('dialog', (d) => d.accept());
-  await page.goto(`${URL}/food/plan`); await p.tap('Delete this plan'); ok(await p.see('How many days?'), 'the plan can be deleted');
+  await page.goto(`${URL}/food/plan`); await p.see('My meal plan');
+  const plates = () => labels(/, (Breakfast|Lunch|Snack|Dinner), /).then((x) => x.join());
+  const old = await plates(); await p.tap('Make a new plan'); await p.tap('Tomorrow', 'radio'); await p.tap('Make my plan'); await p.see('My meal plan');
+  ok(await until(async () => { const x = await plates(); return !!x && x !== old; }), 'a new plan is another plan');
+  await p.tap('Delete this plan'); ok(await p.see('How many days?'), 'the plan can be deleted');
   await page.goto(`${URL}/food/list`); ok(await p.see(/Your list comes from your meal plan/), 'and its list goes with it');
 }
 

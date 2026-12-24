@@ -41,13 +41,17 @@ function Plan({ history }: { history: History }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [tried, setTried] = useState<Record<string, string[]>>({});
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
   const act = async (work: (repo: Awaited<ReturnType<typeof getRepo>>) => Promise<void>) => { try { await work(await getRepo()); setFailed(false); bump('success'); return true; } catch { setFailed(true); return false; } };
   const make = async () => {
+    setBusy(true);
+    await new Promise((done) => setTimeout(done, 50)); // Lets the button show that it is working.
     const first = from === 'today' ? today : addDays(today, 1);
     const atHome = kitchen.marks.filter((m) => m.state === 'have').map((m) => m.ingredient_id);
-    const next = planMeals(profile, (day) => dayTarget(history, day), first, days, book, turn, atHome, from === 'today' ? logged : []);
+    const next = planMeals(profile, (day) => dayTarget(history, day), first, days, book, turn, atHome, from === 'today' ? logged : [], plan);
+    setBusy(false);
     if (!next.length) { setNote(profile.food_budget_inr ? `I found no meals for ₹${profile.food_budget_inr} a day. Try a bigger budget.` : 'I found no meals that fit.'); return; }
     if (await act((r) => r.replacePlan(next))) { setTurn(turn + 1); setMaking(false); setNote(null); setTried({}); }
   };
@@ -56,7 +60,7 @@ function Plan({ history }: { history: History }) {
   const failure = failed ? <Text tone="error" kind="small" center accessibilityLiveRegion="assertive">This wasn’t saved. Try again.</Text> : null;
 
   if (!plan.length || making) return (
-    <Screen onBack={making ? () => setMaking(false) : goBack} title={making ? 'A new plan' : 'Plan my meals'} footer={<>{failure}<Button title="Make my plan" onPress={() => void make()} /></>}>
+    <Screen onBack={making ? () => setMaking(false) : goBack} title={making ? 'A new plan' : 'Plan my meals'} footer={<>{failure}<Button title="Make my plan" busy={busy} onPress={() => void make()} /></>}>
       <Text tone="soft">I pick breakfast, lunch, a snack and dinner for each day. They fit your diet ({labelOf(DIETS, profile.diet).toLowerCase()}){target ? ', your energy target' : ''}{profile.food_budget_inr ? ` and ₹${profile.food_budget_inr} a day` : ''}, and they share ingredients, so less is left over.</Text>
       <Section title="How many days?"><Chips>{[1, 2, 3, 4, 5, 6, 7].map((n) => <Chip key={n} label={n === 1 ? '1 day' : `${n} days`} on={n === days} onPress={() => setDays(n)} />)}</Chips></Section>
       <Section title="Start"><Segments options={[{ value: 'today', label: 'Today' }, { value: 'tomorrow', label: 'Tomorrow' }]} value={from} onChange={setFrom} /></Section>
@@ -80,7 +84,7 @@ function Plan({ history }: { history: History }) {
 
   return (
     <>
-      <Screen onBack={goBack} title="My meal plan" footer={<>{failure}<Button icon="basket" title={`Shopping list, about ₹${amount(list.pay)}`} onPress={() => router.push('/food/list')} /></>}>
+      <Screen onBack={goBack} title="My meal plan" footer={<>{failure}<Button icon="basket" title={`Shopping list, ₹${amount(list.pay)}`} onPress={() => router.push('/food/list')} /></>}>
         <Text tone="soft">Tap a meal to change it. The shopping list follows.</Text>
         {planned.map((day) => {
           const { ideas, price, total } = plannedDay(plan, day, book);

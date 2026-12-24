@@ -6,7 +6,7 @@ import { addDays } from '@/domain/dates';
 import { burnedOn, dayTarget } from '@/domain/energy';
 import { addUp, asMeal, mealIdeas, rescale, sameAsBefore, searchFoods, swapIdea, usualFoods, whyIdea } from '@/domain/food';
 import { bookOf, EMPTY_KITCHEN, STANDARD_BOOK } from '@/domain/kitchen';
-import { listText, planMeals, shoppingList } from '@/domain/shopping';
+import { plannedDay, planDays, listText, planMeals, shoppingList } from '@/domain/shopping';
 import type { History } from '@/domain/today';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
@@ -228,6 +228,31 @@ describe('planning and shopping', () => {
     const next = swapIdea(now, 'snack', [old.food.id], you, target, TODAY, logged).ideas.find((x) => x.slot === 'snack')!;
     expect(next.food.id).not.toBe(old.food.id);
     expect(next.food.kcal * next.servings).toBeGreaterThan(old.food.kcal * old.servings * 0.7);
+  });
+
+  it('gives enough to eat every day and keeps the bill in the shop down', () => {
+    for (const diet of ['vegetarian', 'vegan', 'eggs', 'non_vegetarian'] as const) for (const days of [1, 3, 7]) {
+      const plan = planMeals({ ...you, diet }, () => ({ kcal: 2100, protein: 99 }), TODAY, days, STANDARD_BOOK);
+      expect(plan).toHaveLength(days * 4);
+      for (const day of planDays(plan)) {
+        const { total, price } = plannedDay(plan, day, STANDARD_BOOK);
+        expect(total.kcal).toBeGreaterThan(2100 * 0.85);
+        expect(total.protein).toBeGreaterThan(99 * 0.85);
+        expect(price).toBeLessThanOrEqual(200);
+      }
+      // Whole packs cost more than what the meals use, most of all for a few days.
+      expect(shoppingList(plan, STANDARD_BOOK, [], 200, days).pay).toBeLessThan({ 1: 480, 3: 960, 7: 1600 }[days]!);
+    }
+  });
+
+  it('makes another plan when you ask for a new one', () => {
+    for (const days of [1, 2, 7]) for (const turn of [0, 1, 2]) {
+      const target = () => ({ kcal: 2100, protein: 99 });
+      const old = planMeals(you, target, TODAY, days, STANDARD_BOOK, turn);
+      const next = planMeals(you, target, TODAY, days, STANDARD_BOOK, turn, [], [], old);
+      expect(next.map((m) => m.food_id).sort()).not.toEqual(old.map((m) => m.food_id).sort());
+      expect(next).toHaveLength(old.length);
+    }
   });
 
   it('plans the first day around what was already eaten, and uses what is at home', () => {

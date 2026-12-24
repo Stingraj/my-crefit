@@ -200,7 +200,7 @@ export function mealIdeas(profile: You, target: Aim | null, day: Day, turn = 0, 
   const fits = (x: Food) => !logged.length || !target || x.kcal <= aim.kcal * 1.15;
   const newPacks = (x: Food) => (basket ? x.recipe.reduce((n, r) => n + (basket.has(r.id) ? 0 : book.find(r.id)?.price ?? 0), 0) : 0);
   const pool = (slot: MealSlot) => book.dishes.filter((x) => suits(x, slot, profile.diet) && x.price <= budget && fits(x) && !avoid?.has(x.id))
-    .map((food) => ({ food, luck: luck(`${day}/${turn}/${slot}/${food.id}`) - Math.min(1.5, newPacks(food) / money) * 0.8 }))
+    .map((food) => ({ food, luck: luck(`${day}/${turn}/${slot}/${food.id}`) - Math.min(1.5, newPacks(food) / money) * 1.6 }))
     // Protein for the money comes first when money is tight.
     .sort((a, b) => (b.luck + b.food.protein / 40 - b.food.price / money) - (a.luck + a.food.protein / 40 - a.food.price / money))
     .slice(0, 9)

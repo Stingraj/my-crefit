@@ -83,7 +83,7 @@ function Editor({ history, saved, name: suggested, slot, day }: { history: Histo
     )}>
       <View style={{ gap: space.l }}>
         <Field label="What is it?" value={name} onChangeText={setName} maxLength={80} placeholder="Such as Mum’s rajma" />
-        <Segments options={[{ value: 'recipe', label: 'Ingredients' }, { value: 'numbers', label: 'I know the numbers' }]} value={kind} onChange={setKind} />
+        <Segments options={[{ value: 'recipe', label: 'Ingredients' }, { value: 'numbers', label: 'Numbers' }]} value={kind} onChange={setKind} />
       </View>
 
       {kind === 'recipe' ? (
@@ -108,7 +108,7 @@ function Editor({ history, saved, name: suggested, slot, day }: { history: Histo
             <View style={{ marginTop: space.m, gap: space.s }}>
               <Field label="Search ingredients" hideLabel placeholder="Add an ingredient, such as aloo" value={query} onChangeText={setQuery} autoCorrect={false} />
               <View style={styles.found}>{matches.map((i) => <Button key={i.id} kind="quiet" small icon="plus" title={i.name} onPress={() => add(i)} />)}</View>
-              {q && !matches.length ? <Text tone="soft">I don’t know “{query.trim()}” yet. Leave it out if it’s a small amount, or use “I know the numbers”.</Text> : null}
+              {q && !matches.length ? <Text tone="soft">I don’t know “{query.trim()}” yet. Leave it out if it’s a small amount, or type what the label says under “Numbers”.</Text> : null}
             </View>
           </Section>
           <Section title="How many portions does it make?">
