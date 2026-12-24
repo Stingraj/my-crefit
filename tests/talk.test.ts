@@ -63,7 +63,7 @@ describe('counting what was done', () => {
     for (const text of ['How far did I run in March?', 'How many push-ups did I do since Tuesday?', 'How far did I run a year ago?', 'How many push-ups have I done in the past few days?']) expect(topicOf(text)).not.toBe('count');
   });
   it('leaves other questions to the coach', () => {
-    for (const text of ['How many push-ups should I do today?', 'How much protein do I need?', 'How long should I sleep?', 'How much water have I had?']) expect(topicOf(text)).not.toBe('count');
+    for (const text of ['How many push-ups should I do today?', 'How much protein do I need?', 'How long should I sleep?', 'How much water have I had?', 'How far was my longest run?', 'How far did I run on average?', 'What is the most push-ups I have done?', 'How many push-ups did I do in my best set?']) expect(topicOf(text)).not.toBe('count');
   });
   it('gives the AI the same numbers', () => {
     const facts = coachFacts(history());

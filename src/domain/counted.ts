@@ -47,7 +47,9 @@ function daysIn(t: string, today: Day): Omit<CountQuestion, 'what'> | null {
 export function countIn(text: string, today: Day): CountQuestion | null {
   const t = text.toLowerCase().replace(/[’']/g, '');
   // Only what was done. "How many push-ups should I do?" is a question for the coach.
-  if (!/\bhow (many|much|far|long)\b/.test(t) || !/\b(did|have|ran|run|done|walked|skated|cycled|rode|trained)\b/.test(t) || /\b(should|can|could|do i need|must|to do|left)\b/.test(t)) return null;
+  if (!/\bhow (many|much|far|long)\b/.test(t) || !/\b(did|have|ive|ran|done|walked|skated|cycled|rode|trained)\b/.test(t) || /\b(should|can|could|do i need|must|to do|left)\b/.test(t)) return null;
+  // Bests and averages are other questions.
+  if (/\b(longest|farthest|furthest|fastest|best|most|biggest|heaviest|max|maximum|records?|average|usually|normally|typically)\b/.test(t)) return null;
   const what = /\b(?:how (?:many|much|far|long))\b(.*)/.exec(t)![1]!;
   const over = daysIn(t, today);
   if (!over) return null;
@@ -98,7 +100,7 @@ export function countAnswer(question: CountQuestion, h: Pick<History, 'library' 
     return { body: n ? (kind ? `${start} you ${verb} ${n} ${n === 1 ? 'time' : 'times'}.` : `${start} you saved ${n} ${n === 1 ? 'session' : 'sessions'}.`) : `${start} no ${kind ?? 'session'} ${none}`, exercise: null };
   }
   if (!wanted.length) return null;
-  const mine = (e: Exercise): TrainingSet[] => sets.filter((s) => s.step_id === e.id && (amountOf(e, s) > 0 || !!s.attempts));
+  const mine = (e: Exercise): TrainingSet[] => sets.filter((s) => s.step_id === e.id && (amountOf(e, s) > 0 || !!s.attempts || (!!kind && !!s.metres)));
   const done = wanted.filter((e) => mine(e).length);
   const noun = kind ?? shortest(wanted);
   if (!done.length) return { body: `${start} there’s no ${noun} saved${when === 'Today' ? ' yet' : ''}.`, exercise: exact[0]?.id ?? null };
