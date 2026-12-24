@@ -14,7 +14,7 @@ export function Segments<T extends string>({ options, value, onChange }: { optio
         return (
           <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={option.label}
             onPress={() => { tap(); onChange(option.value); }}
-            style={({ pressed }) => [styles.item, { borderBottomColor: on ? theme.ink : theme.track }, pressed && { opacity: 0.6 }]}>
+            style={({ pressed }) => [styles.item, options.length > 3 && styles.fit, { borderBottomColor: on ? theme.ink : theme.track }, pressed && { opacity: 0.6 }]}>
             <Text kind="strong" center tone={on ? 'ink' : 'soft'}>{option.label}</Text>
           </Pressable>
         );
@@ -25,5 +25,7 @@ export function Segments<T extends string>({ options, value, onChange }: { optio
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 3 },
+  // Four words don't fit in equal parts on a small phone.
+  fit: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   item: { flex: 1, minHeight: 48, justifyContent: 'center', borderBottomWidth: line.thick / 2, paddingHorizontal: space.xs },
 });
