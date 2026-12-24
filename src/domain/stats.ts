@@ -69,7 +69,7 @@ export function totals({ sessions, sets, library }: Records, from: Day, to: Day)
     clean += set.successes ?? 0;
   }
   return {
-    sessions: done.length, days: trainedDays(mine).length, minutes: done.reduce((n, s) => n + sessionMinutes(s, mine), 0), sets: mine.length,
+    sessions: done.length, days: trainedDays(mine, library).length, minutes: done.reduce((n, s) => n + sessionMinutes(s, mine), 0), sets: mine.length,
     runMetres, walkMetres, rideMetres, pace: timedMetres >= 100 ? timedSeconds / (timedMetres / 1000) : null, skates: skates.size, skateMetres, tries, clean,
   };
 }

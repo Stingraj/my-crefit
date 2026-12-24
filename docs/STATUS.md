@@ -27,7 +27,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.7.0: the 
 | Skills | Handstand, skateboard and Katana spin, which you can rename, more tricks in the library, and your own. You mark each try as clean or missed yourself. You choose what counts as Consistent and Mastered |
 | Skill records | Stage, next practice, tries, clean and missed, best, a chart, this month next to earlier, history and notes |
 | Runs | Start, pause, resume and finish. Distance, time, current and average pace, time for each kilometre, a rough climb, and the route. Charts of pace and height along the way. Longest run and fastest 1, 5 and 10 km. Each run is compared with an earlier one of similar length |
-| Walks and rides | Recorded like runs, a ride with its speed. They have their own records and totals, and never count as a run. A walk doesn't use up today's workout |
+| Walks and rides | Recorded like runs, a ride with its speed. They have their own records and totals, and never count as a run. A walk doesn't use up today's workout and doesn't count as a training day |
 | Auto-pause | The clock stops while you stand still, for example at a red light. A switch for each kind. It starts off for skating |
 | Voice | Says your time and the pace of the last kilometre, once for every kilometre. Can be switched off |
 | Skate sessions | The same recording with speed and top speed, and clean and missed tries for any trick on the way |
@@ -85,8 +85,9 @@ The camera check does not count reps.
 - `npm audit` lists problems in the build and test tools, and in the part of `react-native-svg` that reads SVG files. MOTION never uses that part: it only draws its own fixed shapes. The offered fixes would install years-old versions, so they wait for updates.
 - Practice videos are never uploaded, so they don't move to a second phone and are not in the data export. On Android they are also left out of the phone's own backup. On iPhone they would be part of your iCloud backup. The same is true for routes, except that the data export does include them.
 - Phone GPS is a few metres off all the time. The app leaves out bad positions and standing still, but tall buildings and trees can still make a distance a few percent wrong. Climb is rougher still.
-- Auto-pause can take a very slow walk for standing still, and then a few percent of the time is missing. You can switch it off.
+- Auto-pause needs about 3 km/h to be sure that you move. Slower than that, some of the time is missing: up to a fifth at 3 km/h, up to half at 2 km/h. You can switch it off.
 - When GPS has no signal, the route is a straight line there. The app says so and for how long.
+- If you stand still, lose the signal and come out somewhere else, for example through another door of a mall, the way inside isn't counted and the route has a gap.
 - Sprints and intervals can't be recorded with GPS yet. They are too short for it, so you save them by hand.
 - The map comes from OpenFreeMap, a free service without a promise that it is always online. Without it, the route is drawn as a plain line.
 - A shared picture hides the places around each start and finish. If a run starts somewhere else and only passes your home, that part still shows, and the page says so. Someone who knows the area well can still guess the neighbourhood from the shape of the line.

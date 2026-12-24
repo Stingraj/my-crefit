@@ -33,7 +33,7 @@ export type Trace = {
   heard: Fix | null;
   /** Since when every position has been impossible, or slow enough again after a ride. */
   fast: number | null; slow: number | null;
-  /** The usable positions of the last ten seconds, and the place where you stand. */
+  /** The usable positions of the last ten seconds, or of the last twenty while you stand, and the place where you stand. */
   near: Fix[]; spot: Place | null;
 };
 
@@ -46,6 +46,10 @@ const STEADY: Record<Kind, number> = { run: 7, walk: 4, ride: 18, skate: 14 };
 /** Staying this close to one spot for ten seconds, in metres, means standing. */
 const STILL: Record<Kind, number> = { run: 7, walk: 4, ride: 10, skate: 6 };
 const STANDING = 10_000;
+/** Someone who gets this far in those ten seconds, in metres, is walking slowly. Less, and GPS wandering at a red light looks like walking. */
+const DRIFT = 5;
+/** A stop shorter than this may turn out to be slow walking after all. */
+const BRIEF = 20_000;
 const MINUTE = 60_000;
 /** Without a usable position for longer than this, the signal counts as lost. */
 const GAP = 15_000;
@@ -70,12 +74,32 @@ export function distance(a: Place, b: Place): number {
 
 export const newTrace = (kind: Kind, autoPause = false): Trace => ({ kind, autoPause, points: [], metres: 0, signal: [], latest: null, heard: null, fast: null, slow: null, near: [], spot: null });
 
-/** The last ten seconds, with one position from before them. */
-function lately(fixes: Fix[]): Fix[] {
-  const from = fixes.at(-1)!.at - STANDING;
+/** The last ten seconds or longer, with one position from before them. */
+function lately(fixes: Fix[], time = STANDING): Fix[] {
+  const from = fixes.at(-1)!.at - time;
   let i = 0;
   while (i + 1 < fixes.length && fixes[i + 1]!.at <= from) i++;
   return fixes.slice(i);
+}
+
+const middleOf = (places: readonly Place[]): Place => ({ latitude: places.reduce((n, p) => n + p.latitude, 0) / places.length, longitude: places.reduce((n, p) => n + p.longitude, 0) / places.length });
+
+/**
+ * The position from which someone moved on: the one where "stood until here, then went straight to the last
+ * position" fits best. For someone who only moved slowly, that is the first one, so nothing was a stop.
+ */
+function setOff(fixes: readonly Fix[]): number {
+  const end = fixes.at(-1)!;
+  let best = 0, least = Infinity;
+  for (let i = 0; i < fixes.length - 1; i++) {
+    const spot = middleOf(fixes.slice(0, i + 1));
+    const off = fixes.reduce((sum, p, n) => {
+      const part = n <= i ? 0 : (p.at - fixes[i]!.at) / (end.at - fixes[i]!.at);
+      return sum + distance(p, { latitude: between(spot.latitude, end.latitude, part), longitude: between(spot.longitude, end.longitude, part) }) ** 2;
+    }, 0);
+    if (off < least) { least = off; best = i; }
+  }
+  return best;
 }
 
 /** Which stretch a position belongs to, or -1 when it was taken before the start or during a pause. */
@@ -152,25 +176,33 @@ export function extend(trace: Trace, fixes: readonly LegFix[]): Trace {
       const from = spot;
       const away = distance(from, fix);
       // Someone who stood still before the signal went, and comes back close by, was in a shop.
-      if (away <= still || (slowly && away < NEARBY) || (silent > GAP && away < silent / 2000)) {
-        near = silent > GAP ? [fix] : lately([...near, fix]);
+      if (away <= still || (slowly && away < NEARBY)) {
+        near = silent > GAP ? [fix] : lately([...near, fix], BRIEF);
         seen.last = fix.at;
+        continue;
+      }
+      spot = null;
+      if (silent > GAP && away < silent / 2000) { // Out through another door. The way inside isn't known, so neither it nor its time counts.
+        rest.to = seen.last = fix.at;
+        near = [fix];
+        points.push({ ...point, metres });
         continue;
       }
       // Moving again. The way out began before it left the circle.
       let i = near.length - 1;
-      while (i > 0 && distance(from, near[i - 1]!) < distance(from, near[i]!)) i--;
+      if (silent <= GAP && fix.at - rest.from < BRIEF) i = setOff([...near, fix]);
+      else while (i > 0 && distance(from, near[i - 1]!) < distance(from, near[i]!)) i--;
       rest.to = near[i]!.at;
       near = near.slice(i);
-      spot = null;
     }
     if (silent > GAP) seen.lost += silent;
     seen.last = fix.at;
     near = silent > GAP ? [fix] : lately([...near, fix]);
     const first = near[0]!;
-    if (trace.autoPause && fix.at - first.at >= STANDING && !(fix.speed !== null && fix.speed >= 1) && near.every((p) => distance(first, p) <= still)) {
+    if (trace.autoPause && fix.at - first.at >= STANDING && !(fix.speed !== null && fix.speed >= 1) && near.every((p) => distance(first, p) <= still)
+      && distance(middleOf(near.slice(0, 3)), middleOf(near.slice(-3))) < DRIFT) {
       seen.rests.push({ from: first.at, to: null });
-      spot = { latitude: near.reduce((n, p) => n + p.latitude, 0) / near.length, longitude: near.reduce((n, p) => n + p.longitude, 0) / near.length };
+      spot = middleOf(near);
       while (points.at(-1)!.at > first.at) points.pop(); // Shaking, not steps.
       metres = points.at(-1)!.metres;
       continue;
@@ -200,11 +232,11 @@ export const isAway = (trace: Trace) => trace.signal.at(-1)?.breaks.at(-1)?.to =
 /** Whether auto-pause has stopped the clock right now. */
 export const isResting = (trace: Trace, legs: readonly Leg[]) => legs.at(-1)?.ended_at === null && trace.signal[legs.length - 1]?.rests.at(-1)?.to === null;
 
-/** The parts of the way without a gap: a new one starts after a pause and after a ride. */
+/** The parts of the way without a gap: a new one starts wherever the way from the last point wasn't counted, as after a pause or a ride. */
 export function linesOf(trace: Trace): TracePoint[][] {
   const out: TracePoint[][] = [];
   for (const [i, p] of trace.points.entries()) {
-    if (p.leg !== trace.points[i - 1]?.leg || trace.signal[p.leg]?.breaks.some((b) => b.to === p.at)) out.push([]);
+    if (p.metres === trace.points[i - 1]?.metres || !i) out.push([]);
     out.at(-1)!.push(p);
   }
   return out;

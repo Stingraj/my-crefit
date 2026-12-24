@@ -39,7 +39,7 @@ export default function Progress() {
   const { sessions, sets, checks, profile, today, library } = history;
   const check = checks[0];
   const minutes = sessions.reduce((n, s) => n + sessionMinutes(s, sets), 0);
-  const streak = weekStreak(trainedDays(sets), today, profile.days_per_week);
+  const streak = weekStreak(trainedDays(sets, library), today, profile.days_per_week);
   const levels = check ? currentLevels(latestResults(checks), allProgress(history)) : [];
   const records = [...new Set(sets.map((s) => s.step_id))].flatMap((id) => {
     const step = library.find(id);

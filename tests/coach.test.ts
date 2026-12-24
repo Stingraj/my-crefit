@@ -7,9 +7,9 @@ import { TESTS, type TestId } from '@/domain/bodyCheck';
 import { addDays, daysBetween } from '@/domain/dates';
 import { reply } from '@/domain/chat';
 import { placeWeek, runToday, type RunPlan } from '@/domain/runPlan';
-import { allProgress, decide, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, type History } from '@/domain/today';
+import { allProgress, decide, itemMinutes, neglected, nextPractice, nextRun, runItem, sessionMinutes, sessionReview, trainedDays, type History } from '@/domain/today';
 import { sorePlaces } from '@/domain/sore';
-import { buildWorkout, targetFor, tooHard } from '@/domain/workouts';
+import { buildWorkout, planKcal, targetFor, tooHard } from '@/domain/workouts';
 
 import { EMPTY_HISTORY, EMPTY_SET, SAVED_PROFILE } from './support/db';
 
@@ -81,6 +81,26 @@ describe('coach', () => {
     expect(decide(history({ sets: [set('ride-easy', TODAY, { metres: 8000, seconds: 1500 })] })).kind).toBe('done');
     expect(nextRun(history({ sets: [walk] }))).toEqual(nextRun(history({})));
     expect(tooHard(STANDARD.find('walk-easy')!, { medical_flag: true })).toBe(false);
+  });
+
+  it('counts the same training days as Today and Progress', () => {
+    const walks = [1, 2, 3].map((n) => set('walk-easy', addDays(TODAY, -n), { metres: 3000, seconds: 2100 }));
+    expect(trainedDays(walks, STANDARD)).toEqual([]);
+    expect(decide(history({ sets: walks })).kind).toBe('train');
+    // The walk before a workout is not one of its sets.
+    const both = [set('walk-easy', TODAY, { metres: 3000, seconds: 2100 }), set('push-2', TODAY, { reps: 12 })];
+    expect(trainedDays(both, STANDARD)).toEqual([TODAY]);
+    expect(decide(history({ sets: both })).facts[0]!.text).toBe('1 set recorded today');
+  });
+
+  it('knows that walking takes longer and cycling is quicker than running', () => {
+    const minutes = (step_id: string, amount: number) => itemMinutes({ step_id, sets: 1, amount, rest: 0 }, STANDARD);
+    expect(minutes('walk-easy', 3000)).toBeCloseTo(36, 0);
+    expect(minutes('ride-easy', 10000)).toBeCloseTo(40, 0);
+    expect(minutes('run-easy', 3000)).toBeCloseTo(21, 0);
+    const kcal = (step_id: string, amount: number) => planKcal([{ step_id, sets: 1, amount, rest: 0 }], 70, STANDARD)!;
+    expect(kcal('walk-easy', 3000)).toBeLessThan(kcal('run-easy', 3000));
+    expect(kcal('ride-easy', 10000)).toBeLessThan(300);
   });
 
   it('does not repeat a hard area on the next day', () => {

@@ -1,5 +1,5 @@
 /** Auto-pause, walks and rides, and a whole 5 km run the way a phone would measure it. */
-import { countedSeconds, distance, extend, isAway, isResting, newTrace, speedNow, splitsOf, summarise, type Fix, type Kind, type Leg, type LegFix } from '@/domain/track';
+import { countedSeconds, distance, extend, isAway, isResting, linesOf, newTrace, speedNow, splitsOf, summarise, type Fix, type Kind, type Leg, type LegFix } from '@/domain/track';
 import { sayKilometre } from '@/domain/voice';
 
 import { gps, leg, SPEED, stay } from './support/positions';
@@ -52,6 +52,26 @@ describe('auto-pause', () => {
     const fixes = on(way(run(0, 500, speed, gps(9))));
     const trace = extend(newTrace(kind, true), fixes);
     expect(Math.abs(countedSeconds(trace, legs([START, null]), end(fixes)) - 500 / speed)).toBeLessThan(2);
+  });
+
+  it.each<[Kind, number]>([['run', 0.9], ['ride', 0.9], ['walk', 0.7]])('does not take a very slow %s for standing still', (kind, speed) => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const fixes = way(run(0, 600, speed, gps(seed)));
+      const trace = extend(newTrace(kind, true), on(fixes));
+      expect(countedSeconds(trace, legs([START, null]), end(fixes)) / (600 / speed)).toBeGreaterThan(0.75);
+      expect(Math.abs(trace.metres / 600 - 1)).toBeLessThan(0.06);
+    }
+  });
+
+  it.each<[Kind, number, number, number]>([['walk', 1.4, 360, 150], ['run', SPEED, 600, 200]])('goes on after a %s through a building with another way out', (kind, speed, silent, further) => {
+    const fixes = way(run(0, 600, speed), stand(600, 15), (start) => leg({ start: start + silent * 1000, from: 600 + further, to: 1600, speed }));
+    const trace = extend(newTrace(kind, true), on(fixes));
+    const outside = 1600 - further;
+    expect(isAway(trace)).toBe(false);
+    expect(Math.abs(trace.metres / outside - 1)).toBeLessThan(0.03);
+    expect(Math.abs(countedSeconds(trace, legs([START, null]), end(fixes)) - outside / speed)).toBeLessThan(10);
+    // Nobody knows the way inside, so the map doesn't draw one.
+    expect(linesOf(trace)).toHaveLength(2);
   });
 
   it('is not woken up by GPS shaking, and the shaking adds no distance', () => {

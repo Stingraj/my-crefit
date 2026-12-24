@@ -47,6 +47,8 @@ async function runner(browser, options) {
     },
     isOn: async (name) => await p.page.getByRole('switch', { name }).filter({ visible: true }).last().getAttribute('aria-checked') === 'true',
     count: (name) => p.page.getByRole('button', { name, exact: true }).filter({ visible: true }).count(),
+    /** Pauses at the last position. Otherwise the seconds this script needs for looking and tapping would count as running. */
+    pause: async () => { await at(now); await p.tap('Pause'); },
     fact: async (name) => (await p.page.getByLabel(new RegExp(`^${name}: `)).filter({ visible: true }).last().getAttribute('aria-label')),
   };
 }
@@ -74,7 +76,7 @@ async function fiveKilometres(browser) {
   ok(await p.see('Paused by itself. Move on and your time runs again.'), 'a red light pauses the run'); await p.shot('63-resting');
   await runTo(1200, 2000);
   ok(await p.page.getByText(/^Paused by itself/).filter({ visible: true }).count() === 0, 'and moving on ends that pause');
-  await p.tap('Pause'); await p.see('Paused. Moving now isn’t counted.');
+  await p.pause(); await p.see('Paused. Moving now isn’t counted.');
   ok(await p.count('Finish run') === 1, 'Finish appears after Pause');
   const before = await p.kilometres();
   await p.at(p.now() + 90_000);
@@ -89,7 +91,7 @@ async function fiveKilometres(browser) {
   ok(await p.see('Back to your run', 60000) && await p.see('Recording with GPS'), 'after a restart the run goes on by itself'); await p.shot('64-today');
   await p.tap(/^Back to your run/);
   await runTo(3480 + 40 * SPEED, 5000);
-  await p.tap('Pause'); await p.tap('Finish run');
+  await p.pause(); await p.tap('Finish run');
   ok(await p.see('Run saved'), 'the run is saved'); await p.shot('65-saved', true);
   const metres = Number((await p.fact('Distance')).match(/[\d.]+/)[0]) * 1000;
   ok(metres >= 4950 && metres <= 5050, `5 km with a red light, a pause and a restart is saved as ${metres / 1000} km`);
