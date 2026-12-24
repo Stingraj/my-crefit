@@ -315,6 +315,25 @@ describe('correcting the past', () => {
     expect(await repo.sets(session)).toHaveLength(1);
   });
 
+  it('keeps what the camera counted when the set is corrected, edited and exported', async () => {
+    const { repo } = await openTestDb();
+    const session = await repo.startSession('Push', plan);
+    const id = await repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 11, camera_count: 11 });
+    await repo.correctSet(id, { reps: 1 });
+    expect(await repo.sets(session)).toMatchObject([{ reps: 12, camera_count: 11 }]);
+    await repo.saveSession(session, { title: 'Push', day: '2026-02-20', minutes: 20, sets: (await repo.sets(session)).map((s) => ({ ...s, reps: 13 })) });
+    expect(await repo.sets(session)).toMatchObject([{ reps: 13, camera_count: 11 }]);
+    expect((await repo.exportAll() as unknown as Record<string, unknown[]>).training_sets).toMatchObject([{ camera_count: 11 }]);
+  });
+
+  it('adds the camera’s count to a phone that already has training, and leaves the old sets alone', async () => {
+    const { db, repo } = await openTestDb(':memory:', 9);
+    await db.run("INSERT INTO training_sessions (id, created_at, updated_at, title, day, started_at, plan) VALUES ('s', '2026-01-01', '2026-01-01', 'Old', '2026-01-01', '2026-01-01', '[]')", []);
+    await db.run("INSERT INTO training_sets (id, created_at, updated_at, session_id, step_id, position, day, reps) VALUES ('t', '2026-01-01', '2026-01-01', 's', 'push-2', 0, '2026-01-01', 9)", []);
+    await migrate(db);
+    expect(await repo.sets()).toMatchObject([{ id: 't', reps: 9, camera_count: null }]);
+  });
+
   it('moves the evidence when the day of a session changes', async () => {
     const { repo } = await openTestDb();
     const step = STANDARD.find('push-2')!;

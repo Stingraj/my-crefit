@@ -2,12 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CameraSet } from '@/components/CameraSet';
 import { ExercisePicker } from '@/components/ExercisePicker';
 import { Hero, Thumb } from '@/components/Hero';
 import { PARTS } from '@/components/questions';
 import { SessionReview } from '@/components/SessionReview';
 import { Waiting } from '@/components/State';
 import { Awake, Hold, ringSize, Stopwatch, useShort } from '@/components/Stopwatch';
+import { cameraMove } from '@/content/camera';
 import type { Exercise, Library } from '@/content/library';
 import { getRepo, useRepo, type PlanItem, type Session, type TrainingSet } from '@/db';
 import { ClockRing } from '@/design/Rings';
@@ -15,6 +17,7 @@ import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Card, Choice, goBack, Icon, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
+import { canCount } from '@/device/PoseCamera';
 import { clock } from '@/domain/dates';
 import { amountOf, beats, bestOf, EMPTY_SET, formatAmount, formatBest, oddRun, setText } from '@/domain/evidence';
 import { longestRun, outdoorKind } from '@/domain/outings';
@@ -45,7 +48,7 @@ const setsFor = (sets: TrainingSet[], item: PlanItem) => sets.filter((s) => s.st
 /** A break between two sets: when it began or got longer, when it is over, and how long it is in all. */
 type Pause = { from: number; until: number; seconds: number };
 const MORE_REST = 15;
-type Numbers = Partial<Pick<TrainingSet, 'reps' | 'seconds' | 'metres' | 'attempts' | 'successes' | 'weight_kg'>>;
+type Numbers = Partial<Pick<TrainingSet, 'reps' | 'seconds' | 'metres' | 'attempts' | 'successes' | 'weight_kg' | 'camera_count'>>;
 
 function Player({ session, sets, before, library }: { session: Session; sets: TrainingSet[]; before: TrainingSet[]; library: Library }) {
   const needed = (item: PlanItem) => (library.find(item.step_id)!.perSide ? item.sets * 2 : item.sets);
@@ -59,6 +62,10 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const [adding, setAdding] = useState(false);
   /** Which finished exercise gets one more set. */
   const [extra, setExtra] = useState<string | null>(null);
+  /** What is known about a set before the camera counts it, such as its weight. */
+  const [camera, setCamera] = useState<Numbers | null>(null);
+  /** Tries the camera left out of a set, because they weren't full reps. */
+  const [left, setLeft] = useState<{ step: string; sets: number; tries: number } | null>(null);
   const [voice, setVoice] = useVoice();
   const short = useShort();
   const [failed, setFailed] = useState(false);
@@ -82,7 +89,10 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const [cheer, setCheer] = useState(false);
   useEffect(() => { if (!cheer) return; const t = setTimeout(() => setCheer(false), 2200); return () => clearTimeout(t); }, [cheer]);
   const intro = [`${name}.`, `${describePlan(step, item)}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' ');
-  useEffect(() => { if (voice) say(intro); return hush; }, [voice, intro]);
+  // In front of the camera the exercise is known, and only the count is said.
+  const filming = useRef(false);
+  useEffect(() => { filming.current = !!camera; });
+  useEffect(() => { if (voice && !filming.current) say(intro); return hush; }, [voice, intro]);
 
   const save = async (values: Numbers) => {
     const work = getRepo().then((repo) => repo.addSet({ session_id: session.id, step_id: step.id, position: sets.length, ...EMPTY_SET, rest_seconds: rested, ...values }));
@@ -141,6 +151,16 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   if (hurting || (coming && coming !== JSON.stringify(session.plan))) return <Hurting step={step} failed={failed} onBack={() => { setHurting(false); setComing(null); }} onDone={stopFor} />;
 
   const enough = done.length >= needed(item);
+  const filmed = cameraMove(step);
+  if (camera && filmed) {
+    const counted = async (value: number, partial: number) => {
+      await save({ ...camera, ...(step.measure === 'hold' ? { seconds: value } : { reps: value }), camera_count: value });
+      setLeft({ step: step.id, sets: done.length + 1, tries: partial });
+      setCamera(null);
+    };
+    return <CameraSet move={filmed} title={name} detail={enough ? 'Extra set' : setName(step, item, done.length)} target={item.amount} onDone={counted} onClose={() => setCamera(null)} />;
+  }
+  const missed = left?.step === step.id && left.sets === done.length ? left.tries : 0;
   const outdoor = outdoorKind(step);
   const shown: MoveName = cheer ? 'cheer' : pause ? 'idle' : step.move;
   const mood: Mood = cheer ? 'joy' : pause ? 'happy' : moodOf(step.move);
@@ -173,9 +193,9 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
             <Text tone="soft" center>Or type it in afterwards:</Text>
           </View>
         ) : null}
-        {pause ? <Rest key={pause.until} pause={pause} next={`${setName(step, item, done.length)}, ${formatAmount(step, item.amount)}`} onMore={() => setPause({ from: Date.now(), until: pause.until + MORE_REST * 1000, seconds: pause.seconds + MORE_REST })} onEnd={(seconds) => { setRested(seconds); setPause(null); }}>{done.length ? <Correct step={step} set={done.at(-1)!} /> : null}</Rest>
-          : enough && extra !== step.id && !outdoor ? <Done step={step} item={item} set={done.at(-1)!} next={last ? null : session.plan[index + 1]!} library={library} onExtra={() => setExtra(step.id)} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} title={single(step) ? null : enough ? 'Extra set' : setName(step, item, done.length)} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor} longest={longestRun([...before, ...sets], library)} onSave={save} />}
+        {pause ? <Rest key={pause.until} pause={pause} next={`${setName(step, item, done.length)}, ${formatAmount(step, item.amount)}`} onMore={() => setPause({ from: Date.now(), until: pause.until + MORE_REST * 1000, seconds: pause.seconds + MORE_REST })} onEnd={(seconds) => { setRested(seconds); setPause(null); }}>{done.length ? <Correct step={step} set={done.at(-1)!} missed={missed} /> : null}</Rest>
+          : enough && extra !== step.id && !outdoor ? <Done step={step} item={item} set={done.at(-1)!} missed={missed} next={last ? null : session.plan[index + 1]!} library={library} onExtra={() => setExtra(step.id)} />
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} title={single(step) ? null : enough ? 'Extra set' : setName(step, item, done.length)} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={!!outdoor} longest={longestRun([...before, ...sets], library)} onCamera={filmed && canCount() ? setCamera : undefined} onSave={save} />}
       </Card>
 
       {done.length ? (
@@ -217,7 +237,7 @@ function setName(step: Exercise, item: PlanItem, done: number): string {
   return `Set ${Math.floor(done / (step.perSide ? 2 : 1)) + 1} of ${item.sets}${step.perSide ? `, ${done % 2 ? 'right' : 'left'} side` : ''}`;
 }
 
-function Entry({ step, item, previous, weight: startWeight, title, label, counted, quiet, longest, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; title: string | null; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; /** The longest run so far, in metres. */ longest: number; onSave: (v: Numbers) => Promise<void> }) {
+function Entry({ step, item, previous, weight: startWeight, title, label, counted, quiet, longest, onCamera, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; title: string | null; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; /** The longest run so far, in metres. */ longest: number; /** Lets the camera count this set. */ onCamera?: (known: Numbers) => void; onSave: (v: Numbers) => Promise<void> }) {
   const long = step.measure === 'distance' && item.amount >= 1000;
   const [value, setValue] = useState(() => (step.measure === 'hold' ? 0 : step.measure === 'attempts' ? 0 : previous ? amountOf(step, previous) : item.amount));
   const [tries, setTries] = useState({ clean: 0, missed: 0 });
@@ -275,6 +295,7 @@ function Entry({ step, item, previous, weight: startWeight, title, label, counte
       {state === 'failed' ? <Text tone="error" kind="small" center accessibilityLiveRegion="assertive">This set wasn’t saved. Try again.</Text> : null}
       {timed ? null : <Button kind={quiet ? 'quiet' : 'primary'} title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />}
       {typing ? <Button kind="text" title="Use the timer" onPress={() => setTyping(false)} /> : null}
+      {onCamera ? <Button kind="quiet" icon="camera" title="Use the camera (beta)" onPress={() => onCamera({ ...(step.weighted && { weight_kg: weight || null }) })} /> : null}
     </View>
   );
 }
@@ -318,21 +339,24 @@ function Rest({ pause, next, onMore, onEnd, children }: { pause: Pause; next: st
 }
 
 /** Corrects the set that was just saved, for example by the seconds it took to reach the phone. */
-function Correct({ step, set }: { step: Exercise; set: TrainingSet }) {
+function Correct({ step, set, missed }: { step: Exercise; set: TrainingSet; /** Tries the camera didn't count. */ missed: number }) {
   if (step.measure !== 'reps' && step.measure !== 'hold') return null;
   const by = (n: number) => () => void getRepo().then((r) => r.correctSet(set.id, step.measure === 'reps' ? { reps: n } : { seconds: n }));
   const unit = step.measure === 'reps' ? 'rep' : 'second';
   return (
-    <View style={styles.correct}>
-      <IconButton icon="minus" label={`One ${unit} less`} onPress={by(-1)} />
-      <Text kind="strong" center accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>Saved: {setText(step, set)}</Text>
-      <IconButton icon="plus" label={`One ${unit} more`} onPress={by(1)} />
+    <View>
+      <View style={styles.correct}>
+        <IconButton icon="minus" label={`One ${unit} less`} onPress={by(-1)} />
+        <Text kind="strong" center accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>Saved: {setText(step, set)}</Text>
+        <IconButton icon="plus" label={`One ${unit} more`} onPress={by(1)} />
+      </View>
+      {set.camera_count === null ? null : <Text kind="small" tone="soft" center>{missed ? `${missed} more ${missed === 1 ? 'try wasn’t a full rep' : 'tries weren’t full reps'}. ` : ''}The camera counted this set. Correct it if it’s wrong.</Text>}
     </View>
   );
 }
 
 /** All sets of an exercise are saved. Shows what comes next, so the footer's button needs no thinking. */
-function Done({ step, item, set, next, library, onExtra }: { step: Exercise; item: PlanItem; set: TrainingSet; next: PlanItem | null; library: Library; onExtra: () => void }) {
+function Done({ step, item, set, missed, next, library, onExtra }: { step: Exercise; item: PlanItem; set: TrainingSet; missed: number; next: PlanItem | null; library: Library; onExtra: () => void }) {
   const theme = useTheme();
   const coming = next ? library.find(next.step_id)! : null;
   return (
@@ -341,7 +365,7 @@ function Done({ step, item, set, next, library, onExtra }: { step: Exercise; ite
         <View style={[styles.tick, { backgroundColor: theme.hue.food.tint }]}><Icon name="check" size={34} color={theme.hue.food.text} width={3} /></View>
         <Text kind="heading" center>{item.sets === 1 || step.measure === 'attempts' ? `${step.title} is done` : `All ${item.sets} sets done`}</Text>
       </View>
-      <Correct step={step} set={set} />
+      <Correct step={step} set={set} missed={missed} />
       {next && coming ? (
         <View style={[styles.coming, { backgroundColor: theme.fill }]}>
           <Thumb move={coming.move} size={56} />
