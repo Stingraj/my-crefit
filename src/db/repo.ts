@@ -188,6 +188,11 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       await update('training_sessions', id, { feeling });
       changed();
     },
+    async renameSession(id: string, title: string) {
+      if (!title.trim()) return;
+      await update('training_sessions', id, { title: title.trim() });
+      changed();
+    },
     async deleteSession(id: string) {
       const at = now().toISOString();
       await db.transaction(async (tx) => {

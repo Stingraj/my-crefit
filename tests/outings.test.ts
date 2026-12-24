@@ -45,6 +45,19 @@ describe('recording', () => {
     expect(await phone.db.all('SELECT * FROM track_points')).toEqual([]);
   });
 
+  it('gets a new name without losing its route or kilometre times', async () => {
+    const phone = await openTestDb();
+    const id = await run(phone, '2026-03-04', 1500, 3);
+    const before = [await phone.repo.sets(id), await phone.repo.outings(), await phone.repo.shapes()];
+    await phone.db.run('UPDATE training_sessions SET dirty = 0');
+    await phone.repo.renameSession(id, '  Lake loop ');
+    expect((await phone.repo.session(id))!.title).toBe('Lake loop');
+    expect([await phone.repo.sets(id), await phone.repo.outings(), await phone.repo.shapes()]).toEqual(before);
+    expect(await phone.db.all('SELECT id FROM training_sessions WHERE dirty = 1')).toEqual([{ id }]); // An account gets the new name too.
+    await phone.repo.renameSession(id, '   ');
+    expect((await phone.repo.session(id))!.title).toBe('Lake loop'); // A session always has a name.
+  });
+
   it('keeps everything when the phone closes the app in the middle', async () => {
     const phone = await openTestDb();
     phone.clock.now = new Date('2026-03-04T06:00:00');

@@ -66,6 +66,8 @@ function Screens() {
           <Stack.Screen name="body-check/index" options={{ gestureEnabled: false }} />
           <Stack.Screen name="body-check/[id]" />
           <Stack.Screen name="session/[id]" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="session/rename" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="session/share" />
           <Stack.Screen name="ladder/[id]" />
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="exercise/[id]" />
