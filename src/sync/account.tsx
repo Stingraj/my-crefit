@@ -4,10 +4,12 @@ import { AppState, Platform } from 'react-native';
 
 import { getRepo } from '@/db';
 import { openDb } from '@/db/client';
-import { notifyChange, onChange } from '@/db/live';
+import { notifyChange, onChange } from '@/db/changes';
 import { getSetting, loadSettings, setSetting } from '@/db/settings';
-import { removeSharedFiles } from '@/lib/shareFile';
+import { discardRecording } from '@/lib/recording';
+import { removeExport } from '@/lib/export';
 import { removeAllVideoFiles } from '@/lib/videos';
+import { clearMapCache } from '@/map/cache';
 
 import { syncOnce, unsyncedRows, type Cursors } from './engine';
 import { supabaseRemote } from './remote';
@@ -110,8 +112,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const wipe = async () => {
       const appearance = getSetting('appearance', 'system');
       const db = await openDb();
+      await discardRecording(); // Stops measuring as well.
       await removeAllVideoFiles();
-      removeSharedFiles();
+      removeExport();
+      await clearMapCache().catch(() => undefined); // The personal data still has to go if the map doesn't answer.
       await (await getRepo()).wipe();
       await loadSettings(db);
       await setSetting('appearance', appearance, db);
@@ -143,6 +147,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       async signOut({ removeData }) {
         if (removeData) {
+          if (await (await getRepo()).track()) return 'You’re still recording a run or skate. Finish it first, so it isn’t lost.';
           await syncNow();
           if (await unsyncedRows(await openDb())) return 'Some training isn’t uploaded yet. Connect to the internet and try again, or keep the data on this phone.';
         }

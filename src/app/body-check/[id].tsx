@@ -1,11 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
 
 import { LevelLines } from '@/components/LevelLines';
 import { Waiting } from '@/components/State';
 import { useRepo, getRepo } from '@/db';
 import { space } from '@/design/tokens';
-import { Button, goBack, Row, Screen, Section, Text } from '@/design/ui';
+import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { AREA_NAMES, balanceGap, placements, weakLinks, type Area } from '@/domain/bodyCheck';
 import { describeDay } from '@/domain/dates';
 import { LADDER_BY_ID, LEVELS } from '@/content/path';
@@ -44,14 +43,14 @@ export default function BodyCheckResult() {
   return (
     <Screen onBack={goBack} title="Your levels" footer={at === 0 ? <Button title="See today’s plan" onPress={() => router.dismissTo('/')} /> : undefined}>
       <Text tone="soft">Body Check, {describeDay(check.day, today)}</Text>
-      <View style={{ marginTop: space.xl }}><LevelLines placements={now} weak={weak} detailed /></View>
+      <Card style={{ marginTop: space.l }}><LevelLines placements={now} weak={weak} detailed /></Card>
 
       {weak.length ? (
         <Section title={weak.length === 2 ? 'Your two weak links' : 'Your weak link'}>
-          <Text tone="soft">Marked in yellow. Work here lifts everything else fastest.</Text>
+          <Text tone="soft">Marked in orange. Work here lifts everything else fastest.</Text>
           {weak.map((area, i) => (
             <Row key={area} title={AREA_NAMES[area]} detail={MEANING[area]} last={i === weak.length - 1}
-              onPress={area === 'skill' ? () => router.dismissTo('/skills') : () => router.push(`/ladder/${LADDER_BY_ID[area].id}`)} />
+              onPress={area === 'skill' ? () => router.dismissTo('/train') : () => router.push(`/ladder/${LADDER_BY_ID[area].id}`)} />
           ))}
         </Section>
       ) : null}

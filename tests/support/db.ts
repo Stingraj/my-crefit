@@ -1,18 +1,20 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { createDb } from '@/db/queue';
-import { createRepo } from '@/db/repo';
+import { STANDARD } from '@/content/library';
+import { createRepo, type Profile } from '@/db/repo';
+import type { History } from '@/domain/today';
 import { migrate } from '@/db/schema';
 
 /** The app's own storage code on a throwaway database. The clock can be moved. */
-export async function openTestDb(path = ':memory:') {
+export async function openTestDb(path = ':memory:', version?: number) {
   const sqlite = new DatabaseSync(path);
   const db = createDb({
     exec: async (sql) => sqlite.exec(sql),
     run: async (sql, params) => sqlite.prepare(sql).run(...params),
     all: async <T,>(sql: string, params: (string | number | null)[]) => sqlite.prepare(sql).all(...params) as T[],
   });
-  await migrate(db);
+  await migrate(db, version);
   const clock = { now: new Date('2026-03-04T09:00:00') };
   const repo = createRepo(db, { newId: () => crypto.randomUUID(), now: () => new Date(clock.now) });
   return { db, repo, clock, close: () => sqlite.close() };
@@ -24,3 +26,12 @@ export const PROFILE = {
 };
 
 export { EMPTY_SET } from '@/domain/evidence';
+
+/** The same person as a saved row, with the values the phone fills in. */
+export const SAVED_PROFILE: Profile = {
+  id: 'p', updated_at: '', water_target_ml: 2500, skill_names: {}, height_cm: null, birth_year: null, sex: null, food_goal: 'maintain',
+  coach_name: 'Mo', sleep_goal_min: 480, wake_time: '07:00', ...PROFILE,
+};
+
+/** Someone with a profile and nothing saved yet. */
+export const EMPTY_HISTORY: Omit<History, 'today'> = { profile: SAVED_PROFILE, checks: [], sessions: [], sets: [], library: STANDARD, nights: [], meals: [], weights: [], water: [] };

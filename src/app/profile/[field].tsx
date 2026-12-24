@@ -1,51 +1,61 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { QUESTIONS, type Answers } from '@/components/questions';
 import { Waiting } from '@/components/State';
 import { getRepo, useRepo, type Profile } from '@/db';
 import { space } from '@/design/tokens';
-import { Button, goBack, Screen, Stepper, Text } from '@/design/ui';
+import { Button, Field, goBack, Screen, Stepper, Text } from '@/design/ui';
 
 export default function ProfileField() {
   const { field } = useLocalSearchParams<{ field: string }>();
-  const { data: profile, error, retry } = useRepo((repo) => repo.profile());
-  if (!profile) return <Waiting error={error} retry={retry} />;
-  return <Editor field={field} profile={profile} />;
+  const { data, error, retry } = useRepo(async (repo) => ({ profile: await repo.profile(), kg: (await repo.weights()).at(-1)?.kg ?? null }));
+  if (!data?.profile) return <Waiting error={error} retry={retry} />;
+  return <Editor field={field} profile={data.profile} kg={data.kg} />;
 }
 
-function Editor({ field, profile }: { field: string; profile: Profile }) {
-  const [change, setChange] = useState<Partial<Profile>>({});
+const START_KG = 65;
+type Values = Profile & { kg: number | null };
+/** Settings that onboarding doesn't ask for. */
+const OTHER: Record<string, { title: string; help: string }> = {
+  water: { title: 'How much water do you want to drink?', help: '2,500 ml a day is a common starting point. You need more in hot weather and on training days. If a doctor limits how much you drink, follow that.' },
+  weight: { title: 'What do you weigh today?', help: 'One number a day is kept. It goes up and down by a kilo from water alone, so watch the trend.' },
+  coach: { title: 'What is your coach called?', help: 'Mo is short for motion. Call him what you like.' },
+};
+
+function Editor({ field, profile, kg }: { field: string; profile: Profile; kg: number | null }) {
+  const [change, setChange] = useState<Partial<Values>>({});
   const [failed, setFailed] = useState(false);
   const question = QUESTIONS.find((q) => q.id === field);
-  const values: Profile = { ...profile, ...change };
+  const values: Values = { ...profile, kg, ...change };
+  const other = OTHER[field];
   const set = (next: Partial<Answers>) => setChange((c) => ({ ...c, ...next }));
 
   const save = async () => {
     try {
-      const { id: _id, updated_at: _at, ...rest } = change;
-      if (Object.keys(rest).length) await (await getRepo()).saveProfile({ ...rest, ...(rest.name !== undefined && { name: rest.name.trim() }) });
+      const { id: _id, updated_at: _at, kg: weight, ...rest } = change;
+      const repo = await getRepo();
+      const weighed = field === 'weight' ? weight ?? kg ?? START_KG : weight;
+      if (weighed && (field === 'weight' || weighed !== kg)) await repo.saveWeight(weighed);
+      if (Object.keys(rest).length) await repo.saveProfile({ ...rest, ...(rest.name !== undefined && { name: rest.name.trim() }), ...(rest.coach_name !== undefined && { coach_name: rest.coach_name.trim() }) });
       goBack();
     } catch { setFailed(true); }
   };
 
-  if (!question && field !== 'water') return <Screen onBack={goBack} title="Not found"><Text>There is no setting at this address.</Text></Screen>;
+  if (!question && !other) return <Screen onBack={goBack} title="Not found"><Text>There is no setting at this address.</Text></Screen>;
   return (
-    <Screen onBack={goBack} title={question?.title ?? 'How much water do you want to drink?'}
+    <Screen onBack={goBack} title={question?.title ?? other!.title}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your change wasn’t saved. Try again.</Text> : null}
-          <Button title="Save" disabled={question?.ready ? !question.ready(values) : false} onPress={() => void save()} />
+          <Button title="Save" disabled={question?.ready ? !question.ready(values) : field === 'coach' ? !values.coach_name.trim() : false} onPress={() => void save()} />
         </>
       }>
-      {question?.help ? <Text tone="soft" style={{ marginBottom: space.xl }}>{question.help}</Text> : null}
-      {question ? question.view(values, set) : (
-        <View style={{ gap: space.xl }}>
-          <Text tone="soft">2,500 ml a day is a common starting point. You need more in hot weather and on training days. If a doctor limits how much you drink, follow that.</Text>
-          <Stepper big label="millilitres a day" unit="ml a day" value={values.water_target_ml} step={250} min={500} max={6000} onChange={(ml) => setChange({ water_target_ml: Math.round(ml) })} />
-        </View>
-      )}
+      <Text tone="soft" style={{ marginBottom: space.xl }}>{question?.help ?? other!.help}</Text>
+      {question ? question.view(values, set)
+        : field === 'water' ? <Stepper big label="millilitres a day" unit="ml a day" value={values.water_target_ml} step={250} min={500} max={6000} onChange={(ml) => setChange({ water_target_ml: Math.round(ml) })} />
+          : field === 'weight' ? <Stepper big label="kilograms" unit="kg" value={values.kg ?? START_KG} step={0.1} min={25} max={300} onChange={(n) => setChange({ kg: n })} />
+            : <Field label="Name" value={values.coach_name} onChangeText={(coach_name) => setChange({ coach_name })} maxLength={20} autoCapitalize="words" returnKeyType="done" />}
     </Screen>
   );
 }

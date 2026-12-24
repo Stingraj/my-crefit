@@ -4,13 +4,18 @@ import { View } from 'react-native';
 import type { BodyPart, Equipment } from '@/content/path';
 import type { Diet, Experience, Goal, Profile } from '@/db';
 import { space } from '@/design/tokens';
-import { Choice, Field, Stepper, Text } from '@/design/ui';
+import { Button, Card, Choice, Field, Stepper, Text } from '@/design/ui';
+import { FOOD_GOALS } from '@/domain/food';
 
 /** The answers a person gives about themselves. Onboarding and Profile share these questions. */
-export type Answers = Pick<Profile, 'name' | 'goals' | 'experience' | 'minutes_per_day' | 'days_per_week' | 'equipment' | 'diet' | 'food_budget_inr' | 'pain_areas' | 'medical_flag'>;
+export type Answers = Pick<Profile, 'name' | 'goals' | 'experience' | 'minutes_per_day' | 'days_per_week' | 'equipment' | 'diet' | 'food_budget_inr' | 'pain_areas' | 'medical_flag' | 'height_cm' | 'birth_year' | 'sex' | 'food_goal'> & {
+  /** Weight is saved as a record of today, not in the profile. */
+  kg: number | null;
+};
 
 export const EMPTY_ANSWERS: Answers = {
   name: '', goals: [], experience: 'new', minutes_per_day: 30, days_per_week: 3, equipment: [], diet: 'vegetarian', food_budget_inr: null, pain_areas: [], medical_flag: false,
+  height_cm: null, birth_year: null, sex: null, food_goal: 'maintain', kg: null,
 };
 
 export const GOALS: { value: Goal; label: string; detail: string }[] = [
@@ -40,11 +45,12 @@ const BUDGETS = [100, 150, 200, 250, 300, 400];
 export const toggle = <T,>(list: readonly T[], item: T): T[] => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 export const labelOf = <T,>(options: readonly { value: T; label: string }[], value: T) => options.find((o) => o.value === value)?.label ?? '';
 
-export type QuestionId = 'name' | 'goals' | 'experience' | 'time' | 'equipment' | 'food' | 'safety';
+export type QuestionId = 'name' | 'goals' | 'experience' | 'time' | 'equipment' | 'food' | 'body' | 'safety';
 type Question = { id: QuestionId; title: string; help?: string; ready?: (a: Answers) => boolean; view: (a: Answers, set: (change: Partial<Answers>) => void) => ReactNode };
 
 export const QUESTIONS: Question[] = [
   { id: 'name', title: 'What should I call you?', ready: (a) => a.name.trim().length > 0,
+    help: 'I’ll use it to say hello.',
     view: (a, set) => <Field label="Name" value={a.name} onChangeText={(name) => set({ name })} autoComplete="given-name" autoCapitalize="words" maxLength={80} returnKeyType="done" /> },
   { id: 'goals', title: 'What do you want from training?', help: 'Choose one or more. The coach gives these more time.', ready: (a) => a.goals.length > 0,
     view: (a, set) => <Choice multi options={GOALS} selected={a.goals} onToggle={(v) => set({ goals: toggle(a.goals, v) })} /> },
@@ -59,7 +65,7 @@ export const QUESTIONS: Question[] = [
     ) },
   { id: 'equipment', title: 'What do you have?', help: 'Choose nothing if you train with your body only. That is enough to go far.',
     view: (a, set) => <Choice multi options={EQUIPMENT} selected={a.equipment} onToggle={(v) => set({ equipment: toggle(a.equipment, v) })} /> },
-  { id: 'food', title: 'How do you eat?', help: 'Your meal plans will follow this. The budget is your own target for one day.',
+  { id: 'food', title: 'How do you eat?', help: 'Meal ideas follow this. The budget is your own target for one day.',
     view: (a, set) => {
       const custom = a.food_budget_inr !== null && !BUDGETS.includes(a.food_budget_inr);
       return (
@@ -71,6 +77,30 @@ export const QUESTIONS: Question[] = [
               selected={[a.food_budget_inr === null ? 0 : custom ? -1 : a.food_budget_inr]} onToggle={(n) => set({ food_budget_inr: n === 0 ? null : n === -1 ? 350 : n })} />
             {custom ? <Stepper label="rupees a day" unit="rupees a day" value={a.food_budget_inr!} step={10} min={20} max={5000} onChange={(n) => set({ food_budget_inr: Math.round(n) })} /> : null}
           </View>
+        </View>
+      );
+    } },
+  { id: 'body', title: 'Do you want an energy target?', help: 'With your height, weight and year of birth I can estimate how much to eat. You can skip this.',
+    view: (a, set) => {
+      const on = a.height_cm !== null;
+      const start = () => set({ height_cm: a.height_cm ?? 165, birth_year: a.birth_year ?? 2000, kg: a.kg ?? 65 });
+      return !on ? <Button kind="quiet" title="Enter my numbers" onPress={start} /> : (
+        <View style={{ gap: space.l }}>
+          <Card style={{ gap: space.xl, paddingVertical: space.xl }}>
+            <Stepper label="height" unit="cm tall" value={a.height_cm!} min={120} max={230} onChange={(n) => set({ height_cm: Math.round(n) })} />
+            <Stepper label="weight" unit="kg" value={a.kg ?? 65} step={0.5} min={25} max={300} onChange={(kg) => set({ kg })} />
+            <Stepper label="year of birth" unit="year of birth" value={a.birth_year ?? 2000} min={1920} max={new Date().getFullYear() - 13} onChange={(n) => set({ birth_year: Math.round(n) })} />
+          </Card>
+          <View style={{ gap: space.s }}>
+            <Text kind="heading">For the formula</Text>
+            <Choice columns={3} options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }, { value: 'none', label: 'Skip' }]} selected={[a.sex ?? 'none']} onToggle={(v) => set({ sex: v === 'none' ? null : (v as 'female' | 'male') })} />
+            <Text kind="small" tone="soft">The usual formula has one version for each. If you skip this I use the middle.</Text>
+          </View>
+          <View style={{ gap: space.s }}>
+            <Text kind="heading">Your weight</Text>
+            <Choice options={FOOD_GOALS} selected={[a.food_goal]} onToggle={(food_goal) => set({ food_goal })} />
+          </View>
+          <Button kind="text" title="Leave these out" onPress={() => set({ height_cm: null, birth_year: null, sex: null, kg: null, food_goal: 'maintain' })} />
         </View>
       );
     } },

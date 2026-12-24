@@ -1,4 +1,4 @@
-import type { MoveName } from '@/athlete/moves';
+import type { MoveName } from '@/mo/moves';
 
 export const LEVELS = ['Foundation', 'Builder', 'Skilled', 'Advanced', 'Elite'] as const;
 export type LevelIndex = 0 | 1 | 2 | 3 | 4;
@@ -187,7 +187,7 @@ export const LADDERS: Ladder[] = [
         setup: 'Stand with your feet together after a short warm-up.',
         cues: ['Fold from the hips, not the back.', 'Bend your knees slightly if you need to.', 'Relax your neck.'],
         mistake: 'Bouncing to get lower.', easier: 'Rest your hands on blocks or books.', harder: 'Straighten your knees fully.' },
-      { id: 'mobility-4', title: 'Overhead squat', move: 'overheadSquat', measure: 'reps', rule: { sets: 3, amount: 8, days: 3 }, loads: ['shoulder', 'back', 'hip', 'ankle'],
+      { id: 'mobility-4', title: 'Overhead squat', move: 'overheadSquat', measure: 'reps', rule: { sets: 3, amount: 8, days: 3 }, loads: ['shoulder', 'back', 'hip', 'knee', 'ankle'],
         setup: 'Hold a towel or stick above your head with straight arms.',
         cues: ['Pull the towel apart the whole time.', 'Sit between your heels.', 'Take four seconds to go down.'],
         mistake: 'Arms drifting forward at the bottom.', easier: 'Use a wider grip.', harder: 'Bring your hands closer together.' },
@@ -200,15 +200,15 @@ export const LADDERS: Ladder[] = [
   {
     id: 'engine', title: 'Running', kind: 'body', summary: 'Your engine, from walk and run intervals to a half marathon.',
     steps: [
-      { id: 'engine-1', title: 'Walk and run', move: 'run', measure: 'hold', rule: { sets: 1, amount: 1200, days: 3 }, loads: ['knee', 'ankle'],
+      { id: 'engine-1', title: 'Walk and run', move: 'run', measure: 'hold', rule: { sets: 1, amount: 1200, days: 3 }, loads: ['knee', 'ankle', 'hip'],
         setup: 'Twenty minutes in total. Run for one minute, walk for two, and repeat.',
         cues: ['Run slowly enough to talk.', 'Take short, quick steps.', 'Relax your hands.'],
         mistake: 'Starting too fast.', easier: 'Walk the whole time, briskly.', harder: 'Run for two minutes and walk for one.' },
-      { id: 'engine-2', title: '5 km without stopping', move: 'run', measure: 'distance', rule: { sets: 1, amount: 5000, days: 2 }, loads: ['knee', 'ankle'],
+      { id: 'engine-2', title: '5 km run', move: 'run', measure: 'distance', rule: { sets: 1, amount: 5000, days: 2 }, loads: ['knee', 'ankle', 'hip'],
         setup: 'Pick a flat route you know.',
         cues: ['Keep the first kilometre easy.', 'Lean slightly from the ankles.', 'Land with your foot under your hips.'],
         mistake: 'Racing every run.', easier: 'Add short walking breaks.', harder: 'Make the last kilometre the fastest.' },
-      { id: 'engine-3', title: '10 km', move: 'run', measure: 'distance', rule: { sets: 1, amount: 10000, days: 2 }, loads: ['knee', 'ankle'],
+      { id: 'engine-3', title: '10 km', move: 'run', measure: 'distance', rule: { sets: 1, amount: 10000, days: 2 }, loads: ['knee', 'ankle', 'hip'],
         setup: 'Build up by about one kilometre a week. Carry water on warm days.',
         cues: ['Stay relaxed through your shoulders.', 'Keep an even pace.', 'Walk for five minutes at the end.'],
         mistake: 'Adding distance and speed in the same week.', easier: 'Run 7 km.', harder: 'Choose a hilly route.' },

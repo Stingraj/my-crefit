@@ -1,6 +1,8 @@
-import { AnekLatin_400Regular } from '@expo-google-fonts/anek-latin/400Regular';
-import { AnekLatin_500Medium } from '@expo-google-fonts/anek-latin/500Medium';
-import { AnekLatin_600SemiBold } from '@expo-google-fonts/anek-latin/600SemiBold';
+import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
+import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -14,16 +16,13 @@ import { openDb } from '@/db/client';
 import { loadSettings } from '@/db/settings';
 import { MotionTheme, useTheme } from '@/design/theme';
 import { useToday } from '@/lib/history';
+import { useRecordingCheck } from '@/lib/recording';
 import { AccountProvider } from '@/sync/account';
-import '@/device/gpsTask';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [fontsReady, fontError] = useFonts({
-    AnekLatin_400Regular, AnekLatin_500Medium, AnekLatin_600SemiBold,
-    AnekLatinExpanded_600SemiBold: require('@assets/fonts/AnekLatinExpanded-SemiBold.ttf'),
-  });
+  const [fontsReady, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold });
   const [opened, setOpened] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -49,7 +48,8 @@ function Screens() {
   const theme = useTheme();
   const today = useToday();
   const { data: profile, error, retry } = useRepo((repo) => repo.profile());
-  useEffect(() => { void getRepo().then((repo) => repo.closeOldSessions()).catch(() => undefined); }, [today]);
+  useEffect(() => { void getRepo().then(async (repo) => { await repo.closeOldSessions(); await repo.dropLooseRoutes(); }).catch(() => undefined); }, [today]);
+  useRecordingCheck();
   useEffect(() => { void SystemUI.setBackgroundColorAsync(theme.background); }, [theme.background]);
 
   if (profile === undefined) return <Waiting error={error} retry={retry} />;
@@ -73,14 +73,16 @@ function Screens() {
           <Stack.Screen name="exercise/goal" options={{ gestureEnabled: false }} />
           <Stack.Screen name="workout/[id]" />
           <Stack.Screen name="workout/edit" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="track" />
+          <Stack.Screen name="outings/[kind]" />
           <Stack.Screen name="log" options={{ gestureEnabled: false }} />
           <Stack.Screen name="video/[id]" />
-          <Stack.Screen name="run/[id]" />
-          <Stack.Screen name="run/rename" />
-          <Stack.Screen name="run/share" />
-          <Stack.Screen name="coach" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="sleep" />
+          <Stack.Screen name="food/add" />
+          <Stack.Screen name="why" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
+          <Stack.Screen name="profile/location" />
           <Stack.Screen name="device-check" />
         </Stack.Protected>
         <Stack.Screen name="account" />
