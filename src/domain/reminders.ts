@@ -45,7 +45,7 @@ export function planReminders(s: ReminderSettings, h: History, now: Date): Remin
     const at = moment(day, time);
     if (at > now) out.push({ id: `${kind}-${id}`, kind, at, title, body, url });
   };
-  const trained = trainedDays(h.sets);
+  const trained = trainedDays(h.sets, h.library);
   const running = currentChallenge(h.challenges, h);
   const drunk = h.water.find((w) => w.day === today)?.ml ?? 0;
   const bed = bedtimeFor(profile.wake_time, profile.sleep_goal_min);

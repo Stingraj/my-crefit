@@ -25,7 +25,7 @@ export default function AccountScreen() {
 type Mode = 'in' | 'up' | 'reset';
 const COPY: Record<Mode, { title: string; help: string; action: string }> = {
   in: { title: 'Sign in', help: 'Your training syncs with your account.', action: 'Sign in' },
-  up: { title: 'Create an account', help: 'Your training is copied to your account, so you can get it back on another phone. Only you can read it.', action: 'Create account' },
+  up: { title: 'Create an account', help: 'Your training is copied to your account, so you can get it back on another phone. Only you can read it, except a session you choose to share with friends.', action: 'Create account' },
   reset: { title: 'Reset your password', help: 'We email you a link. Open it on this phone.', action: 'Send reset link' },
 };
 
@@ -96,7 +96,7 @@ function SignedIn() {
         <Text>The training on this phone belongs to a different account. To keep both separate, nothing was uploaded.</Text>
         <View style={{ gap: space.s, marginTop: space.xl }}>
           <Button title="Use my account on this phone" busy={busy} onPress={() => void run(async () => {
-            if (await confirm('Replace the training on this phone?', 'What is on this phone is deleted, including practice videos, routes and a run or skate you are recording, and your own training is loaded. Anything the other account hasn’t uploaded is lost.', 'Replace')) await account.replaceLocalData();
+            if (await confirm('Replace the training on this phone?', 'What is on this phone is deleted, including practice videos, routes and anything you are recording, and your own training is loaded. Anything the other account hasn’t uploaded is lost.', 'Replace')) await account.replaceLocalData();
           })} />
           <Button kind="quiet" title="Sign out" onPress={() => void run(() => account.signOut({ removeData: false }))} />
         </View>
@@ -122,7 +122,7 @@ function SignedIn() {
       <Section title="Delete account">
         <Text tone="soft">This deletes your account and all training in it, here and on our server. It can’t be undone.</Text>
         <Button kind="danger" title="Delete my account" disabled={busy} onPress={() => void run(async () => {
-          if (await confirm('Delete your account?', 'Everything in your account and on this phone is deleted for good: profile, Body Checks, training, own exercises, notes, videos and routes.', 'Delete account')) return account.deleteAccount();
+          if (await confirm('Delete your account?', 'Everything in your account and on this phone is deleted for good: profile, Body Checks, training, own exercises, notes, videos, routes, and what you shared, commented and followed.', 'Delete account')) return account.deleteAccount();
         })} />
       </Section>
     </Screen>

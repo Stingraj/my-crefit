@@ -15,7 +15,7 @@ import { dayLabel } from '@/domain/dates';
 import { bestOf, formatBest } from '@/domain/evidence';
 import { outdoorRecords, tripsOf, WORDS } from '@/domain/outings';
 import type { History } from '@/domain/today';
-import type { Kind } from '@/domain/track';
+import { KINDS, type Kind } from '@/domain/track';
 import { useHistory } from '@/lib/history';
 import { useOutings } from '@/lib/outings';
 
@@ -29,13 +29,14 @@ export default function CategoryScreen() {
   const ladders = library.ladders.filter((l) => library.find(l.steps[0].id)?.category === id);
   const exercises = library.all.filter((e) => inCategory(e, id) && !e.ladder).sort((a, b) => Number(!!b.own) - Number(!!a.own) || a.level - b.level);
   const tricks = id === 'skating' || id === 'spins';
+  const outdoors = KINDS.find((kind) => WORDS[kind].category === id);
 
   return (
     <Screen onBack={goBack} top={<Hero move={category.move} height={200} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{category.title}</Text>
       <Text tone="soft">{category.summary}</Text>
 
-      {id === 'running' ? <Outdoors kind="run" history={history} /> : id === 'skating' ? <Outdoors kind="skate" history={history} /> : null}
+      {outdoors ? <Outdoors kind={outdoors} history={history} /> : null}
       {id === 'running' ? <Card style={{ marginTop: space.l, paddingVertical: space.xs }}><Row title="Plans and goals" detail="Running plan, weekly goal, challenges, badges and shoes" last onPress={() => router.push('/running')} /></Card> : null}
 
       {id === 'yoga' ? <Section title="Ready sessions"><View style={{ gap: space.m }}>{WORKOUTS.filter((w) => w.focus === 'Yoga').map((def) => <WorkoutCard key={def.id} def={def} history={history} />)}</View></Section> : null}

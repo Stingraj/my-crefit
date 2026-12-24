@@ -6,13 +6,14 @@ import { Waiting } from '@/components/State';
 import { space } from '@/design/tokens';
 import { Button, Card, goBack, Screen, Text } from '@/design/ui';
 import { distanceText, tripsOf, WORDS } from '@/domain/outings';
-import type { Kind } from '@/domain/track';
+import { KINDS } from '@/domain/track';
 import { useHistory } from '@/lib/history';
 import { useOutings } from '@/lib/outings';
 
-/** Every run or skate, newest first. */
+/** Every run, walk, ride or skate, newest first. */
 export default function OutingsScreen() {
-  const kind: Kind = useLocalSearchParams<{ kind: string }>().kind === 'skate' ? 'skate' : 'run';
+  const params = useLocalSearchParams<{ kind: string }>();
+  const kind = KINDS.find((k) => k === params.kind) ?? 'run';
   const { data: history, error, retry } = useHistory();
   const { data: saved } = useOutings();
   const [shown, setShown] = useState(20);

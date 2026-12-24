@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { STANDARD } from '@/content/library';
-import { DAILY_COACH, migrate, OUTINGS } from '@/db/schema';
-import { bestOf, qualifyingDays } from '@/domain/evidence';
+import { ACTIVITY_SHARES, DAILY_COACH, migrate, OUTINGS, RUNNING } from '@/db/schema';
 import { challengeState as dayState } from '@/domain/challenge';
+import { bestOf, qualifyingDays } from '@/domain/evidence';
 import { challengeState } from '@/domain/rewards';
 import { currentPlan, planState } from '@/domain/runPlan';
 import { currentShoe, goalOn, runsOf, shoeMetres } from '@/domain/running';
@@ -105,6 +105,42 @@ describe('storage on the phone', () => {
     expect(await repo.outings()).toHaveLength(third === OUTINGS ? 1 : 0);
     expect(await repo.weights()).toHaveLength(third === OUTINGS ? 0 : 1);
     expect(await repo.track()).toBeNull();
+    fresh.close();
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('gives a test phone with Friends the daily coach as well', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 2);
+    await old.db.exec(`${OUTINGS} ${ACTIVITY_SHARES} PRAGMA user_version = 4;`);
+    old.close();
+    const { repo, close } = await openTestDb(file);
+    await repo.saveWeight(70);
+    expect(await repo.weights()).toHaveLength(1);
+    expect(await repo.shareState('s')).toBe('private');
+    close();
+    rmSync(dir, { recursive: true });
+  });
+
+  // Friends, running and the voice were built side by side, and each had test apps of its own.
+  const VOICE = 'ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0; ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;';
+  it.each([
+    ['0.7.0, without Friends', RUNNING, 5], ['the voice, without Friends', `${RUNNING} ${VOICE}`, 6], ['Friends, without running', ACTIVITY_SHARES, 5],
+    ['Friends and running, without the voice', `${ACTIVITY_SHARES} ${RUNNING}`, 6], ['all three', `${ACTIVITY_SHARES} ${RUNNING} ${VOICE}`, 7], ['none of them', '', 4],
+  ])('gives a phone with %s everything that is missing', async (_, sql, version) => {
+    const dir = mkdtempSync(join(tmpdir(), 'motion-'));
+    const file = join(dir, 'motion.db');
+    const old = await openTestDb(file, 4);
+    await old.db.exec(`${sql} PRAGMA user_version = ${version};`);
+    old.close();
+    const fresh = await openTestDb();
+    const { db, repo, close } = await openTestDb(file);
+    const tables = 'SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name';
+    expect(await db.all(tables)).toEqual(await fresh.db.all(tables));
+    expect(await repo.shareState('s')).toBe('private');
+    expect(await repo.dayChallenges()).toEqual({ list: [], ticks: [] });
     fresh.close();
     close();
     rmSync(dir, { recursive: true });
@@ -512,12 +548,20 @@ describe('running', () => {
     const phone = await openTestDb();
     await run(phone, 5000);
     // Back to how the last version left it.
-    await phone.db.exec('DROP TABLE shoes; DROP TABLE run_plans; DROP TABLE distance_goals; DROP TABLE run_challenges; ALTER TABLE training_sessions DROP COLUMN shoe_id; PRAGMA user_version = 2');
+    await phone.db.exec('DROP TABLE shoes; DROP TABLE run_plans; DROP TABLE distance_goals; DROP TABLE run_challenges; ALTER TABLE training_sessions DROP COLUMN shoe_id; ALTER TABLE tracks DROP COLUMN auto_pause; ALTER TABLE tracks DROP COLUMN spoken; PRAGMA user_version = 2');
     await migrate(phone.db);
     expect(await phone.repo.sessions()).toMatchObject([{ title: 'Easy run', shoe_id: null }]);
     await phone.repo.startRunPlan('10k', [1, 3, 6], 6);
     const { plans } = await phone.repo.running();
     expect(planState(plans[0]!, runsOf(await phone.repo.sets(), STANDARD), '2026-03-04').runs.some((r) => r.doneOn === '2026-03-04')).toBe(true);
+  });
+
+  it('goes on with a recording when the app is updated in the middle of it', async () => {
+    const phone = await openTestDb();
+    const id = await phone.repo.startTrack('run', 'run-easy');
+    await phone.db.exec('ALTER TABLE tracks DROP COLUMN auto_pause; ALTER TABLE tracks DROP COLUMN spoken; PRAGMA user_version = 5');
+    await migrate(phone.db);
+    expect(await phone.repo.track()).toMatchObject({ id, kind: 'run', auto_pause: false, spoken: 0, stopped_at: null });
   });
 });
 
@@ -568,9 +612,10 @@ describe('challenges over several days', () => {
   it('comes to a phone with version 0.7 without losing anything', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'motion-'));
     const file = join(dir, 'motion.db');
-    const old = await openTestDb(file, 5);
+    const old = await openTestDb(file, 4);
     const row = "'2026-03-01T09:00:00.000Z', '2026-03-01T09:00:00.000Z', NULL, 0";
     await old.db.exec(`
+      ${RUNNING} PRAGMA user_version = 5;
       INSERT INTO profiles (id, created_at, updated_at, deleted_at, dirty, name, coach_name) VALUES ('p', ${row}, 'Asha', 'Raja');
       INSERT INTO run_challenges (id, created_at, updated_at, deleted_at, dirty, month, kind, target) VALUES ('c', ${row}, '2026-03-01', 'runs', 8);`);
     old.close();

@@ -16,7 +16,7 @@ export const HAND_IDEAS = ['Read 10 pages', 'Go outside for 10 minutes', 'No sug
 
 /** What can be measured, with the smallest and largest amount that makes sense for every day. */
 export const AUTO_TASKS: readonly { kind: Exclude<TaskKind, 'hand'>; label: string; detail: string; step: number; min: number; max: number; unit: string | null }[] = [
-  { kind: 'move', label: 'Move', detail: 'Any session counts: training, a run, yoga or easy mobility', step: 5, min: 5, max: 90, unit: 'minutes' },
+  { kind: 'move', label: 'Move', detail: 'Any session counts: training, a run, a walk, yoga or easy mobility', step: 5, min: 5, max: 90, unit: 'minutes' },
   { kind: 'water', label: 'Drink water', detail: 'From the water you log', step: 250, min: 1000, max: 4000, unit: 'ml' },
   { kind: 'sleep', label: 'Sleep', detail: 'From the nights you log', step: 30, min: 360, max: 600, unit: 'hours' },
   { kind: 'food', label: 'Log your meals', detail: 'What and how much doesn’t matter', step: 1, min: 1, max: 4, unit: 'meals' },

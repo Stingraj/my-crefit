@@ -92,7 +92,7 @@ const unique = (days: Day[]) => [...new Set(days)].sort();
 /** Everything that can be earned, with the day it was earned. Nothing is stored, so a corrected record corrects it too. */
 export function achievements(h: History): Achievement[] {
   const { library } = h;
-  const trained = trainedDays(h.sets);
+  const trained = trainedDays(h.sets, library);
   const runs = weekRuns(trained);
   const longest = Math.max(0, ...runs.map((r) => r.length));
   const daysOf = (test: (set: TrainingSet) => boolean) => unique(h.sets.filter(test).map((x) => x.day));

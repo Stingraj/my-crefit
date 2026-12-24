@@ -104,6 +104,18 @@ function propParts(prop: Prop): THREE.BufferGeometry | null {
     pill(FUR.band, 0.112, 0.7, [0, 0, 0], [0, 0, Math.PI / 2]).applyMatrix4(new THREE.Matrix4().makeScale(1, 0.16, 1)).translate(0, 0.122, 0),
     ...[-0.27, 0.27].flatMap((x) => [-0.08, 0.08].map((z) => rod(FUR.cream, 0.05, 0.05, [x, 0.052, z], [Math.PI / 2, 0, 0]))),
   ]);
+  if (prop === 'bike') return join([
+    ...[-0.52, 0.52].flatMap((z) => [
+      paint(place(new THREE.TorusGeometry(0.3, 0.035, 12, 40), [0, 0.335, z], [0, Math.PI / 2, 0]), FUR.ink),
+      paint(place(new THREE.TorusGeometry(0.262, 0.01, 8, 40), [0, 0.335, z], [0, Math.PI / 2, 0]), FUR.steel),
+      ...[0, 1, 2, 3].map((i) => rod(FUR.steel, 0.006, 0.52, [0, 0.335, z], [(i * Math.PI) / 4 + 0.2, 0, 0])), rod(FUR.ink, 0.035, 0.12, [0, 0.335, z], [0, 0, Math.PI / 2]),
+    ]),
+    // The frame, tube by tube, as [height, depth] of both ends.
+    ...([[0.335, -0.52, 0.32, 0], [0.32, 0, 0.7, -0.2], [0.335, -0.52, 0.64, -0.17], [0.64, -0.17, 0.74, 0.34], [0.32, 0, 0.66, 0.36], [0.335, 0.52, 0.94, 0.3]] as const)
+      .map(([y1, z1, y2, z2]) => rod(FUR.band, 0.026, Math.hypot(y2 - y1, z2 - z1), [0, (y1 + y2) / 2, (z1 + z2) / 2], [Math.atan2(z2 - z1, y2 - y1), 0, 0])),
+    rod(FUR.ink, 0.085, 0.03, [0.03, 0.32, 0], [0, 0, Math.PI / 2]), pill(FUR.ink, 0.05, 0.16, [0, 0.7, -0.21], [Math.PI / 2, 0, 0]),
+    rod(FUR.ink, 0.022, 0.6, [0, 0.95, 0.38], [0, 0, Math.PI / 2]), rod(FUR.ink, 0.022, 0.1, [0, 0.945, 0.34], [Math.PI / 2, 0, 0]),
+  ]);
   if (prop === 'sword') return join([rod(FUR.wood, 0.024, 0.86, [0, 0.5, 0]), rod(FUR.ink, 0.032, 0.22, [0, -0.02, 0]), rod(FUR.deep, 0.075, 0.025, [0, 0.1, 0]), ball(FUR.wood, [0, 0.93, 0], 0.024)]);
   if (prop === 'staff') return join([rod(FUR.wood, 0.026, 1.5, [0, 0, 0]), ...[-1, 1].map((y) => rod(FUR.ink, 0.034, 0.16, [0, y * 0.68, 0]))]);
   return null;

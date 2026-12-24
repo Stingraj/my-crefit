@@ -9,10 +9,11 @@ import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/desi
 import { describeDay } from '@/domain/dates';
 import { distanceText, newRecords, tripsOf, WORDS, type Trip } from '@/domain/outings';
 import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
-import type { Kind } from '@/domain/track';
+import { KINDS } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
 
+import { ShareSection } from './friends/ShareSection';
 import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
 import { RunCharts } from './RunCharts';
@@ -20,7 +21,6 @@ import { RunReview } from './RunReview';
 import { Facts } from './workout';
 
 const FEELINGS = [{ value: 'easy', label: 'Easy' }, { value: 'right', label: 'Just right' }, { value: 'hard', label: 'Hard' }];
-const KINDS: readonly Kind[] = ['run', 'skate'];
 
 /** What one finished session changed, worked out from its saved sets. */
 export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
@@ -44,7 +44,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
   const count = sets.filter((s) => s.session_id === session.id).length;
 
   const remove = async () => {
-    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them.', 'Delete')) return;
+    if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them. If you shared it, followers can’t see it any more.', 'Delete')) return;
     await (await getRepo()).deleteSession(session.id);
     goBack();
   };
@@ -82,6 +82,7 @@ export function SessionReview({ session, sets, library, sessions, outings, runni
       <Section title="How did it feel?">
         <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
       </Section>
+      <ShareSection id={session.id} />
       {shared.map(({ kind }, i) => <Button key={kind} kind="quiet" style={{ marginTop: i ? space.s : space.xl }} icon="share" title={shared.length > 1 ? `Share the ${WORDS[kind].one} as image` : 'Share as image'} onPress={() => router.push(`/session/share?id=${session.id}&kind=${kind}`)} />)}
       <Button kind="quiet" style={{ marginTop: shared.length ? space.s : space.xl }} icon="edit" title="Edit this session" onPress={() => router.push(`/log?id=${session.id}`)} />
       {mapped ? <Button kind="danger" style={{ marginTop: space.s }} title={routes.length > 1 ? 'Delete only the routes' : 'Delete only the route'} onPress={() => void removeRoute()} /> : null}

@@ -88,7 +88,7 @@ export function Screen({ children, footer, scroll = true, inTabs, onBack, title,
       <View style={styles.column}>
         {header}
         {scroll ? (
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, { paddingTop: top ? 0 : header ? space.s : space.l, paddingBottom: footer ? space.xl : bottom }]}>
             {top ? <View style={{ marginHorizontal: -gutter }}>{top}</View> : null}
             {body}
@@ -128,11 +128,13 @@ export function Button({ title, onPress, kind = 'primary', disabled, busy, style
   );
 }
 
-export function IconButton({ icon, label, onPress, filled, color }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; color?: string }) {
+/** `count` is a number of things that wait. Say it in the label too. */
+export function IconButton({ icon, label, onPress, filled, color, count }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; color?: string; count?: number }) {
   const theme = useTheme();
   return (
     <Press label={label} hitSlop={4} onPress={onPress} round={radius.pill} face={filled ? theme.card : undefined} border={filled ? theme.track : undefined} inner={styles.icon}>
       <Icon name={icon} size={22} color={color} />
+      {count ? <View style={[styles.count, { backgroundColor: theme.accentDeep }]}><Text kind="small" maxFontSizeMultiplier={1} style={{ color: theme.onAccent, fontFamily: font.semibold }}>{count > 9 ? '9+' : count}</Text></View> : null}
     </Press>
   );
 }
@@ -169,6 +171,23 @@ export function Row({ title, detail, value, onPress, left, right, last }: { titl
     <Pressable accessibilityRole="button" accessibilityLabel={[title, detail, value].filter(Boolean).join(', ')} onPress={() => { bump(); onPress(); }}
       style={({ pressed }) => [frame, pressed && { opacity: 0.55 }]}>
       {content}
+    </Pressable>
+  );
+}
+
+/** A line of a list with a switch. */
+export function Toggle({ title, detail, value, onChange, last }: { title: string; detail?: string; value: boolean; onChange: (value: boolean) => void; last?: boolean }) {
+  const theme = useTheme();
+  const still = useReducedMotion();
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: still ? (value ? 20 : 0) : withTiming(value ? 20 : 0, { duration: 160 }) }] }), [value, still]);
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={title} accessibilityHint={detail} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { bump('tick'); onChange(!value); }}
+      style={[styles.row, !last && { borderBottomWidth: line.hair, borderBottomColor: theme.track }]}>
+      <View style={styles.flex}>
+        <Text kind="strong">{title}</Text>
+        {detail ? <Text kind="small" tone="soft">{detail}</Text> : null}
+      </View>
+      <View style={[styles.switch, { backgroundColor: value ? theme.accent : theme.field }]}><Animated.View style={[styles.knob, { backgroundColor: theme.onAccent }, slide]} /></View>
     </Pressable>
   );
 }
@@ -327,6 +346,7 @@ const styles = StyleSheet.create({
   flatButton: { minHeight: 48, paddingHorizontal: space.m },
   smallButton: { minHeight: 44, paddingHorizontal: space.l, paddingVertical: space.s },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: -6, right: -6, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: radius.l, padding: space.l, borderWidth: line.hair },
   list: { paddingVertical: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 60, paddingVertical: space.m },
@@ -343,6 +363,8 @@ const styles = StyleSheet.create({
   number: { textAlign: 'center', width: '100%', padding: 0, minWidth: 60, borderWidth: 2, borderRadius: radius.m },
   field: { fontFamily: font.regular, fontSize: 17, minHeight: 56, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m, borderWidth: 2 },
   section: { marginTop: space.xxl },
+  switch: { width: 52, height: 32, borderRadius: radius.pill, padding: 3 },
+  knob: { width: 26, height: 26, borderRadius: radius.pill },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m, marginBottom: space.s, minHeight: 32 },
   speech: { borderRadius: radius.m, borderWidth: line.hair, padding: space.l },
   tail: { position: 'absolute', width: 16, height: 16, transform: [{ rotate: '45deg' }] },

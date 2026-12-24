@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { buildLibrary, STANDARD } from '@/content/library';
+import { STANDARD } from '@/content/library';
 import { useRepo, type Repo } from '@/db';
 import { shareRead } from '@/db/changes';
 import { toDay } from '@/domain/dates';
 import type { History, Running } from '@/domain/today';
+
+import { loadLibrary } from './library';
 
 /** Something read from the clock. It is read again every minute and when the app comes back, so a screen left open never shows an old time. */
 function useClock<T extends string | number>(read: () => T): T {
@@ -25,10 +27,7 @@ export const useToday = (): string => useClock(readDay);
 export const useHour = (): number => useClock(readHour);
 
 /** Built-in exercises together with the user's own exercises and targets. */
-export const readLibrary = shareRead(async (repo: Repo) => {
-  const [own, goals] = await Promise.all([repo.ownExercises(), repo.skillGoals()]);
-  return buildLibrary(own, goals);
-});
+export const readLibrary = shareRead(loadLibrary);
 
 const readRecords = shareRead(async (repo: Repo): Promise<Omit<History, 'today'> | null> => {
   const profile = await repo.profile();

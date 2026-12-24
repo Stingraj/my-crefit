@@ -105,6 +105,7 @@ function Screens() {
           <Stack.Screen name="profile/location" />
           <Stack.Screen name="profile/reminders" />
           <Stack.Screen name="device-check" />
+          <Stack.Screen name="friends" />
         </Stack.Protected>
         <Stack.Screen name="account" />
         <Stack.Screen name="auth-callback" />

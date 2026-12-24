@@ -58,6 +58,12 @@ export const DAILY_COACH = `
   CREATE INDEX chat_messages_time ON chat_messages(created_at);
   `;
 
+/** Friends. */
+export const ACTIVITY_SHARES = `
+  -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
+  CREATE TABLE activity_shares (${synced}, day TEXT NOT NULL, title TEXT NOT NULL, minutes INTEGER NOT NULL, results TEXT NOT NULL);
+  `;
+
 /** Running plans, goals, challenges and shoes. */
 export const RUNNING = `
   CREATE TABLE shoes (${synced}, name TEXT NOT NULL, start_metres INTEGER NOT NULL DEFAULT 0, limit_metres INTEGER NOT NULL, worn_at TEXT NOT NULL, retired_on TEXT);
@@ -65,6 +71,12 @@ export const RUNNING = `
   CREATE TABLE run_plans (${synced}, race TEXT NOT NULL, started_on TEXT NOT NULL, schedule TEXT NOT NULL, ended_on TEXT);
   CREATE TABLE distance_goals (${synced}, from_day TEXT NOT NULL, metres INTEGER NOT NULL);
   CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
+  `;
+
+/** Whether standing still stops the clock, and how many kilometres the voice has already said. */
+const PAUSE_AND_VOICE = `
+  ALTER TABLE tracks ADD COLUMN auto_pause INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tracks ADD COLUMN spoken INTEGER NOT NULL DEFAULT 0;
   `;
 
 /** Challenges over several days, the tasks ticked by hand, and what Mo wears. */
@@ -75,7 +87,7 @@ export const CHALLENGES = `
   ALTER TABLE profiles ADD COLUMN mo_wears TEXT NOT NULL DEFAULT '[]';
   `;
 
-/** Either SQL to run, or SQL that is only run when the table it is named after doesn't exist yet. */
+/** Either SQL to run, or SQL that is only run when the table (or `table.column`) it is named after doesn't exist yet. */
 type Migration = string | Record<string, string>;
 
 const MIGRATIONS: Migration[] = [
@@ -129,8 +141,12 @@ const MIGRATIONS: Migration[] = [
   { outings: OUTINGS },
   // Some test apps already had one of these two and not the other. Every phone gets what it is missing.
   { sleep_logs: DAILY_COACH, outings: OUTINGS },
+  // Test apps with Friends and without the daily coach get that here too.
+  { activity_shares: ACTIVITY_SHARES, sleep_logs: DAILY_COACH },
   { shoes: RUNNING },
-  { day_challenges: CHALLENGES },
+  { 'tracks.auto_pause': PAUSE_AND_VOICE },
+  // Friends, running and the voice were built side by side, so test apps had them in a different order. Every phone gets what it is missing.
+  { activity_shares: ACTIVITY_SHARES, shoes: RUNNING, 'tracks.auto_pause': PAUSE_AND_VOICE, day_challenges: CHALLENGES },
 ];
 
 /** Tables that sync, parents before children. */
@@ -141,6 +157,7 @@ export const SYNCED = {
   shoes: { json: [], bool: [] },
   training_sessions: { json: ['plan'], bool: [] },
   training_sets: { json: [], bool: [] },
+  activity_shares: { json: ['results'], bool: [] },
   water_logs: { json: [], bool: [] },
   sleep_logs: { json: [], bool: [] },
   meal_logs: { json: [], bool: [] },
@@ -168,8 +185,9 @@ export async function migrate(db: Db, until = MIGRATIONS.length): Promise<void> 
     await db.transaction(async (tx) => {
       const step = MIGRATIONS[version]!;
       if (typeof step === 'string') await tx.exec(step);
-      else for (const [table, sql] of Object.entries(step)) {
-        const known = await tx.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table]);
+      else for (const [name, sql] of Object.entries(step)) {
+        const [table, column] = name.split('.') as [string, string | undefined];
+        const known = column ? await tx.all('SELECT name FROM pragma_table_info(?) WHERE name = ?', [table, column]) : await tx.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", [table]);
         if (!known.length) await tx.exec(sql);
       }
       await tx.exec(`PRAGMA user_version = ${version + 1}`);

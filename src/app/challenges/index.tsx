@@ -54,7 +54,7 @@ export default function Challenges() {
       ) : null}
 
       <Section title="For runners" card><Row title="Monthly running challenges" detail="Distance, number of runs or one long run" last onPress={() => router.push('/running')} /></Section>
-      <Card style={styles.note}><MoPicture move="sit" size={84} /><Text kind="small" tone="soft" style={{ flex: 1 }}>A rest day still counts: ten minutes of easy mobility, yoga or breathing is moving too. If you’re ill or something hurts, stop. You can start again any time.</Text></Card>
+      <Card style={styles.note}><MoPicture move="sit" size={84} /><Text kind="small" tone="soft" style={{ flex: 1 }}>A rest day still counts: ten minutes of walking, easy mobility or yoga is moving too. If you’re ill or something hurts, stop. You can start again any time.</Text></Card>
     </Screen>
   );
 }
