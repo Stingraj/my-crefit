@@ -1,4 +1,4 @@
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, View } from 'react-native';
 
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
@@ -19,6 +19,16 @@ export function Waiting({ error, retry }: { error?: Error | null; retry?: () => 
           {retry ? <Button title="Try again" onPress={retry} /> : null}
         </>
       ) : <ActivityIndicator color={theme.ink} accessibilityLabel="Loading" />}
+    </View>
+  );
+}
+
+/** Something only the phone's settings can change. */
+export function Notice({ text }: { text: string }) {
+  return (
+    <View style={{ gap: space.xs }}>
+      <Text tone="error" accessibilityLiveRegion="polite">{text}</Text>
+      {Platform.OS === 'web' ? null : <Button kind="text" title="Open settings" onPress={() => void Linking.openSettings()} />}
     </View>
   );
 }

@@ -16,7 +16,7 @@ import { useTheme } from '@/design/theme';
 import { font, gutter, radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Chip, Chips, Icon, IconButton, Press, Speech as Bubble, Text } from '@/design/ui';
-import { coachFacts, numbersAreKnown, reply, shareable, STARTERS, staysPrivate, type Card } from '@/domain/chat';
+import { coachFacts, exercisesAreSafe, numbersAreKnown, reply, shareable, STARTERS, staysPrivate, type Card } from '@/domain/chat';
 import { decide, type History } from '@/domain/today';
 import { buildWorkout } from '@/domain/workouts';
 import { askAi } from '@/lib/ai';
@@ -66,7 +66,7 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
       if (getSetting('ai_coach', false) && !staysPrivate(question, history.library)) {
         const facts = coachFacts(history);
         const smart = await askAi(question, facts, shareable(messages, history.library));
-        if (smart && numbersAreKnown(smart, facts, question)) { body = smart; source = 'ai'; }
+        if (smart && numbersAreKnown(smart, facts, question) && exercisesAreSafe(smart, history)) { body = smart; source = 'ai'; }
       } else await wait(550);
       await repo.addChat({ role: 'coach', body, card: answer.card, source });
       bump();
@@ -83,7 +83,7 @@ function Chat({ history, messages }: { history: History; messages: ChatMessage[]
           <Mo move={act.move} mood={act.mood} talking={act.talking} width={150} height={140} label={`${name}, your coach. Tap to play`} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text kind="title">{name}</Text>
-            <Text kind="small">{getSetting('ai_coach', false) ? 'AI answers, checked against your records' : 'Answers from your own records'}</Text>
+            <Text kind="small">{getSetting('ai_coach', false) ? 'AI answers. Numbers are checked with your records' : 'Answers from your own records'}</Text>
           </View>
           {messages.length ? <IconButton icon="trash" label="Delete this chat" onPress={() => void clear()} /> : null}
         </View>

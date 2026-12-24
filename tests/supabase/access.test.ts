@@ -32,6 +32,10 @@ async function trainedPhone(client: SupabaseClient) {
   const phone = await openTestDb();
   await phone.repo.saveProfile(PROFILE);
   await phone.repo.saveBodyCheck([{ test: 'push_ups', value: 12, pain: false }]);
+  const shoe = await phone.repo.saveShoe(null, { name: 'Red', start_metres: 1000, limit_metres: 700_000 });
+  await phone.repo.startRunPlan('10k', [1, 3, 6], 6);
+  await phone.repo.saveWeeklyGoal(12_000);
+  await phone.repo.saveChallenge('longest', 8000);
   const session = await phone.repo.startSession('Push', [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }]);
   await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12 });
   await phone.repo.finishSession(session, 'right');
@@ -44,8 +48,13 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
+  const start = phone.clock.now.getTime();
+  await phone.repo.startTrack('run', 'run-easy');
+  await phone.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
+  phone.clock.now = new Date(start + 400_000);
+  await phone.repo.finishTrack('Easy run', true);
   const { cursors } = await syncOnce(phone.db, supabaseRemote(client), {});
-  return { ...phone, session, cursors };
+  return { ...phone, session, shoe, cursors };
 }
 
 afterAll(async () => { for (const client of people) await client.rpc('delete_my_account'); });
@@ -59,7 +68,9 @@ describe('server access', () => {
     expect(await fresh.repo.profile()).toMatchObject({ name: 'Asha', equipment: ['bar'], medical_flag: false });
     expect(await fresh.repo.bodyChecks()).toEqual(await repo.bodyChecks());
     expect(await fresh.repo.session(session)).toEqual(await repo.session(session));
-    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }]);
+    expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }, { step_id: 'run-easy', seconds: 400 }]);
+    expect(await fresh.repo.outings()).toEqual(await repo.outings());
+    expect(await fresh.repo.shapes()).toEqual({}); // Routes stay on the first phone.
     expect(await fresh.repo.water('2026-03-04')).toBe(250);
     expect(await fresh.repo.nights()).toEqual(await repo.nights());
     expect(await fresh.repo.meals()).toMatchObject([{ name: 'Dal and rice', kcal: 420, protein: 14 }]);
@@ -70,6 +81,12 @@ describe('server access', () => {
     expect(await fresh.repo.notes(trick!.id)).toMatchObject([{ body: 'Scoop harder' }]);
     expect(await fresh.repo.skillGoals()).toMatchObject([{ step_id: 'skateboard-1', rule: { mastered: 5 } }]);
     expect(await fresh.repo.workouts()).toEqual(await repo.workouts());
+    const running = await fresh.repo.running();
+    expect(running.plans).toMatchObject([{ race: '10k', started_on: '2026-03-04', ended_on: null, schedule: [{ from: '2026-03-04', days: [1, 3, 6], long: 6 }] }]);
+    expect(running.goals).toMatchObject([{ from_day: '2026-03-02', metres: 12_000 }]);
+    expect(running.challenges).toMatchObject([{ month: '2026-03-01', kind: 'longest', target: 8000 }]);
+    expect(running.shoes).toEqual((await repo.running()).shoes);
+    expect((await fresh.repo.session(session))!.shoe_id).toBe(running.shoes[0]!.id);
   });
 
   it('hides every table from other accounts and from visitors', async () => {
@@ -86,7 +103,7 @@ describe('server access', () => {
   it('stops another account from changing, deleting, overwriting or handing over rows', async () => {
     const a = await person();
     const b = await person();
-    const { session } = await trainedPhone(a.client);
+    const { session, shoe } = await trainedPhone(a.client);
     for (const table of SYNCED_TABLES) {
       const { data } = await a.client.from(table).select('*').limit(1);
       const row = data![0]! as Record<string, unknown> & { id: string };
@@ -102,6 +119,8 @@ describe('server access', () => {
     // B cannot attach a set to A's session either.
     const at = new Date().toISOString();
     expect((await b.client.from('training_sets').insert({ id: crypto.randomUUID(), created_at: at, updated_at: at, session_id: session, step_id: 'push-2', position: 1, day: '2026-03-04', reps: 99 })).error?.code).toBe('23503');
+    // Nor run in A's shoes.
+    expect((await b.client.from('training_sessions').insert({ id: crypto.randomUUID(), created_at: at, updated_at: at, day: '2026-03-04', title: 'Run', started_at: at, shoe_id: shoe })).error?.code).toBe('23503');
   });
 
   it('ignores an older copy that arrives late', async () => {

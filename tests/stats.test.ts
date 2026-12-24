@@ -9,7 +9,7 @@ const trick = STANDARD.all.find((x) => x.category === 'skating' && x.measure ===
 let n = 0;
 const entry = (day: string, step_id: string, values: Partial<TrainingSet>, minutes = 30) => {
   const id = `s${++n}`;
-  const session: Session = { id, day, title: 'x', plan: [], started_at: `${day}T10:00:00.000Z`, finished_at: new Date(Date.parse(`${day}T10:00:00.000Z`) + minutes * 60_000).toISOString(), feeling: null };
+  const session: Session = { id, day, title: 'x', plan: [], started_at: `${day}T10:00:00.000Z`, finished_at: new Date(Date.parse(`${day}T10:00:00.000Z`) + minutes * 60_000).toISOString(), feeling: null, shoe_id: null };
   const set: TrainingSet = { ...EMPTY_SET, id: `x${n}`, session_id: id, position: 0, step_id, day, ...values };
   return { session, set };
 };
@@ -39,7 +39,7 @@ describe('totals', () => {
     entry('2026-03-03', trick.id, { attempts: 10, successes: 4 }), entry('2026-02-20', trick.id, { attempts: 10, successes: 1 }),
   );
   it('adds up only what was recorded inside the period', () => {
-    expect(totals(all, '2026-03-02', '2026-03-08')).toEqual({ sessions: 3, days: 2, minutes: 90, sets: 3, runMetres: 7000, pace: 300, skates: 1, tries: 10, clean: 4 });
+    expect(totals(all, '2026-03-02', '2026-03-08')).toEqual({ sessions: 3, days: 2, minutes: 90, sets: 3, runMetres: 7000, pace: 300, skates: 1, skateMetres: 0, tries: 10, clean: 4 });
     expect(totals(all, '2026-01-01', '2026-01-31')).toMatchObject({ sessions: 0, minutes: 0, pace: null, tries: 0 });
   });
   it('puts training time in the right bar', () => {

@@ -1,5 +1,5 @@
 import * as Speech from 'expo-speech';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,18 +15,20 @@ import { radius, space } from '@/design/tokens';
 import { Button, Card, Choice, goBack, IconButton, Row, Screen, Section, Stepper, Stroke, tap, Text } from '@/design/ui';
 import { clock } from '@/domain/dates';
 import { amountOf, beats, bestOf, EMPTY_SET, formatBest, setText } from '@/domain/evidence';
+import { outdoorKind } from '@/domain/outings';
 import { describePlan, planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useSession } from '@/lib/history';
 import { useBackButton } from '@/lib/leave';
 import type { Mood, MoveName } from '@/mo/Mo';
+import { moodOf } from '@/mo/moves';
 
 export default function SessionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, error, retry } = useSession(id);
   if (!data) return <Waiting error={error} retry={retry} />;
   if (!data.session) return <Screen onBack={goBack} title="Session"><Text>This session was deleted.</Text></Screen>;
-  if (data.session.finished_at) return <SessionReview session={data.session} sets={data.sets} library={data.library} />;
+  if (data.session.finished_at) return <SessionReview {...data} session={data.session} />;
   // An exercise made on another phone may not have arrived here yet.
   const plan = data.session.plan.filter((item) => data.library.find(item.step_id));
   if (!plan.length) return <Screen onBack={goBack} title={data.session.title}><Text>The exercises of this session aren’t on this phone yet. Connect to the internet and open it again.</Text></Screen>;
@@ -43,6 +45,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const [restUntil, setRestUntil] = useState<number | null>(null);
   const [rested, setRested] = useState<number | null>(null);
   const [hurting, setHurting] = useState(false);
+  /** The plan without what hurts, until it has arrived. The old one must not show up again, not even for a moment. */
+  const [coming, setComing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -51,6 +55,8 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   const index = Math.min(wanted, session.plan.length - 1);
   const item = session.plan[index]!;
   const step = library.find(item.step_id)!;
+  // A planned run goes by its name in the plan, such as an easy run of 20 minutes.
+  const name = item.note ? session.title : step.title;
   const done = setsFor(sets, item);
   const lastTime = setsFor(before, item).at(-1);
   const last = index === session.plan.length - 1;
@@ -87,13 +93,25 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
     if (!recorded) await (await getRepo()).deleteSession(session.id); // Saved sets stay, and Today offers to continue.
     goBack();
   });
-  const goTo = (next: number) => { setRestUntil(null); setRested(null); setHurting(false); setIndex(next); };
+  const goTo = (next: number) => { setRestUntil(null); setRested(null); setHurting(false); setComing(null); setIndex(next); };
   const move = leave(() => { if (!last) goTo(index + 1); });
   const add = async (exercise: Exercise) => {
     await (await getRepo()).changePlan(session.id, [...session.plan, planItem(exercise)]);
     setAdding(false);
     goTo(session.plan.length);
   };
+  /** Ends this exercise and drops every other one that is still to do and loads what hurts. */
+  const stopFor = (parts: readonly string[]) => leave(async (recorded) => {
+    const saved = await (await getRepo()).sets(session.id);
+    const drop = (p: PlanItem) => p === item || library.find(p.step_id)!.loads.some((l) => parts.includes(l));
+    const open = (p: PlanItem) => setsFor(saved, p).length < needed(p);
+    const plan = session.plan.flatMap((p) => { const n = setsFor(saved, p).length / (needed(p) / p.sets); return !open(p) || !drop(p) ? [p] : n ? [{ ...p, sets: Math.ceil(n) }] : []; });
+    const next = plan.findIndex((p) => open(p) && !drop(session.plan.find((x) => x.step_id === p.step_id)!));
+    if (next >= 0) { await (await getRepo()).changePlan(session.id, plan); goTo(next); setComing(JSON.stringify(plan)); return; }
+    if (recorded) { await (await getRepo()).finishSession(session.id, null); return; }
+    await (await getRepo()).deleteSession(session.id);
+    goBack();
+  })();
   const finish = leave(async (recorded) => {
     if (recorded) { await (await getRepo()).finishSession(session.id, null); tap('success'); return; }
     if (!await confirm('Nothing recorded yet', 'Close this session without saving it?', 'Close')) return;
@@ -104,16 +122,17 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
   useBackButton(() => void close());
 
   if (adding) return <ExercisePicker library={library} title="Add an exercise" hide={session.plan.map((p) => p.step_id)} onClose={() => setAdding(false)} onPick={(e) => void add(e)} />;
-  if (hurting) return <Hurting step={step} onBack={() => setHurting(false)} onDone={() => void (last ? finish() : move())} />;
+  if (hurting || (coming && coming !== JSON.stringify(session.plan))) return <Hurting step={step} failed={failed} onBack={() => { setHurting(false); setComing(null); }} onDone={stopFor} />;
 
   const enough = done.length >= needed(item);
+  const outdoor = outdoorKind(step);
   const shown: MoveName = cheer ? 'cheer' : restUntil ? 'idle' : step.move;
-  const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : 'focus';
+  const mood: Mood = cheer ? 'joy' : restUntil ? 'happy' : moodOf(step.move);
   return (
     <Screen
       onBack={() => void close()}
       top={<Hero move={shown} mood={mood} height={210} label={step.own ? undefined : `Mo showing: ${step.title}`} />}
-      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${step.title}.`, step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
+      right={<IconButton filled icon="speaker" label="Read the cues aloud" onPress={() => { void Speech.stop(); Speech.speak([`${name}.`, item.note ?? step.setup, ...step.cues].filter(Boolean).join(' '), { language: 'en-IN' }); }} />}
       footer={
         <>
           {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your last entry wasn’t saved. Try again.</Text> : null}
@@ -125,14 +144,21 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
         {session.plan.map((p) => <View key={p.step_id} style={{ flex: needed(p) }}><Stroke height={8} value={setsFor(sets, p).length / needed(p)} /></View>)}
       </View>
       <Text kind="label" tone="soft" style={{ marginTop: space.m }}>Exercise {index + 1} of {session.plan.length}</Text>
-      <Text kind="title">{step.title}</Text>
+      <Text kind="title">{name}</Text>
       <Text>{targetText(step, item)}</Text>
+      {item.note ? <Text style={{ marginTop: space.s }}>{item.note}</Text> : null}
       <Text tone="soft">{record}</Text>
       {lastTime ? <Text tone="soft">Last time: {setText(step, lastTime)}</Text> : null}
 
       <Card style={styles.work}>
+        {outdoor && !enough ? (
+          <View style={{ marginBottom: space.xl, gap: space.m }}>
+            <Button title="Record it with GPS" icon={outdoor} onPress={() => void leave(() => router.push(`/track?kind=${outdoor}&step=${step.id}&session=${session.id}`))()} />
+            <Text tone="soft" center>Or type it in afterwards:</Text>
+          </View>
+        ) : null}
         {restUntil ? <Rest key={restUntil} until={restUntil} seconds={item.rest} next={nextLabel(step, done.length)} onEnd={(seconds) => { setRested(seconds); setRestUntil(null); }} />
-          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} onSave={save} />}
+          : <Entry key={`${step.id}-${done.length}`} step={step} item={item} previous={done.at(-1)} weight={(done.at(-1) ?? lastTime)?.weight_kg ?? 0} label={enough ? (single(step) ? 'Save another run' : 'Save an extra set') : nextLabel(step, done.length)} counted={counted} quiet={enough || !!outdoor} onSave={save} />}
       </Card>
 
       {done.length ? (
@@ -143,7 +169,7 @@ function Player({ session, sets, before, library }: { session: Session; sets: Tr
 
       {step.setup || step.cues.length ? (
         <Section title="How to do it"><Card>
-          {step.setup ? <Text>{step.setup}</Text> : null}
+          {step.setup && !item.note ? <Text>{step.setup}</Text> : null}
           {step.cues.length ? <View style={{ gap: space.s, marginTop: space.m }}>{step.cues.map((cue) => <Text key={cue} kind="strong">{cue}</Text>)}</View> : null}
           {step.mistake ? <Text style={{ marginTop: space.m }}>Most common mistake: {small(step.mistake)}</Text> : null}
           {step.caution ? <Text style={{ marginTop: space.m }} tone="error">{step.caution}</Text> : null}
@@ -168,7 +194,7 @@ function nextLabel(step: Exercise, done: number): string {
   if (step.measure === 'attempts') return 'Save these tries';
   return step.perSide ? `Save set ${Math.floor(done / 2) + 1}, ${done % 2 ? 'right' : 'left'} side` : `Save set ${done + 1}`;
 }
-function Entry({ step, item, previous, weight: startWeight, label, counted, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; label: string; counted: RefObject<Numbers | null>; onSave: (v: Numbers) => Promise<void> }) {
+function Entry({ step, item, previous, weight: startWeight, label, counted, quiet, onSave }: { step: Exercise; item: PlanItem; previous?: TrainingSet; weight: number; label: string; counted: RefObject<Numbers | null>; quiet?: boolean; onSave: (v: Numbers) => Promise<void> }) {
   const long = step.measure === 'distance' && item.amount >= 1000;
   const [value, setValue] = useState(() => (step.measure === 'hold' ? 0 : step.measure === 'attempts' ? 0 : previous ? amountOf(step, previous) : item.amount));
   const [tries, setTries] = useState({ clean: 0, missed: 0 });
@@ -217,7 +243,7 @@ function Entry({ step, item, previous, weight: startWeight, label, counted, onSa
         </>
       ) : null}
       {state === 'failed' ? <Text tone="error" kind="small" center accessibilityLiveRegion="assertive">This set wasn’t saved. Try again.</Text> : null}
-      <Button title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />
+      <Button kind={quiet ? 'quiet' : 'primary'} title={label} disabled={empty} busy={state === 'saving'} onPress={() => void save(values())} />
     </View>
   );
 }
@@ -246,16 +272,26 @@ function Rest({ until, seconds, next, onEnd }: { until: number; seconds: number;
   );
 }
 
-function Hurting({ step, onBack, onDone }: { step: Exercise; onBack: () => void; onDone: () => void }) {
+function Hurting({ step, failed, onBack, onDone }: { step: Exercise; failed: boolean; onBack: () => void; onDone: (parts: readonly string[]) => Promise<void> }) {
   const { data: profile } = useRepo((repo) => repo.profile());
   useBackButton(onBack);
   const [chosen, setChosen] = useState<(typeof PARTS)[number]['value'][]>([]);
+  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const save = async () => {
-    if (chosen.length && profile) await (await getRepo()).saveProfile({ pain_areas: [...new Set([...profile.pain_areas, ...chosen])] });
-    onDone();
+    setState('busy');
+    try {
+      if (chosen.length && profile) await (await getRepo()).saveProfile({ pain_areas: [...new Set([...profile.pain_areas, ...chosen])] });
+      await onDone(chosen);
+    } catch { setState('failed'); }
   };
+  const wrong = failed || state === 'failed';
   return (
-    <Screen onBack={onBack} title={`Stop ${step.title.toLowerCase()}`} footer={<Button title={chosen.length ? 'Save and skip this exercise' : 'Skip this exercise'} onPress={() => void save()} />}>
+    <Screen onBack={onBack} title={`Stop ${step.title.toLowerCase()}`} footer={
+      <>
+        {wrong ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">That wasn’t saved. Try again.</Text> : null}
+        <Button title={chosen.length ? 'Save and skip this exercise' : 'Skip this exercise'} busy={state === 'busy' && !wrong} disabled={!profile} onPress={() => void save()} />
+      </>
+    }>
       <Text>Don’t train through pain. Tell me where it hurts and I’ll leave out exercises that load it, until you change that in your profile.</Text>
       <View style={{ marginVertical: space.xl }}><Choice multi columns={2} options={PARTS} selected={chosen} onToggle={(v) => setChosen((c) => (c.includes(v) ? c.filter((x) => x !== v) : [...c, v]))} /></View>
       <Text tone="soft">See a doctor if the pain is sharp, if there is swelling, or if it hasn’t improved after a few days. Get help right away for chest pain, fainting or trouble breathing.</Text>

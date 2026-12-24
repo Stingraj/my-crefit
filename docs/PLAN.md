@@ -140,7 +140,7 @@ One main action. No wall of cards.
 | Ink | Indigo `#1A2148` | Indian dye colour; 14:1 contrast on the background |
 | Background | Cool paper `#F5F7FA`, night `#0E1330` | Light and dark from day one |
 | Accent | Turmeric `#F2B01E`, one accent only | Different from Strava orange and Nike black. Only for fills and lines, never for text on light, where contrast is too low |
-| Type | Bricolage Grotesque for headlines and numbers, Inter for text | Bold and easy to read at a glance, open licence |
+| Type | Anek | Made by an Indian type studio, open licence, and has matching Telugu and Devanagari versions for later |
 | Motion | Short, meaningful, respects "reduce motion" | No decoration that slows you down |
 
 The character earns details from **consistency and skills** (wristband, sash, skateboard, practice sword), never from weight or looks.
@@ -177,6 +177,7 @@ The character earns details from **consistency and skills** (wristband, sash, sk
 
 - **You:** profile, goals, Body Checks, coach notes (you can read and delete them)
 - **Training:** exercises, ladders, workouts, sets, plans
+- **Running:** plans with their weekdays, weekly goals, monthly challenges, shoes
 - **Skills:** skills, milestones, sessions, attempts, media
 - **Outdoor:** sessions and GPS points
 - **Food:** foods, recipes, your local prices, meal and water logs
@@ -200,6 +201,8 @@ Each phase ends with a runnable app and a short written status. Times are my own
 | **5. Food** | Plan Indian meals for ₹100 to ₹400 or custom, log food and water | Totals match ingredient sums; the budget is never silently exceeded | ~35 min |
 | **6. Challenges and character** | 75-day, 30-day, 7-day and custom challenges, achievements, reminders | Missed-day and restart rules pass date tests, including midnight and time zones | ~30 min |
 | **7. AI coach and advanced** | Chat coach, weekly plan, trick video library, health data | Made-up numbers are rejected in tests; AI failure falls back cleanly | ~40 min |
+
+Running plans, a weekly distance goal, monthly running challenges, running badges and shoe mileage were added between Phases 2 and 3. Their rules are in [the design](superpowers/specs/2026-12-24-running-plans-design.md).
 
 I moved one thing: camera and GPS are **proven early in Phase 1**, because they are the riskiest parts. Finding a problem in Phase 4 would be expensive.
 

@@ -5,7 +5,7 @@ export type LevelIndex = 0 | 1 | 2 | 3 | 4;
 
 export type Measure = 'reps' | 'hold' | 'attempts' | 'distance';
 export type Equipment = 'bar' | 'skateboard' | 'practice_sword' | 'weights';
-export type BodyPart = 'wrist' | 'shoulder' | 'elbow' | 'back' | 'hip' | 'knee' | 'ankle';
+export type BodyPart = 'wrist' | 'shoulder' | 'elbow' | 'back' | 'hip' | 'knee' | 'shin' | 'ankle';
 
 /**
  * What has to be recorded before a step counts as done.
@@ -187,7 +187,7 @@ export const LADDERS: Ladder[] = [
         setup: 'Stand with your feet together after a short warm-up.',
         cues: ['Fold from the hips, not the back.', 'Bend your knees slightly if you need to.', 'Relax your neck.'],
         mistake: 'Bouncing to get lower.', easier: 'Rest your hands on blocks or books.', harder: 'Straighten your knees fully.' },
-      { id: 'mobility-4', title: 'Overhead squat', move: 'overheadSquat', measure: 'reps', rule: { sets: 3, amount: 8, days: 3 }, loads: ['shoulder', 'back', 'hip', 'ankle'],
+      { id: 'mobility-4', title: 'Overhead squat', move: 'overheadSquat', measure: 'reps', rule: { sets: 3, amount: 8, days: 3 }, loads: ['shoulder', 'back', 'hip', 'knee', 'ankle'],
         setup: 'Hold a towel or stick above your head with straight arms.',
         cues: ['Pull the towel apart the whole time.', 'Sit between your heels.', 'Take four seconds to go down.'],
         mistake: 'Arms drifting forward at the bottom.', easier: 'Use a wider grip.', harder: 'Bring your hands closer together.' },
@@ -200,23 +200,23 @@ export const LADDERS: Ladder[] = [
   {
     id: 'engine', title: 'Running', kind: 'body', summary: 'Your engine, from walk and run intervals to a half marathon.',
     steps: [
-      { id: 'engine-1', title: 'Walk and run', move: 'run', measure: 'hold', rule: { sets: 1, amount: 1200, days: 3 }, loads: ['knee', 'ankle'],
+      { id: 'engine-1', title: 'Walk and run', move: 'run', measure: 'hold', rule: { sets: 1, amount: 1200, days: 3 }, loads: ['knee', 'shin', 'ankle', 'hip'],
         setup: 'Twenty minutes in total. Run for one minute, walk for two, and repeat.',
         cues: ['Run slowly enough to talk.', 'Take short, quick steps.', 'Relax your hands.'],
         mistake: 'Starting too fast.', easier: 'Walk the whole time, briskly.', harder: 'Run for two minutes and walk for one.' },
-      { id: 'engine-2', title: '5 km without stopping', move: 'run', measure: 'distance', rule: { sets: 1, amount: 5000, days: 2 }, loads: ['knee', 'ankle'],
+      { id: 'engine-2', title: '5 km run', move: 'run', measure: 'distance', rule: { sets: 1, amount: 5000, days: 2 }, loads: ['knee', 'shin', 'ankle', 'hip'],
         setup: 'Pick a flat route you know.',
         cues: ['Keep the first kilometre easy.', 'Lean slightly from the ankles.', 'Land with your foot under your hips.'],
         mistake: 'Racing every run.', easier: 'Add short walking breaks.', harder: 'Make the last kilometre the fastest.' },
-      { id: 'engine-3', title: '10 km', move: 'run', measure: 'distance', rule: { sets: 1, amount: 10000, days: 2 }, loads: ['knee', 'ankle'],
+      { id: 'engine-3', title: '10 km', move: 'run', measure: 'distance', rule: { sets: 1, amount: 10000, days: 2 }, loads: ['knee', 'shin', 'ankle', 'hip'],
         setup: 'Build up by about one kilometre a week. Carry water on warm days.',
         cues: ['Stay relaxed through your shoulders.', 'Keep an even pace.', 'Walk for five minutes at the end.'],
         mistake: 'Adding distance and speed in the same week.', easier: 'Run 7 km.', harder: 'Choose a hilly route.' },
-      { id: 'engine-4', title: '400 m intervals', move: 'run', measure: 'distance', rule: { sets: 6, amount: 400, days: 3 }, loads: ['knee', 'ankle', 'hip'],
+      { id: 'engine-4', title: '400 m intervals', move: 'run', measure: 'distance', rule: { sets: 6, amount: 400, days: 3 }, loads: ['knee', 'shin', 'ankle', 'hip'],
         setup: 'Warm up for ten minutes. Run six fast 400 m laps with two minutes of walking between them.',
         cues: ['Run every lap at the same speed.', 'Drive your arms back.', 'Finish knowing you could do one more.'],
         mistake: 'A first lap that ruins the other five.', easier: 'Run four laps.', harder: 'Shorten the rest to 90 seconds.' },
-      { id: 'engine-5', title: 'Half marathon', move: 'run', measure: 'distance', rule: { sets: 1, amount: 21100, days: 1 }, loads: ['knee', 'ankle', 'hip'],
+      { id: 'engine-5', title: 'Half marathon', move: 'run', measure: 'distance', rule: { sets: 1, amount: 21100, days: 1 }, loads: ['knee', 'shin', 'ankle', 'hip'],
         setup: 'Give yourself at least ten weeks of steady training before this one.',
         cues: ['Start slower than feels right.', 'Drink small amounts early.', 'Count kilometres, not minutes.'],
         mistake: 'Trying new shoes on the day.', easier: 'Run 16 km.', harder: 'Beat your last time.', caution: 'See a doctor first if you have a heart condition or chest pain.' },
@@ -250,23 +250,23 @@ export const LADDERS: Ladder[] = [
   {
     id: 'skateboard', title: 'Skateboard', kind: 'skill', summary: 'From your first push to a full line of tricks.',
     steps: [
-      { id: 'skateboard-1', title: 'Push and stop', move: 'skate', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 8, days: 3 }, needs: 'skateboard', loads: ['ankle', 'knee'],
+      { id: 'skateboard-1', title: 'Push and stop', move: 'skate', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 8, days: 3 }, needs: 'skateboard', loads: ['shin', 'ankle', 'knee'],
         setup: 'Find smooth, empty, flat ground. Wear a helmet and wrist guards.',
         cues: ['Point your front foot forward while you push.', 'Bend your knees when you roll.', 'Drag your back foot flat to stop.'],
         mistake: 'Standing up straight on the board.', easier: 'Practise on grass, where the board does not roll.', harder: 'Stop on a chosen line.', caution: 'Helmet and wrist guards, every time.' },
-      { id: 'skateboard-2', title: 'Manual', move: 'skate', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 5, days: 3 }, needs: 'skateboard', loads: ['ankle', 'knee'],
+      { id: 'skateboard-2', title: 'Manual', move: 'skate', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 5, days: 3 }, needs: 'skateboard', loads: ['shin', 'ankle', 'knee'],
         setup: 'Roll at walking speed. Your back foot covers the tail. A clean try holds for two metres.',
         cues: ['Shift your hips back, not your shoulders.', 'Keep your front leg long.', 'Use your arms to balance.'],
         mistake: 'Leaning back until the tail hits the ground.', easier: 'Balance on the back wheels without rolling.', harder: 'Hold it for four metres.', caution: 'Helmet and wrist guards, every time.' },
-      { id: 'skateboard-3', title: 'Ollie', move: 'ollie', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 5, days: 3 }, needs: 'skateboard', loads: ['ankle', 'knee'],
+      { id: 'skateboard-3', title: 'Ollie', move: 'ollie', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 5, days: 3 }, needs: 'skateboard', loads: ['shin', 'ankle', 'knee'],
         setup: 'Back foot on the tail, front foot behind the bolts. Start still, then try it rolling.',
         cues: ['Snap the tail and jump at the same moment.', 'Drag your front foot up the board.', 'Land with both feet over the bolts.'],
         mistake: 'Kicking the front foot forward instead of up.', easier: 'Hold a rail while you learn the snap.', harder: 'Clear a small stick.', caution: 'Helmet, every time. Stop when your legs are too tired to land softly.' },
-      { id: 'skateboard-4', title: 'Kickflip', move: 'ollie', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 3, days: 3 }, needs: 'skateboard', loads: ['ankle', 'knee'],
+      { id: 'skateboard-4', title: 'Kickflip', move: 'ollie', measure: 'attempts', rule: { sets: 1, tries: 10, amount: 3, days: 3 }, needs: 'skateboard', loads: ['shin', 'ankle', 'knee'],
         setup: 'Start from your ollie stance with your front foot turned a little and the heel off the edge.',
         cues: ['Ollie first, then flick off the corner.', 'Keep your knees high and wait for the board.', 'Catch it with your back foot.'],
         mistake: 'Flicking down instead of out.', easier: 'Land with one foot and learn the flip.', harder: 'Do it at a higher speed.', caution: 'Helmet, every time.' },
-      { id: 'skateboard-5', title: 'Line of three tricks', move: 'ollie', measure: 'attempts', rule: { sets: 1, tries: 5, amount: 2, days: 3 }, needs: 'skateboard', loads: ['ankle', 'knee'],
+      { id: 'skateboard-5', title: 'Line of three tricks', move: 'ollie', measure: 'attempts', rule: { sets: 1, tries: 5, amount: 2, days: 3 }, needs: 'skateboard', loads: ['shin', 'ankle', 'knee'],
         setup: 'Choose three tricks you land most of the time and walk the line before you ride it.',
         cues: ['Set your feet early between tricks.', 'Ride away from every landing in balance.', 'Keep your speed even.'],
         mistake: 'Putting the hardest trick last when you are tired.', easier: 'Link two tricks.', harder: 'Add a turn or a ledge.', caution: 'Skate with someone who can help if you fall.' },

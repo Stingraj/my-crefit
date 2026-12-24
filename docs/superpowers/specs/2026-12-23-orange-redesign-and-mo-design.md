@@ -62,7 +62,7 @@ An original tiger cub in a headband: big head, big eyes, short limbs. **My call:
 
 - One entry per morning: to bed, awake, how it felt (4 choices). Set on a dial you can drag.
 - Cycles are shown as an estimate from length, at about 90 minutes each. Real stages need a watch.
-- Intensity rule: under 6 hours or "bad" means a light day: one set less per exercise. 7 hours or more and "good" or better means a strong day: go for a record. Otherwise normal. With no entry, nothing changes.
+- Intensity rule: under 6 hours or "bad" means a light day: one set less per exercise, and no more than 3 exercises. 7 hours or more and "good" or better means a strong day: go for a record. Otherwise normal. With no entry, nothing changes.
 - Bedtime idea: your wake time, minus your sleep goal, minus 15 minutes to fall asleep.
 
 ## Chat

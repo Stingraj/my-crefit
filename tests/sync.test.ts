@@ -1,4 +1,8 @@
+import { STANDARD } from '@/content/library';
 import { SYNCED_TABLES, type SyncedTable } from '@/db/schema';
+import { monthChallenges } from '@/domain/rewards';
+import { currentPlan } from '@/domain/runPlan';
+import { currentShoe, goalOn, shoeMetres } from '@/domain/running';
 import { syncOnce, unsyncedRows, type Cursors, type Remote } from '@/sync/engine';
 
 import { EMPTY_SET, openTestDb, PROFILE } from './support/db';
@@ -134,13 +138,73 @@ describe('sync', () => {
     expect(JSON.stringify([...SYNCED_TABLES].map((t) => [...server.table(t).values()]))).not.toContain('v1.mp4');
   });
 
+  it('agrees on one plan, goal, challenge and pair of shoes when two phones each chose one offline', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    const b = await phone(server);
+    const choose = async (p: typeof a, hour: number, race: '5k' | '10k', amount: number, name: string) => {
+      p.clock.now = new Date(`2026-03-04T${hour}:00:00`);
+      await p.repo.startRunPlan(race, [1, 3, 6], 6);
+      await p.repo.saveWeeklyGoal(amount);
+      await p.repo.saveChallenge('distance', amount);
+      return p.repo.saveShoe(null, { name, start_metres: 0, limit_metres: 700_000 });
+    };
+    await choose(a, 10, '5k', 10_000, 'Red');
+    const blue = await choose(b, 11, '10k', 20_000, 'Blue');
+    const session = await b.repo.startSession('Easy run', []);
+    await b.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'run-easy', position: 0, metres: 5000 });
+    await b.repo.finishSession(session, null);
+    for (const p of [a, b, a]) await p.sync();
+    for (const p of [a, b]) {
+      const running = await p.repo.running();
+      expect(currentPlan(running.plans)!.race).toBe('10k');
+      expect(goalOn(running.goals, '2026-03-04')).toBe(20_000);
+      expect(monthChallenges(running.challenges, '2026-03-04').map((c) => c.target)).toEqual([20_000]);
+      expect(currentShoe(running.shoes)!.id).toBe(blue);
+      expect(shoeMetres(running.shoes.find((s) => s.id === blue)!, await p.repo.sessions(), await p.repo.sets(), STANDARD)).toBe(5000);
+    }
+    // Stopping the plan stops both, so the other one doesn't come back.
+    a.clock.now = new Date('2026-03-04T12:00:00');
+    await a.repo.endRunPlan();
+    for (const p of [a, b]) await p.sync();
+    expect(currentPlan((await b.repo.running()).plans)).toBeNull();
+  });
+
+  it('syncs the numbers of a run, but never where it was', async () => {
+    const server = fakeServer();
+    const [a, b] = [await phone(server), await phone(server)];
+    await a.repo.saveProfile(PROFILE);
+    const start = a.clock.now.getTime();
+    await a.repo.startTrack('run', 'run-easy');
+    await a.repo.addFixes(Array.from({ length: 401 }, (_, i) => ({ at: start + i * 1000, latitude: 17.385 + i * 0.000027, longitude: 78.4867, accuracy: 5, altitude: null, altitude_accuracy: null, speed: 3 })));
+    await a.sync(); // In the middle of the run.
+    a.clock.now = new Date(start + 400_000);
+    const session = await a.repo.finishTrack('Easy run', true);
+    await a.sync();
+    const everything = JSON.stringify(SYNCED_TABLES.map((name) => [...server.table(name).values()]));
+    expect(everything).not.toMatch(/latitude|17\.38|78\.48/);
+    await b.sync();
+    expect(await b.repo.outings()).toEqual(await a.repo.outings());
+    expect((await b.repo.outings())[0]!.splits).toHaveLength(1);
+    expect(await b.repo.shapes()).toEqual({});
+
+    b.clock.now = new Date(start + 900_000);
+    await b.repo.deleteSession(session);
+    await b.sync();
+    await a.sync();
+    await a.repo.dropLooseRoutes();
+    expect(await a.repo.outings()).toEqual([]);
+    expect(await a.repo.shapes()).toEqual({}); // Deleting the run on one phone also removes its route on the other.
+  });
+
   it('keeps working when a newer app version stores more than this one knows', async () => {
     const server = fakeServer();
     const a = await phone(server);
     await a.repo.addWater(250);
     await a.sync();
     const [row] = [...server.table('water_logs').values()];
-    Object.assign(row!, { flavour: 'lemon', ml: 300, updated_at: '2026-03-04T10:00:00+00:00', synced_at: '2026-03-04T13:00:00.000Z' });
+    const later = new Date(a.clock.now.getTime() + 3_600_000).toISOString();
+    Object.assign(row!, { flavour: 'lemon', ml: 300, updated_at: later, synced_at: '2026-03-04T13:00:00.000Z' });
     await a.sync();
     expect(await a.repo.water('2026-03-04')).toBe(300);
   });

@@ -72,10 +72,13 @@ export function stageOf(step: Measured, sets: readonly SetEntry[]): Stage {
   return days > 0 ? 'Practicing' : 'Learning';
 }
 
+/** Kilometres with two decimals, never rounded up: 4,996 metres are not yet 5 km. */
+export const km = (metres: number) => Math.floor(metres / 10) / 100;
+
 export function formatAmount(step: Pick<Step, 'measure'>, amount: number): string {
   if (step.measure === 'reps') return `${amount} ${amount === 1 ? 'rep' : 'reps'}`;
   if (step.measure === 'attempts') return `${amount} clean`;
-  if (step.measure === 'distance') return amount >= 1000 ? `${Number((amount / 1000).toFixed(2))} km` : `${amount} m`;
+  if (step.measure === 'distance') return amount >= 1000 ? `${km(amount)} km` : `${Math.floor(amount)} m`;
   if (amount >= 600) return `${Number((amount / 60).toFixed(1))} minutes`;
   return amount >= 120 && amount % 60 === 0 ? `${amount / 60} minutes` : `${amount} seconds`;
 }
@@ -119,8 +122,16 @@ export function setText(step: Measured & Pick<Exercise, 'category'>, set: SetEnt
   const amount = formatAmount(step, amountOf(step, set));
   const time = step.measure === 'distance' && set.seconds ? ` in ${clock(set.seconds)}` : '';
   const pace = step.category === 'running' && set.seconds && set.metres && set.metres >= 1000 ? `, ${formatPace(set.seconds / (set.metres / 1000))}` : '';
-  const way = step.measure === 'hold' && set.metres ? `, ${Number((set.metres / 1000).toFixed(2))} km` : '';
+  const way = step.measure === 'hold' && set.metres ? `, ${km(set.metres)} km` : '';
   return (set.weight_kg ? `${formatKg(set.weight_kg)}, ${amount}` : amount) + time + way + pace;
+}
+
+/** Asks back when a typed run is most likely a typing mistake, because it would change records and the plan. */
+export function oddRun(step: Pick<Exercise, 'category'>, set: Pick<SetEntry, 'metres' | 'seconds'>): string | null {
+  if (step.category !== 'running' || !set.metres) return null;
+  const distance = `${km(set.metres)} km`;
+  if (set.metres >= 1000 && set.seconds && set.seconds / (set.metres / 1000) < 130) return `${distance} in ${clock(set.seconds)} is faster than the world record.`;
+  return set.metres > 50_000 ? `${distance} is further than a marathon.` : null;
 }
 
 /** Seconds for one kilometre, the way runners say it. */

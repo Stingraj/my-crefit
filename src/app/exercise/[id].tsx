@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HealthNote } from '@/components/HealthNote';
 import { Hero } from '@/components/Hero';
 import { Notes } from '@/components/Notes';
 import { EQUIPMENT, labelOf } from '@/components/questions';
@@ -38,7 +39,6 @@ export default function ExerciseScreen() {
   // Before the first practice the lesson matters most, afterwards the record does.
   const view = !lesson ? 'record' : chosen ?? (practised ? 'record' : 'lesson');
   const missing = exercise.needs && !history.profile.equipment.includes(exercise.needs);
-  const sore = exercise.loads.filter((part) => history.profile.pain_areas.includes(part));
   const best = bestOf(exercise, history.sets);
   const item = { ...planItem(exercise), amount: targetFor(exercise, history) };
   const { ladder } = exercise;
@@ -49,10 +49,10 @@ export default function ExerciseScreen() {
       footer={exercise.deleted ? undefined : <Button title={exercise.own ? `Practise ${exercise.title}` : `Practise ${exercise.title.toLowerCase()}`} onPress={() => void startPlan(exercise.title, [item])} />}
       top={<Hero move={exercise.move} label={exercise.own ? undefined : `Mo showing: ${exercise.title}. Drag to turn him`} />}>
       <Text kind="title" style={{ marginTop: space.xl }}>{exercise.title}</Text>
-      <Text tone="soft">{place}</Text>
+      <Text tone="soft">{exercise.asana ? `${exercise.asana}. ` : ''}{place}</Text>
 
       {exercise.deleted ? <Card style={styles.note}><Text>You removed this exercise. Its records stay in your history.</Text></Card> : null}
-      {sore.length ? <Card tint={theme.errorTint} style={styles.note}><Text>This loads your {sore.join(' and ')}, which you marked as painful. Leave it out for now.</Text></Card> : null}
+      <HealthNote exercise={exercise} history={history} />
       {missing && !practised ? <Card style={styles.note}><Text>You need: {labelOf(EQUIPMENT, exercise.needs!).toLowerCase()}. Once you have that, add it in your profile.</Text></Card> : null}
       {exercise.caution ? <Card tint={theme.errorTint} style={styles.note}><Text>{exercise.caution}</Text></Card> : null}
 

@@ -7,7 +7,7 @@ import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, Row, Text } from '@/design/ui';
 
-import { Notice } from './GpsCheck';
+import { Notice } from '@/components/State';
 
 const REASONS: Record<string, string> = {
   modelLoad: 'The body-tracking model didn’t load.', cameraRuntime: 'The camera stopped working.', cameraConfiguration: 'This camera can’t be used for tracking.',

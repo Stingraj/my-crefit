@@ -3,7 +3,7 @@ import type { Session, TrainingSet } from '@/db/repo';
 
 import { addDays, daysBetween, fromDay, toDay, weekOf, type Day } from './dates';
 import { amountOf, beats, bestOf, type Best } from './evidence';
-import { sessionMinutes } from './today';
+import { sessionMinutes, trainedDays } from './today';
 
 export type Period = 'week' | 'month' | 'year';
 /** One bar of a chart. */
@@ -47,7 +47,7 @@ export function sameStretchBefore(period: Period, today: Day): { from: Day; to: 
   return { from: before.from, to: day.endsWith('02-29') ? `${day.slice(0, 4)}-02-28` : day };
 }
 
-export type Totals = { sessions: number; days: number; minutes: number; sets: number; runMetres: number; pace: number | null; skates: number; tries: number; clean: number };
+export type Totals = { sessions: number; days: number; minutes: number; sets: number; runMetres: number; pace: number | null; skates: number; skateMetres: number; tries: number; clean: number };
 type Records = { sessions: readonly Session[]; sets: readonly TrainingSet[]; library: Library };
 
 export function totals({ sessions, sets, library }: Records, from: Day, to: Day): Totals {
@@ -55,20 +55,20 @@ export function totals({ sessions, sets, library }: Records, from: Day, to: Day)
   const mine = sets.filter(inside);
   const done = sessions.filter(inside);
   const skates = new Set<string>();
-  let runMetres = 0, timedMetres = 0, timedSeconds = 0, tries = 0, clean = 0;
+  let skateMetres = 0, runMetres = 0, timedMetres = 0, timedSeconds = 0, tries = 0, clean = 0;
   for (const set of mine) {
     const e = library.find(set.step_id);
     if (e?.category === 'running' && set.metres) {
       runMetres += set.metres;
       if (set.seconds) { timedMetres += set.metres; timedSeconds += set.seconds; }
     }
-    if (e?.category === 'skating') skates.add(set.session_id);
+    if (e?.category === 'skating') { skates.add(set.session_id); skateMetres += set.metres ?? 0; }
     tries += set.attempts ?? 0;
     clean += set.successes ?? 0;
   }
   return {
-    sessions: done.length, days: new Set(mine.map((s) => s.day)).size, minutes: done.reduce((n, s) => n + sessionMinutes(s, mine), 0), sets: mine.length,
-    runMetres, pace: timedMetres >= 100 ? timedSeconds / (timedMetres / 1000) : null, skates: skates.size, tries, clean,
+    sessions: done.length, days: trainedDays(mine).length, minutes: done.reduce((n, s) => n + sessionMinutes(s, mine), 0), sets: mine.length,
+    runMetres, pace: timedMetres >= 100 ? timedSeconds / (timedMetres / 1000) : null, skates: skates.size, skateMetres, tries, clean,
   };
 }
 

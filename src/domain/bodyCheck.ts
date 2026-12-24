@@ -78,6 +78,19 @@ export const TESTS: Test[] = [
 export type Result = { test: TestId; value: number | null; pain: boolean };
 export type Placement = { area: Area; level: LevelIndex | null; why: string; pain: boolean; /** Raised above the Body Check by recorded training. */ earned?: boolean };
 
+/** The newest answer for each test. Skipping a test in a later check says nothing, so it doesn't lower a level or clear a pain. */
+export function latestResults(checks: readonly { results: readonly Result[] }[]): Result[] {
+  const newest = new Map<TestId, Result>();
+  for (const { results } of checks) for (const r of results) if ((r.value !== null || r.pain) && !newest.has(r.test)) newest.set(r.test, r);
+  return [...newest.values()];
+}
+
+/** Whether an exercise works the same parts as a test that hurt. One shared part is enough when the test has only one. */
+export const worksWhatHurt = (loads: readonly BodyPart[], results: readonly Result[]) => results.some((r) => {
+  const parts = r.pain ? TESTS.find((t) => t.id === r.test)?.loads ?? [] : [];
+  return parts.length > 0 && parts.filter((part) => loads.includes(part)).length >= Math.min(2, parts.length);
+});
+
 /** Highest level whose minimum is reached. `mins` holds the minimums for Builder, Skilled and Advanced. */
 function band(value: number, ...mins: number[]): LevelIndex {
   return mins.filter((min) => value >= min).length as LevelIndex;

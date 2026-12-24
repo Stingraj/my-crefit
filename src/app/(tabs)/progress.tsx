@@ -10,7 +10,7 @@ import { Facts } from '@/components/workout';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, Card, Chip, Chips, Icon, IconButton, Row, Screen, Section, Segments, Text } from '@/design/ui';
-import { currentLevels, weakLinks } from '@/domain/bodyCheck';
+import { currentLevels, latestResults, weakLinks } from '@/domain/bodyCheck';
 import { series, type Metric } from '@/domain/charts';
 import { dayLabel, weekStreak } from '@/domain/dates';
 import { bestOf, formatBest, formatPace, stageOf } from '@/domain/evidence';
@@ -40,7 +40,7 @@ export default function Progress() {
   const check = checks[0];
   const minutes = sessions.reduce((n, s) => n + sessionMinutes(s, sets), 0);
   const streak = weekStreak(trainedDays(sets), today, profile.days_per_week);
-  const levels = check ? currentLevels(check.results, allProgress(history)) : [];
+  const levels = check ? currentLevels(latestResults(checks), allProgress(history)) : [];
   const records = [...new Set(sets.map((s) => s.step_id))].flatMap((id) => {
     const step = library.find(id);
     const best = step && bestOf(step, sets);
@@ -138,6 +138,7 @@ function Compared({ history, period, back }: { history: History; period: Period;
     { title: 'Running', now: km(now.runMetres), then: km(then.runMetres), show: now.runMetres + then.runMetres > 0 },
     { title: 'Running pace', now: now.pace ? formatPace(now.pace) : 'No timed run', then: then.pace ? formatPace(then.pace) : 'no timed run', show: !!(now.pace || then.pace) },
     { title: 'Skate sessions', now: String(now.skates), then: String(then.skates), show: now.skates + then.skates > 0 },
+    { title: 'Skated', now: km(now.skateMetres), then: km(then.skateMetres), show: now.skateMetres + then.skateMetres > 0 },
     { title: 'Clean tries', now: rate(now), then: rate(then), show: now.tries + then.tries > 0 },
   ].filter((l) => l.show);
   return (
