@@ -11,17 +11,18 @@ import { line, radius, space } from '@/design/tokens';
 import { Button, goBack, Screen, Text } from '@/design/ui';
 import { tripsOf, WORDS, type Trip } from '@/domain/outings';
 import { HIDDEN_METRES, shareable } from '@/domain/route';
-import type { Kind } from '@/domain/track';
+import { KINDS, type Kind } from '@/domain/track';
 import { useSession } from '@/lib/history';
 import { shareImage } from '@/lib/shareImage';
 
 export default function ShareScreen() {
-  const { id, kind } = useLocalSearchParams<{ id: string; kind: Kind }>();
+  const { id, kind: asked } = useLocalSearchParams<{ id: string; kind?: string }>();
   const { data, error, retry } = useSession(id);
   if (!data) return <Waiting error={error} retry={retry} />;
-  const trip = tripsOf(kind === 'skate' ? 'skate' : 'run', data).find((t) => t.session.id === id);
+  const kind = KINDS.find((k) => k === asked) ?? 'run';
+  const trip = tripsOf(kind, data).find((t) => t.session.id === id);
   if (!data.session || !trip) return <Screen onBack={goBack} title="Share as image"><Text>This session was deleted.</Text></Screen>;
-  return <Preview kind={kind === 'skate' ? 'skate' : 'run'} session={data.session} trip={trip} />;
+  return <Preview kind={kind} session={data.session} trip={trip} />;
 }
 
 /** Shows the picture first, so nobody shares something they haven't seen. */

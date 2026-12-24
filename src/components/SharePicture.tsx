@@ -6,7 +6,7 @@ import { clock, fromDay, type Day } from '@/domain/dates';
 import { fitTitle } from '@/domain/fitTitle';
 import { distanceText, kmh, type Trip } from '@/domain/outings';
 import { shareable } from '@/domain/route';
-import { boxOf, flatten, simplify, type Kind, type RouteLeg } from '@/domain/track';
+import { boxOf, flatten, simplify, usesSpeed, type Kind, type RouteLeg } from '@/domain/track';
 
 /** Size of the shared file. Everything below is measured in these pixels. */
 export const PICTURE = { width: 1080, height: 1350 } as const;
@@ -15,7 +15,7 @@ const ROOM = PICTURE.width - 2 * EDGE;
 const ROUTE_BOTTOM = 1030;
 
 /**
- * The picture of a run or skate that can be shared. Hidden places are cut from the points before anything
+ * The picture of a run, walk, ride or skate that can be shared. Hidden places are cut from the points before anything
  * is drawn, so they are nowhere in it. It has no streets and no time of day.
  */
 export function SharePicture({ kind, title, day, trip, routes, width, ref }: {
@@ -33,7 +33,7 @@ export function SharePicture({ kind, title, day, trip, routes, width, ref }: {
   const figures = [
     { label: 'Distance', value: distanceText(trip.metres) },
     ...(trip.seconds ? [{ label: 'Time', value: clock(trip.seconds) }] : []),
-    ...(trip.pace ? [kind === 'run' ? { label: 'Pace per km', value: clock(trip.pace) } : { label: 'Average speed', value: kmh(1000 / trip.pace) }] : []),
+    ...(trip.pace ? [usesSpeed(kind) ? { label: 'Average speed', value: kmh(1000 / trip.pace) } : { label: 'Pace per km', value: clock(trip.pace) }] : []),
   ];
   return (
     <Svg ref={ref} width={width} height={(width * PICTURE.height) / PICTURE.width} viewBox={`0 0 ${PICTURE.width} ${PICTURE.height}`} testID="picture">

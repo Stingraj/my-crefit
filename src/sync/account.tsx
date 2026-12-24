@@ -21,6 +21,7 @@ type Account = {
   available: boolean;
   ready: boolean;
   email: string | null;
+  userId: string | null;
   /** The phone holds training that belongs to a different account. */
   conflict: boolean;
   sync: SyncState;
@@ -120,7 +121,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       notifyChange();
     };
     return {
-      available: !!supabase, ready, email: session?.user.email ?? null, conflict: conflict && !!session, sync: session ? sync : { status: 'off' },
+      available: !!supabase, ready, email: session?.user.email ?? null, userId, conflict: conflict && !!session, sync: session ? sync : { status: 'off' },
       async signIn(email, password) {
         if (!supabase) return NO_BACKEND;
         return explain((await supabase.auth.signInWithPassword({ email: email.trim(), password })).error);
@@ -145,7 +146,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       },
       async signOut({ removeData }) {
         if (removeData) {
-          if (await (await getRepo()).track()) return 'You’re still recording a run or skate. Finish it first, so it isn’t lost.';
+          if (await (await getRepo()).track()) return 'You’re still recording with GPS. Finish that first, so it isn’t lost.';
           await syncNow();
           if (await unsyncedRows(await openDb())) return 'Some training isn’t uploaded yet. Connect to the internet and try again, or keep the data on this phone.';
         }
@@ -169,7 +170,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       wipePhone: wipe,
       syncNow,
     };
-  }, [ready, session, conflict, sync, syncNow]);
+  }, [ready, session, userId, conflict, sync, syncNow]);
 
   return <AccountContext value={value}>{children}</AccountContext>;
 }

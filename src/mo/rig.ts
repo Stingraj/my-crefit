@@ -98,5 +98,6 @@ export function frameOf(move: Move): Frame {
   if (move.props?.includes('mat')) low = Math.min(low, -0.2);
   if (move.props?.includes('dumbbells')) { left -= 0.12; right += 0.12; }
   if (move.props?.includes('board')) { left = Math.min(left, -0.72); right = Math.max(right, 0.72); }
+  if (move.props?.includes('bike')) { left = Math.min(left, -0.86); right = Math.max(right, 0.86); low = Math.min(low, -0.04); }
   return { x: (left + right) / 2, y: (top + low) / 2 - 0.02, width: right - left + 0.12, height: top - low + 0.14 };
 }

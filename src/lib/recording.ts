@@ -8,6 +8,8 @@ import { extend, linesOf, newTrace, type Kind, type Trace } from '@/domain/track
 
 /** After this long without any position, the phone has most likely stopped the app. */
 const LOST = 10 * 60_000;
+/** An interruption up to this long is joined with a straight line. After a longer one, the user decides. */
+const SHORT = 60_000;
 /** Positions that were held back while the screen was locked arrive within this time after opening the app. */
 const LATE = 5000;
 
@@ -22,10 +24,10 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 /** The recording this run of the app has followed since it began. After the phone closed the app, this is empty. */
 let followed: string | null = null;
 
-export const startRecording = (kind: Kind, stepId: string, sessionId: string | null) => inTurn(async () => {
+export const startRecording = (kind: Kind, stepId: string, sessionId: string | null, autoPause = false) => inTurn(async () => {
   const repo = await getRepo();
   if (await repo.track()) return;
-  await repo.startTrack(kind, stepId, sessionId);
+  await repo.startTrack(kind, stepId, sessionId, autoPause);
   try { await begin(kind); } catch (error) { await repo.discardTrack(); throw error; }
   followed = (await repo.track())?.id ?? null;
 });
@@ -76,6 +78,7 @@ export const checkRecording = () => inTurn(async () => {
     // One old position can come from the phone's memory. Several mean that recording never stopped.
     if (await repo.countFixes(seen, opened) >= 3) { followed = track.id; return; }
   }
+  if (!measuring && opened - seen <= SHORT && await begin(track.kind).then(() => true, () => false)) { followed = track.id; return; }
   await end().catch(() => undefined);
   await repo.stopTrack(seen);
 });
@@ -97,11 +100,12 @@ export function useTrace(track: Track | null | undefined): Live | null {
   const [live, setLive] = useState<(Live & { id: string }) | null>(null);
   const id = track?.id;
   const kind = track?.kind;
+  const autoPause = track?.auto_pause;
   // After a pause or an interruption everything is read again, because positions may have been removed.
   const part = `${track?.legs.length} ${track?.stopped_at}`;
   useEffect(() => {
     if (!id || !kind) return undefined;
-    let trace = newTrace(kind);
+    let trace = newTrace(kind, autoPause);
     let drawn: Live['drawn'] = [];
     let after = 0, drawnAt = 0, drawnPoints = 0;
     let busy = false, over = false;
@@ -123,6 +127,6 @@ export function useTrace(track: Track | null | undefined): Live | null {
     void read();
     const timer = setInterval(() => void read(), 1000);
     return () => { over = true; clearInterval(timer); };
-  }, [id, kind, part]);
+  }, [id, kind, autoPause, part]);
   return live && live.id === id ? live : null;
 }
