@@ -21,6 +21,7 @@ import { Hero, Thumb } from './Hero';
 import { OutdoorReview, RouteTop } from './Outdoor';
 import { RunCharts } from './RunCharts';
 import { RunReview } from './RunReview';
+import { Waiting } from './State';
 import { WeekCard } from './Week';
 import { Facts } from './workout';
 
@@ -32,17 +33,19 @@ const MOMENT = 20_000;
 export function SessionReview({ session, sets, library, sessions, outings, running }: { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; outings: Outing[]; running: Running }) {
   const theme = useTheme();
   const today = useToday();
-  const { data: shapes } = useRepo((repo) => repo.shapes());
   const fresh = session.day === today;
-  const { data: profile } = useRepo((repo) => repo.profile());
+  const { data, error, retry } = useRepo(async (repo) => { const [shapes, profile] = await Promise.all([repo.shapes(), repo.profile()]); return { shapes, profile }; });
   const [justDone] = useState(() => !!session.finished_at && Date.now() - Date.parse(session.finished_at) < MOMENT);
+  // The whole page comes at once, so no button moves under a finger.
+  if (!data) return <Waiting error={error} retry={retry} />;
+  const { shapes, profile } = data;
   const review = sessionReview(session, sets, library);
   const outdoor = KINDS.flatMap((kind) => {
     const trips = tripsOf(kind, { sessions, sets, library, outings });
     const trip = trips.find((t) => t.session.id === session.id && (t.metres > 0 || t.recordings.length > 0));
     return trip ? [{ kind, trip, trips }] : [];
   });
-  const routesOf = (trip: Trip) => trip.recordings.filter((id) => shapes?.[id]);
+  const routesOf = (trip: Trip) => trip.recordings.filter((id) => shapes[id]);
   const routes = outdoor.flatMap(({ trip }) => routesOf(trip));
   const records = review.filter((r) => r.record).length;
   const firsts = review.filter((r) => r.first).length;

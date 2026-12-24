@@ -1,6 +1,6 @@
 # Status
 
-Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the three moments you see every day are rebuilt (Today, doing a set, finishing), and every screen is measured for readability.
+Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the three moments you see every day are rebuilt (Today, doing a set, finishing), and the screens are measured for readability. Walks, rides, Friends, and food with a shopping list are part of the same app now.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -10,7 +10,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the 
 |---|---|
 | Setup | Eight short questions: name, goals, experience, time, equipment, food, body, pain and health |
 | Body Check | Eleven tests with a timer, by hand. Gives a level in eight areas and your two weakest links, and compares left and right |
-| Today | One message from Mo, today's plan with a button that starts it at once, quick start for a run or skate, one card for training, food, water and sleep, and the week. A glass of water is one tap. The plus button logs anything in two taps |
+| Today | One message from Mo, today's plan with a button that starts it at once, quick start for a run and a skate or walk, one card for training, food, water and sleep, and the week. A glass of water is one tap. The plus button logs anything in two taps |
 | Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
 | Training | Guided sessions: sets, reps, holds, distance, tries, weights. A hold counts you in, fills a ring up to your target and is saved when you stop it. While you rest you see what comes next, can add 15 seconds, and can correct the set. Mo's voice explains the exercise and says when to go, when half is done, when the target is reached and what is next. It stays off until you turn it on, and then stays on. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
@@ -20,7 +20,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the 
 | Running shoes | Each run counts for the pair in use and can be moved to another. A reminder at 700 km, which you can change |
 | Yoga | Fifteen new poses and five sessions from 5 to 15 minutes, with seven older poses listed next to them. Sanskrit names, shown by Mo. Poses count as training, breathing alone doesn't. Poses that load or stretch a sore place, or that need a doctor's okay with a health condition, are left out. Mo answers questions about pregnancy, eyes, bones, heart and cramps with a doctor, not with a pose |
 | Finishing | The end of a session shows its time, sets, new bests or first records, and what it means for your week. Nothing is praised that wasn't recorded |
-| Readability | 335 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
+| Readability | 486 screenshots of the walkthroughs measured, in light and dark: all text the checker could judge reaches the contrast that WCAG AA asks for, everything to tap is at least 44 points in size, and buttons have a name that a screen reader can say. White on the orange buttons is 3.1 to 1, which is enough only because that text is large and bold. Two small findings are left that concern only a browser: the map can be reached with the keyboard, and the badges can't be scrolled with it. Not yet tried with a real screen reader |
 | Exercise library | Eleven categories. Every exercise has a lesson, a target and its own record. You can create your own |
 | Ready workouts | Eighteen, from 5 minutes of breathing to full body. Targets follow your level, equipment and sleep |
 | Your workouts | Build one from any exercises, with sets, amounts and rest, and start it with one tap |
@@ -46,7 +46,7 @@ Phase 3 of 7, with parts of phases 5 to 7. 24 December 2026. Version 0.8.0: the 
 | Sleep and weight | One entry a night and a day. A short night makes today's session lighter |
 | Progress | Charts for training, sleep, energy, protein, water and weight. Training time by week, month and year next to the same stretch before, running distance and pace, distance walked, cycled and skated, clean tries, what got better, levels, best results |
 | Profile | Change every answer, light or dark look, export or delete your data |
-| Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block and report |
+| Friends | Find someone by exact username, ask to follow, approve or decline. A feed, kudos, comments and a leaderboard for this week. Block, report, or leave Friends altogether. After a no, the same person can ask again in 30 days. A report still holds what someone wrote to you after you blocked them or they deleted it |
 | Sharing | Every session is private until you share it. You see exactly what followers get first: title, day, minutes and results. Stop at any time |
 | Account | Sign up, sign in, password reset, sync, second phone, delete account. Tested with a database on the development machine |
 
@@ -116,6 +116,8 @@ The camera check does not count reps.
 - A long run has to be one run. Two halves on the same day don’t count as one.
 - If two phones run different versions of the app, the older one can remove which shoes a run was done in. Fix this before accounts go live.
 - Friends needs the internet. Sharing without internet waits, and the session says so.
+- Friends doesn’t ask how old someone is, and can’t refuse all requests at once. Decide both before a public release.
+- Someone can’t delete a comment they left while they can’t see the session. It goes when they stop following, are removed or are blocked.
 - Friends has no notifications. Today shows how many people wait for your answer.
 - Someone you blocked can make a new account. It still can't see anything until you approve it.
 - A shared run or skate has its distance, time and pace, but no route. A route is never sent to followers.

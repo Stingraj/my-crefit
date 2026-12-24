@@ -57,7 +57,7 @@ export default function ShoppingListScreen() {
         <Press role="checkbox" checked={done} label={`${l.name}, ${l.amount}, in the basket`} onPress={() => mark(l.id, done ? null : 'bought')} inner={styles.tick}>
           <View style={[styles.box, { borderColor: done ? theme.hue.food.main : theme.field, backgroundColor: done ? theme.hue.food.main : 'transparent' }]}>{done ? <Icon name="check" size={18} color={theme.background} width={3.4} /> : null}</View>
         </Press>
-        <Press label={`${l.name}, ${l.amount}, ₹${l.price}. Change the price, or say you have it`} onPress={() => setOpenId(l.id)} style={{ flex: 1 }} inner={styles.what}>
+        <Press label={`${l.name}, ${l.amount}${l.mine ? ', your price' : ''}, ₹${amount(l.price)}. Change the price, or say you have it`} onPress={() => setOpenId(l.id)} style={{ flex: 1 }} inner={styles.what}>
           <View style={{ flex: 1 }}><Text kind="strong" style={done ? { textDecorationLine: 'line-through', color: theme.soft } : undefined}>{l.name}</Text><Text kind="small" tone="soft">{l.amount}{l.mine ? ', your price' : ''}</Text></View>
           <Text kind="strong" tone={done ? 'soft' : 'ink'}>₹{amount(l.price)}</Text>
           <Icon name="next" size={18} color={theme.soft} />
