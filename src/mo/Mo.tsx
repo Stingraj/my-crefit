@@ -5,6 +5,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import type { WearId } from '@/content/wardrobe';
+import type { MouthShape } from '@/domain/mouth';
 import { useTheme } from '@/design/theme';
 import { bump } from '@/design/touch';
 
@@ -22,8 +23,14 @@ type Props = {
   move?: MoveName; mood?: Mood; width: number; height: number;
   /** Moves his mouth. */
   talking?: boolean;
+  /** The shape of his mouth at this moment, asked for with every picture. Better than `talking`, when the sounds are known. */
+  mouth?: () => MouthShape | null;
+  /** Keeps his eyes on you. */
+  attentive?: boolean;
   /** Head and shoulders. */
   bust?: boolean;
+  /** From the hips up. */
+  near?: boolean;
   /** What a screen reader says. */
   label?: string;
   /** What he has on, instead of what the user chose. */
@@ -46,7 +53,7 @@ function useAwake() {
 }
 
 /** Mo in live 3D. Where 3D is not available he is a picture of the same move. */
-export function Mo({ move = 'idle', mood = 'happy', width, height, talking = false, bust = false, label = 'Mo, your coach', wears, facing = 0, playful = true, onPress, style }: Props) {
+export function Mo({ move = 'idle', mood = 'happy', width, height, talking = false, mouth, attentive = false, bust = false, near = false, label = 'Mo, your coach', wears, facing = 0, playful = true, onPress, style }: Props) {
   const chosen = useOutfit();
   const outfit = wears ?? chosen;
   const focused = useIsFocused();
@@ -61,7 +68,9 @@ export function Mo({ move = 'idle', mood = 'happy', width, height, talking = fal
   useEffect(() => { stage.setWears(outfit); }, [stage, outfit]);
   useEffect(() => { stage.setFacing(facing); }, [stage, facing]);
   useEffect(() => { stage.setTalking(talking); }, [stage, talking]);
-  useEffect(() => { stage.setView(bust, still); }, [stage, bust, still]);
+  useEffect(() => { stage.setView(bust, still, near); }, [stage, bust, still, near]);
+  useEffect(() => { stage.lookAtYou(attentive); }, [stage, attentive]);
+  useEffect(() => { stage.setMouth(mouth ?? null); }, [stage, mouth]);
   useEffect(() => () => stage.dispose(), [stage]);
 
   const press = () => { bump(); stage.poke(); onPress?.(); };

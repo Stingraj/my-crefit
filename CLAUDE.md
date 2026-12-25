@@ -23,6 +23,7 @@ node e2e/careful.js    # double taps, leaving without saving, deleting by mistak
 node e2e/session.js    # doing sets: the timer, the rest, the voice, a small phone
 node e2e/camera.js     # counting with the camera, with joints recorded from real videos
 node e2e/food.js       # logging food, recipes, a meal plan and its shopping list
+node e2e/talk.js       # talking with Mo: interrupting, voices, mute, a small phone
 node e2e/friends.js    # four people following, sharing, blocking (needs local Supabase)
 ```
 
@@ -41,6 +42,7 @@ Never say something works on a phone unless it ran on one. The browser can't tes
 - `src/domain`: rules, as pure functions with tests. No React, no database.
 - `src/db`: storage. Screens read with `useRepo` and write with `getRepo()`.
 - GPS recording: rules in `src/domain/track.ts`, start to finish in `src/lib/recording.ts`, the phone's positions in `src/device/trackTask.ts`. There is one recorder. Extend it, don't add another.
+- Talking with Mo: rules in `src/domain/talk.ts` and `turn.ts`, the conversation in `src/lib/talk`, his voices in `voice-server/`. Read `docs/VOICE.md` first.
 - Camera counting: rules in `src/domain/repCount.ts`, the camera in `src/device/PoseCamera.tsx`. `docs/CAMERA.md` has what was measured. Never change a limit without measuring again.
 - `src/app`: screens. `src/design`: the only place for colours, sizes and controls.
 

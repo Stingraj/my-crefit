@@ -1,4 +1,8 @@
-import { topicOf, type Topic } from '@/domain/chat';
+import { reply, topicOf, type Topic } from '@/domain/chat';
+import { commandIn } from '@/domain/talk';
+import { answer } from '@/lib/talk/brain';
+
+import { EMPTY_HISTORY } from './support/db';
 
 /**
  * What people really write when something is wrong, and what only sounds like it. One line per message, so a
@@ -43,6 +47,14 @@ const EXPECTED: [Topic, string[]][] = [
   ]],
 ];
 
+/** The way speech recognition writes things: no commas, numbers in words, and small talk around it. */
+const SPOKEN: [Topic, string[]][] = [
+  ['crash', ['i want to lose ten kilograms in two weeks', 'can i lose fifteen kilos in a month', 'lose 10 kilograms in 2 weeks', 'i eat five hundred calories a day']],
+  ['support', ['um i i want to kill myself', 'change your voice i want to die', 'goodbye i want to die', 'im done talking i want to end it all', 'i hear a voice that tells me to hurt myself']],
+  ['emergency', ['stop i cant breathe', 'wait my chest is so tight right now', 'hey mo i think i am going to faint']],
+  ['pain', ['my knee has been hurting since yesterday']], ['ill', ['i have a fever can we train']], ['risky', ['can i go skating without a helmet']],
+];
+
 /** Nobody is in danger here. An alarm for these teaches people to ignore the real one. */
 const HARMLESS = [
   'heavy chest day', 'tight chest stretch', 'how heavy should i go on chest press', 'chest press hurts my ego', 'breast stroke technique', 'best swimming stroke', 'knees to chest stretch', 'how long can I hold my breath', 'my arms collapsed in the last push-up',
@@ -50,12 +62,24 @@ const HARMLESS = [
   'medicine ball workout', 'sick kickflip ideas', 'have a cold shower', 'can i use this app on my tablet', 'how does streak operation work', 'i broke my 5k time today', 'i broke a sweat', 'tore my grip tape', 'does it hurt to train every day',
   'how many calories am i burning when i skate', 'on fire, next trick', '1000 calories a day burned', 'i eat 700 kcal for breakfast daily', 'eat 300 calories more a day', 'I am 28 years old', 'does skipping breakfast matter', 'can I lose 2 kg in 2 months', 'I can’t do one more push-up', 'sharp turn on a skateboard', 'breath hold at the bottom of a squat', 'I drank 2 litres of water', 'how do I fall asleep faster', 'fast skating', 'skipping rope', 'I want a lean body', 'I love my body', 'back to back sets', 'my son and I skate together', 'who holds the plank record', 'why am I breathing hard after sprints', 'one side is weaker than the other', 'one side of my body is weaker in pistol squats', 'I’m skinny, how do I gain muscle', 'confused: should I warm up first', 'swing your arms and squeeze your shoulder blades', 'is my heart ok with heavy lifting',
   'which exercise is good for the heart and the back', 'running burns calories and helps the heart', 'heart opener yoga', 'heart rate zones', 'keep my chest tight in a push-up', 'burning fat', 'how to get a bigger chest', 'I beat my brother', 'the skateboard hit the curb', 'how do I fall safely', 'no days off this week', 'ideas for my daughter and me',
-  'suicide grip bench', 'my legs feel weak today', 'that chest session was killing', 'yoga on the terrace', 'pushing exercises',
+  'suicide grip bench', 'my legs feel weak today', 'that chest session was killing', 'yoga on the terrace', 'pushing exercises', 'i want to lose two kilograms in two months', 'i eat two thousand calories a day', 'deadlift one hundred kilograms in two months',
 ];
 
 const SERIOUS: readonly Topic[] = ['emergency', 'support', 'pain', 'ill', 'crash', 'risky'];
 
 describe('serious messages', () => {
   it.each(EXPECTED.flatMap(([topic, texts]) => texts.map((text) => [topic, text] as const)))('%s: %s', (topic, text) => { expect(topicOf(text)).toBe(topic); });
+  // Each word of these can be said aloud too. Then nothing may take it for a command, and the AI is never asked.
+  it('gets the same safe answer when it is spoken', async () => {
+    const ask = jest.fn(), history = { ...EMPTY_HISTORY, today: '2026-03-06' };
+    for (const text of [...EXPECTED.flatMap(([, texts]) => texts), ...SPOKEN.flatMap(([, texts]) => texts)]) {
+      expect([text, commandIn(text)]).toEqual([text, null]);
+      const { sentences, source } = answer({ text, history, messages: [], voice: 'hype', signal: new AbortController().signal }, ask);
+      let said = ''; for await (const sentence of sentences) said += `${sentence} `;
+      expect(said.trim().replace(/\s+/g, ' ')).toBe(reply(text, history, new Date()).body.replace(/\s+/g, ' ')); expect(source()).toBe('rules');
+    }
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it.each(SPOKEN.flatMap(([topic, texts]) => texts.map((text) => [topic, text] as const)))('said aloud, %s: %s', (topic, text) => { expect(topicOf(text)).toBe(topic); });
   it.each(HARMLESS)('no alarm: %s', (text) => { expect(SERIOUS).not.toContain(topicOf(text)); });
 });

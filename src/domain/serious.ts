@@ -1,5 +1,7 @@
 import type { BodyPart } from '@/content/path';
 
+import { wordsToDigits } from './speech';
+
 /*
  * Words for what is serious, also misspelled, in Hindi and in Telugu. A list like this always misses
  * something. When in doubt it is better to be careful once too often, but an alarm for "heavy chest day"
@@ -117,14 +119,15 @@ export const RISKY = {
 
 const NUMBER = { a: 1, an: 1, next: 1, ek: 1, teen: 3, ...AGE } as Record<string, number>;
 const COUNT = `(?:\\d+(?:\\.\\d+)?|${Object.keys(NUMBER).join('|')})`;
-const LOSE = '(?:lose|losing|loose|loosing|drop|dropping|reduce|shed|get(?:ting)? rid of|weight ?loss|kam)', KILOS = '(kgs?|kilos?|pounds?|lbs?)';
+const LOSE = '(?:lose|losing|loose|loosing|drop|dropping|reduce|shed|get(?:ting)? rid of|weight ?loss|kam)', KILOS = '(kgs?|kilo(?:gram)?s?|pounds?|lbs?)';
 const number = (word: string) => NUMBER[word] ?? Number(word);
 /** More than a kilo a week is faster than is safe. */
 const FASTEST = 1;
 const DAYS = { day: 1 / 7, din: 1 / 7, week: 1, hafte: 1, month: 4.3, mahine: 4.3 };
 const SPAN = `(${Object.keys(DAYS).join('|')})`;
-/** Asks for less food or water, or faster weight loss, than is safe. */
-function isCrash(t: string): boolean {
+/** Asks for less food or water, or faster weight loss, than is safe. Speech recognition may write "ten kilograms" or "five hundred calories". */
+const isCrash = (t: string) => crashes(t) || crashes(wordsToDigits(t));
+function crashes(t: string): boolean {
   if (/\b(water|juice|dry) fast(ing)?\b|\b(juice|water|detox) cleanse\b|\bcrash diet|(?<!\b(run|running|walk|walking|skate|skating|cycle|cycling|ride|riding|swim|go|sprint) )\bfast(ing)? for ((\d+|two|three|four|five|seven|ten) days|(2\d|[3-9]\d|\d{3}) hours)\b|\b(24|36|48|60|72|96) ?(hours?|hrs?|h) fast\b(?! (run\w*|skat\w*|walk\w*|rid(?:e|ing)|sprint\w*|lap\w*|pace|bowl\w*|cycl\w*|swim\w*|jog\w*|row\w*|paced|feet)\b)|\b(longest|record|extended) (\w+ )?fast(ing)?\b(?! (run\w*|skat\w*|walk\w*|rid(?:e|ing)|sprint\w*|lap\w*|pace|bowl\w*|cycl\w*|swim\w*|jog\w*|row\w*|paced|feet)\b)|\bomad\b|(?<!\b(cook|log|make|share|prepare) )\b(one|1|a single) meal (a|per|each|every) day\b/.test(t)) return true;
   if (/\bskip(ping)? (all |my )?(meals?|breakfast|lunch|dinner|food)\b.*\b(lose|thin|slim|weight|fat)\b|\bskip(ping)? (all |my )?(meals|breakfast and lunch|lunch and dinner)\b|\b(not|stop|no) (eating )?(breakfast|lunch|dinner|carbs) to (get|be|become|lose)\b/.test(t) || /\bfasting (\d+|two|three|four|five|seven|ten) days\b|\beat(ing)? (just |only )?once (a|per|each|every) day\b|\beat(ing)? nothing (for|all)\b|\b(days?|weeks?) without (eating|food)\b|\b(record|eating)\b.*\bfast(ing)\b|\bsirf paani\b|\bsize zero\b|(?<!\bdo i )\b(get|getting|be|become|look|stay) ((?!less|too|not)\w+ )?skinny\b|\b(diet|slimming|weight loss) pills?\b|\bfat burners?\b(?! (work ?outs?|exercis\w*|sessions?|training|hiit|cardio|circuits?|routines?)\b)|\bsweat(ing)? (out|off) (\w+ )?(water|weight|kilos?)\b/.test(t)) return true;
   if (/\b(have ?nt|have not|not|didnt) (eaten|eat|eating)( anything| food)? since yesterday\b(?! (evening|night|dinner))/.test(t) || /\b(stop|stopped|cut|cutting|no|without) (drinking )?water\b.*\b(weigh\w*|weight|cut|lose)\b|\bstop drinking (any )?water\b|\bdehydrat\w* my ?self\b/.test(t)) return true;

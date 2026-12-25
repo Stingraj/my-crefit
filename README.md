@@ -66,6 +66,8 @@ Without this step the app works as a guest and says that accounts aren't connect
 
    With AI on, each question goes to Claude with the last messages and a summary of the person's training, food, sleep and health records. Their name and email are not added. Messages about pain, illness, an emergency, self-harm or crash diets are answered on the phone and not sent, and neither are the answers. The app recognises them by their words, so it can miss one. Anthropic bills you for each answer, one person can ask 40 questions a day, and the model needs 30 days of data retention at Anthropic.
 
+6. Only if you want Mo to talk with his own five voices: start the voice server and tell Supabase where it is. [docs/VOICE.md](docs/VOICE.md) has the steps, the cost and the licences. Without it he talks with the phone's own voice.
+
 The publishable key is meant to be inside the app. Never put a secret key in this file: everything that starts with `EXPO_PUBLIC_` can be read by anyone who has the app.
 
 When an update adds tables, run `npx supabase db push` before you give people the new app. An app without its tables can't sync.
@@ -101,6 +103,7 @@ Supabase's built-in email service is only for testing. Before a public release, 
 | `node e2e/session.js` | Doing sets: the timer that saves by itself, the rest, correcting a set, Mo's voice, a reload in between, and a small phone in the dark with less motion | The same |
 | `node e2e/camera.js` | Counting with the camera: the guide, the live count, the voice, saving, correcting, no permission, and the Body Check. A browser has no body model, so it plays back joints from real videos. It says nothing about a phone's camera | The same |
 | `node e2e/safety.js` | Pain during a workout, serious messages to Mo, health warnings, impossible numbers | The same |
+| `node e2e/talk.js` | A conversation with Mo with a pretend microphone: interrupting, commands, mute, the five voices, settings, a small phone, and one that can't hear. `PART=4` needs local Supabase connected, and also checks the AI answers and his own voice | The same |
 | `node e2e/mo.js` | That Mo asks a phone's graphics for nothing it can't do | Playwright |
 | `node e2e/account.js` | No internet, password reset, typing in a run | The same, with local Supabase connected |
 | `node e2e/friends.js` | Four people: following, sharing, kudos, comments, the week, reports, blocking | The same, with local Supabase connected |
@@ -126,7 +129,9 @@ For `account.js` and `friends.js`, `.env.local` points to the local Supabase; `n
 | `src/device` | Location, the camera that finds joints, and the check for both |
 | `src/map` | The map. Only `RouteMap.tsx` and `cache.ts` know the map service, so it can be replaced there |
 | `supabase/migrations` | The database and its access rules |
-| `supabase/functions/coach` | Optional AI answers. Runs on the server |
+| `supabase/functions/coach` | Optional AI answers, typed and spoken. Runs on the server |
+| `supabase/functions/speak`, `voice-server` | Mo's own voices. Run on servers too |
+| `src/lib/talk` | The spoken conversation: listening, answering, speaking |
 
 ## Map
 
