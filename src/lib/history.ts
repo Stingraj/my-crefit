@@ -32,10 +32,10 @@ export const readLibrary = shareRead(loadLibrary);
 const readRecords = shareRead(async (repo: Repo): Promise<Omit<History, 'today'> | null> => {
   const profile = await repo.profile();
   if (!profile) return null;
-  const [checks, sessions, sets, library, nights, meals, weights, water, running, challenges, kitchen] = await Promise.all([
-    repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(), repo.running(), repo.dayChallenges(), repo.kitchen(),
+  const [checks, sessions, sets, library, nights, meals, weights, water, running, challenges, official, kitchen, outings] = await Promise.all([
+    repo.bodyChecks(), repo.sessions(), repo.sets(), readLibrary(repo), repo.nights(), repo.meals(), repo.weights(), repo.waterDays(), repo.running(), repo.dayChallenges(), repo.officialRecords(), repo.kitchen(), repo.outings(),
   ]);
-  return { profile, checks, sessions, sets, library, nights, meals, weights, water, running, challenges, kitchen };
+  return { profile, checks, sessions, sets, library, nights, meals, weights, water, running, challenges, official, kitchen, outings };
 });
 
 /** Everything the coach and the progress screens calculate from. */
@@ -47,12 +47,16 @@ export function useHistory() {
   }, today);
 }
 
+const NONE: Record<string, string> = {};
+/** Small drawings of the routes that are saved on this phone. */
+export const useShapes = (): Record<string, string> => useRepo((repo) => repo.shapes()).data ?? NONE;
+
 const NOTHING: Running = { plans: [], goals: [], challenges: [], shoes: [] };
 
 /** One session with everything that was recorded, for training and for its review. */
 export function useSession(id: string) {
   return useRepo(async (repo) => {
-    const [session, records, outings] = await Promise.all([repo.session(id), readRecords(repo), repo.outings()]);
-    return { session, outings, sessions: records?.sessions ?? [], sets: records?.sets ?? [], library: records?.library ?? STANDARD, running: records?.running ?? NOTHING };
+    const [session, records] = await Promise.all([repo.session(id), readRecords(repo)]);
+    return { session, outings: records?.outings ?? [], checks: records?.checks ?? [], sessions: records?.sessions ?? [], sets: records?.sets ?? [], library: records?.library ?? STANDARD, running: records?.running ?? NOTHING };
   }, id);
 }

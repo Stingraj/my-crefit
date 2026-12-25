@@ -53,7 +53,8 @@ const LUNGE = { hip: [0, 0.42, 0.02], lean: 52, head: [-14, 0, 0], hands: [0.3, 
 const CROSSED = { hip: [0, 0.2, -0.06], feet: [-0.13, 0.02, 0.26], toes: 30, knees: 55 } as const;
 const FOURS = { hip: [0, 0.46, -0.24], lean: 82, head: [-4, 0, 0], hands: [0.22, 0.03, 0.18], feet: [0.14, 0.1, -0.62], toes: 95 } as const;
 
-export const MOVES = {
+/** Every move of its own. Combined moves are made from these, at the end of this file. */
+const SINGLE = {
   // Being himself
   idle: { keys: [{ ...down }, { ...down, hip: [0, 0.605, 0], head: [2, 0, 0], hands: [0.405, 0.6, 0.09] }], time: 2.8, turn: FRONT, best: 0 },
   wave: { keys: [{ ...down, head: [0, 0, 7], hands: two([0.74, 1.38, 0.14], [-0.4, 0.62, 0.08]) }, { ...down, head: [0, 0, 11], hands: two([0.62, 1.58, 0.14], [-0.4, 0.62, 0.08]) }], time: 0.62, turn: FRONT, best: 0 },
@@ -61,6 +62,15 @@ export const MOVES = {
   flex: { keys: [{ ...down, hands: [0.6, 1.2, 0.16] }, { ...down, hip: [0, 0.6, 0], head: [-4, 0, 4], hands: [0.55, 1.28, 0.18] }], time: 1.3, turn: FRONT, best: 1 },
   think: { keys: [{ ...down, head: [-4, -10, 8], hands: two([0.16, 1.06, 0.42], [-0.12, 0.72, 0.3]) }, { ...down, head: [-7, 8, 10], hands: two([0.16, 1.08, 0.42], [-0.12, 0.73, 0.3]) }], time: 3, turn: FRONT, best: 0 },
   point: { keys: [{ ...down, head: [4, 14, 4], hands: two([0.72, 1.02, 0.26], [-0.34, 0.66, 0.1]) }, { ...down, head: [2, 14, 6], hands: two([0.76, 1.05, 0.28], [-0.34, 0.66, 0.1]) }], time: 1.2, turn: FRONT, best: 1 },
+  // Talking with you: his hands explain, one after the other.
+  chat: { keys: [
+    { ...down, hip: [0, 0.615, 0], head: [2, 4, 3], hands: two([0.46, 0.98, 0.32], [-0.36, 0.72, 0.18]) }, { ...down, head: [-3, 6, 5], hands: two([0.56, 1.08, 0.3], [-0.36, 0.7, 0.18]) },
+    { ...down, hip: [0, 0.61, 0], head: [2, -4, -3], hands: two([0.38, 0.74, 0.2], [-0.44, 0.96, 0.32]) }, { ...down, head: [-2, -7, -4], hands: two([0.36, 0.7, 0.18], [-0.56, 1.1, 0.3]) },
+  ], time: 5.2, turn: FRONT, best: 1 },
+  // All ears: he leans in, with a hand behind one of them.
+  listen: { keys: [
+    { ...down, lean: 7, head: [0, -4, -11], hands: two([0.53, 1.56, 0.12], [-0.36, 0.66, 0.12]) }, { ...down, hip: [0, 0.608, 0], lean: 9, head: [3, -2, -13], hands: two([0.54, 1.55, 0.14], [-0.36, 0.65, 0.12]) },
+  ], time: 3.4, turn: FRONT, best: 0 },
   sleep: { keys: [{ hip: [0, 0.24, 0], lean: 12, head: [20, 0, 12], hands: [0.26, 0.4, 0.3], feet: [0.24, 0.02, 0.46], toes: -40 }, { hip: [0, 0.24, 0], lean: 15, head: [24, 0, 13], hands: [0.26, 0.41, 0.31], feet: [0.24, 0.02, 0.46], toes: -40 }], time: 4, turn: 18, best: 0 },
   sit: { keys: [{ hip: [0, 0.24, 0], lean: 2, hands: [0.3, 0.34, 0.24], feet: [0.24, 0.02, 0.46], toes: -40 }, { hip: [0, 0.24, 0], lean: 4, head: [2, 0, 3], hands: [0.3, 0.33, 0.25], feet: [0.24, 0.02, 0.46], toes: -40 }], time: 3, turn: 18, best: 0 },
   eat: { keys: [{ ...down, head: [6, 0, 0], hands: [0.15, 0.94, 0.4] }, { ...down, head: [0, 0, 4], hands: [0.13, 1.1, 0.42] }], time: 0.9, turn: FRONT, best: 0 },
@@ -179,9 +189,9 @@ export const MOVES = {
   juggle: { keys: [{ ...down, head: [-6, 0, 0], hands: two([0.32, 0.92, 0.36], [-0.32, 0.78, 0.36]) }, { ...down, head: [-6, 0, 0], hands: two([0.32, 0.78, 0.36], [-0.32, 0.92, 0.36]) }], time: 0.9, turn: 0, props: ['balls'], best: 0 },
 } satisfies Record<string, Move>;
 
-export type MoveName = keyof typeof MOVES;
+export type MoveName = keyof typeof SINGLE | 'skateJuggle' | 'runJuggle' | 'balanceJuggle' | 'wallJuggle' | 'wallPunch' | 'kneesPunch' | 'squatPress' | 'lungeCurl' | 'balancePress' | 'balanceStaff' | 'warriorSword';
 
-const CALM: readonly MoveName[] = ['prayer', 'sunSalutation', 'chairPose', 'tree', 'warriorOne', 'warriorTwo', 'triangle', 'butterfly', 'easySeat', 'nostrils', 'seatedTwist', 'boat', 'legsUp', 'corpse'];
+const CALM: readonly MoveName[] = ['chat', 'listen', 'prayer', 'sunSalutation', 'chairPose', 'tree', 'warriorOne', 'warriorTwo', 'triangle', 'butterfly', 'easySeat', 'nostrils', 'seatedTwist', 'boat', 'legsUp', 'corpse'];
 /** Mo works with a determined face, and does yoga with a relaxed one. */
 export const moodOf = (move: MoveName) => (CALM.includes(move) ? 'happy' : 'focus');
 
@@ -217,3 +227,40 @@ export function poseAt(move: Move, t: number, out: number[] = []): number[] {
   for (let n = 0; n < POSE_SIZE; n++) out[n] = a[n]! + (b[n]! - a[n]!) * k;
   return out;
 }
+
+/**
+ * Two moves at once: the legs and the body of one, the arms and what they hold of the other.
+ * `legRounds` and `armRounds` say how often each repeats in one loop of `time` seconds.
+ */
+function mix(legs: Move, arms: Move, { time, steps, legRounds = 1, armRounds = 1, turn = legs.turn }: { time: number; steps: number; legRounds?: number; armRounds?: number; turn?: number }): Move {
+  const BACK = 0.55; // From hip to shoulders.
+  const keys = Array.from({ length: steps }, (_, i): Key => {
+    const l = poseAt(legs, (i / steps) * legRounds), a = poseAt(arms, (i / steps) * armRounds);
+    const lean = (l[3]! - a[3]!) * (Math.PI / 180), yaw = (l[5]! - a[5]!) * (Math.PI / 180);
+    // The hands go where the shoulders went, so the arms keep their shape on another body.
+    const hand = (at: number): V3 => {
+      const x = a[at]! - a[0]!, z = a[at + 2]! - a[2]!;
+      return [l[0]! + x * Math.cos(yaw) + z * Math.sin(yaw), a[at + 1]! + l[1]! - a[1]! - BACK * (1 - Math.cos(lean)), l[2]! + z * Math.cos(yaw) - x * Math.sin(yaw) + BACK * Math.sin(lean)];
+    };
+    return {
+      hip: [l[0]!, l[1]!, l[2]!], lean: l[3]!, roll: l[4]!, yaw: l[5]!, head: [a[6]!, l[7]!, l[8]!], hands: two(hand(9), hand(12)),
+      feet: two([l[15]!, l[16]!, l[17]!], [l[18]!, l[19]!, l[20]!]), toes: [l[21]!, l[22]!], knees: [l[23]!, l[24]!],
+    };
+  });
+  return { keys, time, turn, best: 0, props: [...(legs.props ?? []), ...(arms.props ?? [])], ...(legs.flow && { flow: true }), ...(arms.spin && { spin: true }) };
+}
+
+export const MOVES: Record<MoveName, Move> = {
+  ...SINGLE,
+  skateJuggle: mix(SINGLE.skate, SINGLE.juggle, { time: 1.8, steps: 4, armRounds: 2 }),
+  runJuggle: mix(SINGLE.run, SINGLE.juggle, { time: 0.9, steps: 4, turn: 34 }),
+  balanceJuggle: mix(SINGLE.balance, SINGLE.juggle, { time: 1.8, steps: 4, armRounds: 2, turn: 0 }),
+  wallJuggle: mix(SINGLE.wallSit, SINGLE.juggle, { time: 1.8, steps: 4, armRounds: 2, turn: 34 }),
+  wallPunch: mix(SINGLE.wallSit, SINGLE.punch, { time: 1.6, steps: 4, armRounds: 2, turn: 44 }),
+  kneesPunch: mix(SINGLE.highKnees, SINGLE.punch, { time: 0.8, steps: 2 }),
+  squatPress: { ...mix(SINGLE.squat, SINGLE.press, { time: 2.4, steps: 2, turn: 34 }), best: 1 },
+  lungeCurl: { ...mix(SINGLE.splitSquat, SINGLE.curl, { time: 2.4, steps: 2 }), best: 1 },
+  balancePress: { ...mix(SINGLE.balance, SINGLE.press, { time: 2.4, steps: 2 }), best: 1 },
+  balanceStaff: mix(SINGLE.balance, SINGLE.staff, { time: 1.6, steps: 2 }),
+  warriorSword: mix(SINGLE.warriorTwo, SINGLE.spin, { time: 3, steps: 2 }),
+};

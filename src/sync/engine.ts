@@ -55,7 +55,7 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
           if (!mine || time(row.updated_at) > time(mine.updated_at)) {
             await upsertRow(tx, table, toLocal(table, row, columns));
             pulled++;
-          }
+          } else if (table === 'exercises') await fillParts(tx, row);
         }
       });
       const last = rows.at(-1);
@@ -78,6 +78,11 @@ export async function syncOnce(db: Db, remote: Remote, cursors: Cursors): Promis
     }
   }
   return { cursors: next, pulled, pushed };
+}
+
+/** A phone that got a combo before it knew about parts takes them from the server, whichever of the two rows is newer. */
+async function fillParts(tx: Db, row: Record<string, unknown> & { id: string }) {
+  if (Array.isArray(row.parts) && row.parts.length) await tx.run("UPDATE exercises SET parts = ?, style = ? WHERE id = ? AND parts = '[]'", [JSON.stringify(row.parts), String(row.style ?? 'row'), row.id]);
 }
 
 /**

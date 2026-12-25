@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# voice server: the model is downloaded, not kept here
+/voice-server/model/
+__pycache__/

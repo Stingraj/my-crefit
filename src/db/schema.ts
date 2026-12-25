@@ -67,6 +67,18 @@ export const RUNNING = `
   CREATE TABLE run_challenges (${synced}, month TEXT NOT NULL, kind TEXT NOT NULL, target INTEGER NOT NULL);
   `;
 
+/**
+ * Exercises made of other exercises, and the national and world records a user typed in.
+ * The older app saved combos from another phone without their parts, so the next sync looks at everything once more.
+ */
+export const COMBOS = `
+  DELETE FROM settings WHERE key = 'cursors';
+  ALTER TABLE exercises ADD COLUMN parts TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE exercises ADD COLUMN style TEXT;
+  CREATE TABLE official_records (${synced}, title TEXT NOT NULL, scope TEXT NOT NULL, organisation TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, step_id TEXT,
+    unit TEXT NOT NULL, value REAL NOT NULL, lower_wins INTEGER NOT NULL DEFAULT 0, beat REAL, day TEXT, note TEXT NOT NULL DEFAULT '', ready TEXT NOT NULL DEFAULT '[]');
+  `;
+
 /** Friends. */
 export const ACTIVITY_SHARES = `
   -- Sessions the user chose to share, with the copy that followers see. The id is the session's id.
@@ -164,6 +176,9 @@ const MIGRATIONS: Migration[] = [
   LATEST,
   LATEST,
   { ...LATEST, day_challenges: CHALLENGES },
+  // Some test apps had the record book before the challenges.
+  { ...LATEST, day_challenges: CHALLENGES, official_records: COMBOS },
+  { 'training_sets.camera_count': 'ALTER TABLE training_sets ADD COLUMN camera_count INTEGER;' },
 ];
 
 /** Tables that sync, parents before children. */
@@ -180,7 +195,7 @@ export const SYNCED = {
   meal_logs: { json: [], bool: [] },
   weight_logs: { json: [], bool: [] },
   chat_messages: { json: ['card'], bool: [] },
-  exercises: { json: ['rule', 'loads'], bool: ['is_skill', 'per_side', 'weighted'] },
+  exercises: { json: ['rule', 'loads', 'parts'], bool: ['is_skill', 'per_side', 'weighted'] },
   skill_goals: { json: ['rule'], bool: [] },
   workouts: { json: ['plan'], bool: [] },
   notes: { json: [], bool: [] },
@@ -190,6 +205,7 @@ export const SYNCED = {
   outings: { json: ['splits', 'efforts'], bool: [] },
   day_challenges: { json: ['tasks'], bool: [] },
   challenge_ticks: { json: [], bool: [] },
+  official_records: { json: ['ready'], bool: ['lower_wins'] },
   own_foods: { json: ['slots', 'recipe'], bool: [] },
   food_prices: { json: [], bool: [] },
   planned_meals: { json: [], bool: [] },

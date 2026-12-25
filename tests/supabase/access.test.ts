@@ -23,7 +23,7 @@ async function trainedPhone(client: SupabaseClient) {
   const challenge = await phone.repo.startDayChallenge({ title: '30 days', days: 30, rule: 'carry', tasks: [{ id: 'read', kind: 'hand', amount: 1, title: 'Read 10 pages' }], started_on: '2026-03-04' });
   await phone.repo.tickTask(challenge, '2026-03-04', 'read', true);
   const session = await phone.repo.startSession('Push', [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }]);
-  await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12 });
+  await phone.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12, camera_count: 11 });
   await phone.repo.finishSession(session, 'right');
   await phone.repo.addWater(250);
   await phone.repo.saveNight({ day: '2026-03-04', bed_time: '23:00', wake_time: '06:30', quality: 3 });
@@ -31,6 +31,8 @@ async function trainedPhone(client: SupabaseClient) {
   await phone.repo.saveWeight(69.5);
   await phone.repo.addChat({ role: 'coach', body: 'Hello', card: { kind: 'sleep' }, source: 'rules' });
   const trick = await phone.repo.saveExercise(null, { title: 'Varial kickflip', category: 'skating', measure: 'attempts', level: 3, rule: { sets: 1, tries: 10, amount: 4, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: ['ankle'], how: '' });
+  await phone.repo.saveExercise(null, { title: 'Skate, then squat', category: 'combos', measure: 'attempts', level: 1, rule: { sets: 1, tries: 5, amount: 3, days: 3 }, is_skill: true, per_side: false, weighted: false, loads: [], how: '', parts: ['sk8-cruise', 'legs-1'], style: 'row' });
+  await phone.repo.saveOfficialRecord(null, { title: 'Longest skate while juggling', scope: 'national', organisation: 'Example Book', status: 'goal', step_id: 'combo-skate-juggle', unit: 'seconds', value: 120.5, lower_wins: false, beat: null, day: '2026-04-01', note: '', ready: ['video'] });
   await phone.repo.saveSkillGoal('skateboard-1', { sets: 1, tries: 5, amount: 4, days: 2, mastered: 5 });
   await phone.repo.saveWorkout(null, { title: 'Morning', plan: [{ step_id: 'push-2', sets: 3, amount: 12, rest: 90 }] });
   await phone.repo.saveNote(null, trick, 'Scoop harder');
@@ -63,6 +65,8 @@ describe('server access', () => {
     expect(await fresh.repo.profile()).toMatchObject({ name: 'Asha', equipment: ['bar'], medical_flag: false, mo_wears: ['cap'] });
     expect(await fresh.repo.bodyChecks()).toEqual(await repo.bodyChecks());
     expect(await fresh.repo.session(session)).toEqual(await repo.session(session));
+    expect((await fresh.repo.ownExercises()).find((e) => e.category === 'combos')).toMatchObject({ parts: ['sk8-cruise', 'legs-1'], style: 'row' });
+    expect(await fresh.repo.officialRecords()).toMatchObject([{ value: 120.5, day: '2026-04-01', ready: ['video'], lower_wins: false }]);
     expect(await fresh.repo.sets()).toMatchObject([{ step_id: 'push-2', reps: 12, day: '2026-03-04' }, { step_id: 'run-easy', seconds: 400 }, { step_id: 'walk-easy' }, { step_id: 'ride-easy' }]);
     expect(await fresh.repo.outings()).toEqual(await repo.outings());
     expect(await fresh.repo.shapes()).toEqual({}); // Routes stay on the first phone.

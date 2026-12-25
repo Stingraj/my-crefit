@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { WearId } from '@/content/wardrobe';
+import type { MouthShape } from '@/domain/mouth';
 
 import { MOVES, poseAt, posesOf, type Move, type MoveName, type Prop } from './moves';
 import { BODY, frameOf, newJoints, solve, type Frame, type Limb } from './rig';
@@ -122,8 +123,9 @@ function propParts(prop: Prop): THREE.BufferGeometry | null {
 }
 /** Boxes, walls and mats stand somewhere else for each move. */
 const BLOCKS = { box: FUR.wood, wall: FUR.wall, mat: FUR.mat } as const;
+const SEAT_WALL = { size: [1.2, 1.9, 0.06], at: [0, 0.95, -0.46] } as const;
 const PLACES: Partial<Record<MoveName, { size: V3; at: V3 }>> = {
-  wallSit: { size: [1.2, 1.9, 0.06], at: [0, 0.95, -0.46] }, wallHandstand: { size: [1.2, 2.15, 0.06], at: [0, 1.07, 0.42] }, sidePlank: { size: [1.9, 0.03, 0.9], at: [0, -0.016, 0] },
+  wallSit: SEAT_WALL, wallJuggle: SEAT_WALL, wallPunch: SEAT_WALL, wallHandstand: { size: [1.2, 2.15, 0.06], at: [0, 1.07, 0.42] }, sidePlank: { size: [1.9, 0.03, 0.9], at: [0, -0.016, 0] },
   inclinePushup: { size: [0.9, 0.4, 0.36], at: [0, 0.2, 0.54] }, dip: { size: [0.9, 0.4, 0.4], at: [0, 0.2, -0.22] }, stepUp: { size: [0.8, 0.24, 0.5], at: [0, 0.12, 0.34] },
   bench: { size: [0.44, 0.28, 1.06], at: [0, 0.14, -0.2] }, legsUp: { size: [1.2, 1.3, 0.06], at: [0, 0.65, 0.44] },
 };
@@ -154,6 +156,9 @@ class Face {
   private now = { ...FACES.happy };
   mood: Mood = 'happy';
   talking = false;
+  /** The shape of the sound he is saying right now, when it is known. */
+  mouth: MouthShape | null = null;
+  private shown = { open: 0, wide: 1 };
 
   constructor(material: THREE.Material) {
     const arc = (r: number, thick: number, angle: number, color: string) => {
@@ -228,12 +233,20 @@ class Face {
       eye.brow.rotation.z = eye.side * -this.now.brow;
     }
     const talk = this.talking && !still ? 0.25 + 0.75 * Math.abs(Math.sin(time * 11) * Math.sin(time * 6.1 + 1)) : 0;
-    const mouth = Math.max(this.now.mouth, talk);
-    this.open.visible = mouth > 0.08;
-    this.open.scale.set(0.75 + 0.25 * mouth, Math.max(0.05, mouth), 1);
+    // While the sound is known it alone moves the mouth, so the lips really close on an "m".
+    const said = still ? null : this.mouth;
+    const mouth = said ? said.open : Math.max(this.now.mouth, talk), wide = said ? said.wide : 1;
+    const quick = still ? 1 : 1 - Math.exp(-dt * (said || this.shown.open !== mouth ? 38 : 14));
+    this.shown.open += (mouth - this.shown.open) * quick; this.shown.wide += (wide - this.shown.wide) * quick;
+    const { open: gape, wide: width } = this.shown;
+    this.open.visible = gape > 0.08;
+    this.open.scale.set((0.75 + 0.25 * gape) * width, Math.max(0.05, gape), 1);
     this.smile.visible = true;
-    this.smile.rotation.x = want.curve < 0 && !this.open.visible ? Math.PI : 0;
-    this.smile.position.y = want.curve < 0 && !this.open.visible ? -0.165 : -0.137;
+    const down = want.curve < 0 && !this.open.visible;
+    this.smile.rotation.x = down ? Math.PI : 0;
+    this.smile.position.y = down ? -0.165 : -0.137;
+    // Round lips pull the corners of the mouth in, and a wide "ee" pulls them out.
+    this.smile.scale.x = said ? 0.9 + 0.1 * width : 1;
   }
 }
 
@@ -282,8 +295,12 @@ export class Stage {
   private aspect = 1;
   private mood: Mood = 'happy';
   private watched = -9;
+  private attentive = false;
+  private readMouth: (() => MouthShape | null) | null = null;
   /** Shows his head and shoulders only. */
   bust = false;
+  /** Close enough to see his mouth, with room for his hands. */
+  near = false;
   /** Shows one unmoving pose, for "reduce motion" and pictures. */
   still = false;
   /** Set by whoever draws him. Without motion, he is only drawn again when something changed. */
@@ -337,7 +354,11 @@ export class Stage {
 
   setMood(mood: Mood) { this.mood = mood; this.changed(); }
   setTalking(talking: boolean) { this.face.talking = talking; }
-  setView(bust: boolean, still: boolean) { this.bust = bust; this.still = still; this.changed(); }
+  /** Where to read the shape of the sound he is saying. It gives null when he is silent, or when nobody knows the sounds. */
+  setMouth(read: (() => MouthShape | null) | null) { this.readMouth = read; }
+  /** Looks at you the whole time, as someone who listens. */
+  lookAtYou(on: boolean) { this.attentive = on; }
+  setView(bust: boolean, still: boolean, near = false) { this.bust = bust; this.still = still; this.near = near; this.changed(); }
 
   /** Dresses him. Ids this version doesn't know are left out. */
   setWears(ids: readonly string[]) {
@@ -441,7 +462,7 @@ export class Stage {
 
     // Looking around: the eyes go first and the head follows.
     const ease = still ? 1 : 1 - Math.exp(-dt * 7);
-    if (!still && time - this.watched > 1.8) this.glance(name);
+    if (!still && time - this.watched > 1.8) { if (this.attentive) this.lookAt.set(0, 0); else this.glance(name); }
     this.look.lerp(this.lookAt, ease);
     this.torso.position.copy(j.hip).lerp(j.chest, 0.52);
     this.torso.quaternion.copy(j.torsoTurn);
@@ -449,6 +470,7 @@ export class Stage {
     const free = Math.abs(this.pose[3]!) < 40 ? 1 : 0.3;
     this.headGroup.quaternion.setFromEuler(new THREE.Euler(-this.look.y * 0.22 * free, this.look.x * 0.42 * free, 0, 'YXZ')).multiply(j.headTurn);
     this.face.mood = name === 'sleep' || name === 'corpse' ? 'asleep' : this.act && !still ? 'joy' : this.mood;
+    this.face.mouth = this.readMouth?.() ?? null;
     this.face.update(dt, time, this.look, still);
 
     this.limb(this.hoses.armL, j.armL); this.limb(this.hoses.armR, j.armR);
@@ -489,7 +511,7 @@ export class Stage {
     this.shadow.scale.set(0.52 - high * 0.16, 0.44 + long * 0.75 - high * 0.16, 1);
     this.shadow.visible = !move.props?.includes('bar');
 
-    this.aim(still ? 1 : 1 - Math.exp(-dt * 6), this.bust ? BUST : roomFor(move, this.act ? MOVES[this.name] : null));
+    this.aim(still ? 1 : 1 - Math.exp(-dt * 6), this.bust ? BUST : this.near ? (move === MOVES.cheer ? NEAR_HIGH : NEAR) : roomFor(move, this.act ? MOVES[this.name] : null));
   }
 
   /** Left alone he looks around, but mostly at you. While training he keeps his eyes ahead. */
@@ -549,7 +571,8 @@ export class Stage {
     if (balls?.visible) balls.children.forEach((one, i) => {
       // Each ball flies from hand to hand, one third of a round after the last.
       const t = (this.still ? 0.08 : time / 1.35) + i / 3, half = (t % 1) * 2, side = half < 1 ? 1 : -1, fly = half % 1;
-      one.position.set(side * (0.32 - 0.64 * fly), 0.95 + 0.75 * 4 * fly * (1 - fly), 0.46);
+      const [from, to] = side > 0 ? [l, r] : [r, l];
+      one.position.set(from.x + (to.x - from.x) * fly, (l.y + r.y) / 2 + 0.1 + 0.75 * 4 * fly * (1 - fly), from.z + (to.z - from.z) * fly + 0.1);
     });
   }
 
@@ -575,6 +598,9 @@ const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), Q = new THREE.Qu
 const P = [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), T = [0, 1, 2, 3, 4].map(() => new THREE.Vector3()), R = [0, 1, 2, 3].map(() => new THREE.Vector3());
 
 const BUST: Frame = { x: 0, y: 1.36, width: 1.35, height: 1.12 };
+const NEAR: Frame = { x: 0, y: 1.17, width: 1.5, height: 1.62 };
+/** Paws in the air need more room. */
+const NEAR_HIGH: Frame = { x: 0, y: 1.2, width: 1.8, height: 1.95 };
 const FRAMES = new Map<Move, Frame>();
 /** While he jumps for joy the camera stays far enough away for both moves. */
 function roomFor(move: Move, base: Move | null): Frame {

@@ -47,6 +47,7 @@ async function run(walk) {
   try { await walk(browser); } catch (e) { problems.push(e.message.slice(0, 600)); }
   if (problems.length) for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await page.screenshot({ path: `${OUT}/stopped-${i}.png` }).catch(() => {});
   await browser.close();
+  if (!checks && !problems.length) problems.push('Nothing was checked. Look at PART and ONLY.');
   const unique = [...new Set(problems)];
   console.log(unique.length ? `\n${unique.length} problems:\n${unique.join('\n')}` : `\nAll ${checks} checks passed.`);
   process.exit(unique.length ? 1 : 0);
@@ -82,6 +83,14 @@ async function phone(browser, { celebrate = 'close', ...options } = {}) {
       } catch { return false; }
     },
     tab: (name) => seen(page.getByRole('tab', { name })).click(),
+    /** Train opens on Combos. */
+    workouts: async () => {
+      const train = seen(page.getByRole('tab', { name: 'Train' })), list = seen(page.getByRole('radio', { name: 'Workouts', exact: true }));
+      await train.click();
+      // A celebration can open at the same moment and take that tap. Like a person, close it and tap again.
+      if (!await list.waitFor({ timeout: 4000 }).then(() => true, () => false)) await train.click();
+      await list.click();
+    },
   };
 }
 

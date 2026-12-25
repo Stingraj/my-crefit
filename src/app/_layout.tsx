@@ -82,8 +82,13 @@ function Screens() {
           <Stack.Screen name="exercise/goal" options={{ gestureEnabled: false }} />
           <Stack.Screen name="workout/[id]" />
           <Stack.Screen name="workout/edit" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="combos/edit" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="records/index" />
+          <Stack.Screen name="records/[id]" />
+          <Stack.Screen name="records/edit" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="body" />
           <Stack.Screen name="track" />
-          <Stack.Screen name="outings/[kind]" />
+          <Stack.Screen name="history" />
           <Stack.Screen name="log" options={{ gestureEnabled: false }} />
           <Stack.Screen name="video/[id]" />
           <Stack.Screen name="running/index" />
@@ -103,6 +108,9 @@ function Screens() {
           <Stack.Screen name="food/plan" />
           <Stack.Screen name="food/list" />
           <Stack.Screen name="why" />
+          <Stack.Screen name="talk/index" options={{ animation: 'fade_from_bottom' }} />
+          <Stack.Screen name="talk/voices" />
+          <Stack.Screen name="talk/settings" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
           <Stack.Screen name="profile/location" />

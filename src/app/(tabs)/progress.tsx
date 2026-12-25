@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Activities } from '@/components/Activities';
 import { Chart } from '@/components/Chart';
 import { Thumb } from '@/components/Hero';
 import { LevelLines } from '@/components/LevelLines';
@@ -11,16 +12,19 @@ import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Badge, Button, Card, Chip, Chips, Icon, IconButton, Row, Screen, Section, Segments, Text } from '@/design/ui';
 import { achievements, earnedOnly, nextUp, soFar } from '@/domain/achievements';
+import { activities } from '@/domain/activities';
 import { currentLevels, latestResults, weakLinks } from '@/domain/bodyCheck';
 import { averageTarget, series, type Metric } from '@/domain/charts';
 import { dayLabel, weekStreak } from '@/domain/dates';
 import { bestOf, formatBest, formatPace, stageOf } from '@/domain/evidence';
-import { improvements, rangeOf, sameStretchBefore, totals, type Period, type Totals } from '@/domain/stats';
+import { heldText } from '@/domain/officialRecords';
+import { improvements, rangeOf, stretchBefore, totals, type Period, type Totals } from '@/domain/stats';
 import { allProgress, sessionMinutes, trainedDays, type History } from '@/domain/today';
 import { useHistory } from '@/lib/history';
 import { MoPicture } from '@/mo/Mo';
 
 const PAGE = 5;
+const LATEST = 3;
 const PERIODS: { value: Period; label: string }[] = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: 'year', label: 'Year' }];
 const METRICS: { value: Metric; label: string; unit: string }[] = [
   { value: 'training', label: 'Training', unit: 'min' }, { value: 'sleep', label: 'Sleep', unit: 'hours' }, { value: 'energy', label: 'Energy eaten', unit: 'kcal' },
@@ -36,7 +40,6 @@ export default function Progress() {
   const asked = useLocalSearchParams<{ metric?: string }>().metric;
   const metric = METRICS.find((m) => m.value === asked)?.value ?? 'training';
   const setMetric = (next: Metric) => router.setParams({ metric: next });
-  const [shown, setShown] = useState(PAGE);
   const [bests, setBests] = useState(PAGE);
   if (!history) return <Waiting error={error} retry={retry} />;
   const { sessions, sets, checks, profile, today, library } = history;
@@ -78,6 +81,10 @@ export default function Progress() {
         <Facts items={[{ label: 'Sessions', value: String(sessions.length) }, { label: 'Training', value: minutes < 60 ? String(minutes) : (minutes / 60).toFixed(1), unit: minutes < 60 ? 'min' : 'hours' }, { label: 'Streak', value: String(streak), unit: streak === 1 ? 'week' : 'weeks' }]} />
       </Section>
 
+      <Card style={{ marginTop: space.l, paddingVertical: space.xs }}>
+        <Row title="Your whole body" detail="What grows, what you keep and what’s fading" onPress={() => router.push('/body')} />
+        <Row title="Record book" detail={heldText(history.official) ?? 'National and world records, yours and the next ones'} last onPress={() => router.push('/records')} />
+      </Card>
       <Section title="Achievements" card>
         <Row title={`${earned.length} of ${all.length} earned`} detail={next ? `Next: ${next.title}, ${soFar(next)}` : earned.length === all.length ? 'All of them. Wow.' : 'The first one comes with your first training day'} left={<Badge icon="medal" topic="train" />} onPress={() => router.push('/achievements')} />
         <Row title="Challenges" detail="A few small things every day" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} />
@@ -114,12 +121,13 @@ export default function Progress() {
         <Row title="Sleep" value={history.nights[0] ? dayLabel(history.nights[0].day, today) : 'Not logged'} last onPress={() => router.push('/sleep')} />
       </Section>
 
-      <Section title="Sessions" card={sessions.length > 0}>
-        {sessions.length ? sessions.slice(0, shown).map((s, i, list) => {
-          const count = sets.filter((x) => x.session_id === s.id).length;
-          return <Row key={s.id} title={s.title} detail={dayLabel(s.day, today)} value={`${count} ${count === 1 ? 'set' : 'sets'}`} last={i === list.length - 1} onPress={() => router.push(`/session/${s.id}`)} />;
-        }) : <Text tone="soft">Your first session appears here. You can also type in one you already did.</Text>}
-        {sessions.length > shown ? <Button kind="text" title="Show older sessions" onPress={() => setShown(shown + 10)} /> : null}
+      <Section title="Latest sessions" card={sessions.length > 0}>
+        {sessions.length ? (
+          <>
+            <Activities list={activities(history, 'all', '0000-01-01', '9999-12-31').slice(0, LATEST)} history={history} />
+            <Button kind="text" title="See your whole history" onPress={() => router.push('/history')} />
+          </>
+        ) : <Text tone="soft">Your first session appears here. You can also type in one you already did.</Text>}
       </Section>
       <Button kind="quiet" icon="plus" style={{ marginTop: space.l }} title="Log a past workout" onPress={() => router.push('/log')} />
     </Screen>
@@ -135,7 +143,7 @@ function Compared({ history, period, back }: { history: History; period: Period;
   const { today } = history;
   const range = rangeOf(period, today, back);
   // A period that is still running is compared with the same number of days, a finished one with a whole one.
-  const earlier = back ? rangeOf(period, today, back + 1) : sameStretchBefore(period, today);
+  const earlier = stretchBefore(period, today, back);
   const now = totals(history, range.from, range.to);
   const then = totals(history, earlier.from, earlier.to);
   const better = back ? [] : improvements(history, range.from).slice(0, 3);

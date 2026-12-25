@@ -12,8 +12,9 @@ import { space } from '@/design/tokens';
 import { Button, Card, Field, goBack, IconButton, Screen, Section, Stepper, Text } from '@/design/ui';
 import { addDays, dayLabel } from '@/domain/dates';
 import { EMPTY_SET, oddRun } from '@/domain/evidence';
-import { sessionMinutes } from '@/domain/today';
-import { confirm } from '@/lib/confirm';
+import { longestRun, outdoorKind } from '@/domain/outings';
+import { followTime, sessionMinutes } from '@/domain/today';
+import { isRunRight } from '@/lib/confirm';
 import { readLibrary, useToday } from '@/lib/history';
 import { useLeaveForm } from '@/lib/leave';
 import { refreshShare } from '@/lib/share';
@@ -22,7 +23,10 @@ import { refreshShare } from '@/lib/share';
 export default function LogScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const today = useToday();
-  const { data, error, retry } = useRepo(async (repo) => ({ session: id ? await repo.session(id) : null, sets: id ? await repo.sets(id) : [], library: await readLibrary(repo) }), id ?? 'new');
+  const { data, error, retry } = useRepo(async (repo) => {
+    const [session, all, library] = await Promise.all([id ? repo.session(id) : null, repo.sets(), readLibrary(repo)]);
+    return { session, sets: all.filter((s) => s.session_id === id), library, longest: longestRun(all.filter((s) => s.session_id !== id), library) };
+  }, id ?? 'new');
   if (!data) return <Waiting error={error} retry={retry} />;
   if (id && !data.session) return <Screen onBack={goBack} title="Not found"><Text>This session was deleted.</Text></Screen>;
   return <Editor {...data} today={today} />;
@@ -32,7 +36,7 @@ type DraftSet = SetValues & { key: string; id?: string };
 type Group = { exercise: Exercise; sets: DraftSet[] };
 let made = 0;
 const newKey = () => `new-${++made}`;
-const values = ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds }: SetValues): SetValues => ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds });
+const values = ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds, camera_count }: SetValues): SetValues => ({ reps, seconds, metres, attempts, successes, weight_kg, rest_seconds, camera_count });
 
 const firstSet = (e: Exercise): DraftSet => ({
   ...EMPTY_SET, key: newKey(),
@@ -40,14 +44,19 @@ const firstSet = (e: Exercise): DraftSet => ({
 });
 const isEmpty = (e: Exercise, set: SetValues) => (e.measure === 'reps' ? !set.reps : e.measure === 'hold' ? !set.seconds : e.measure === 'distance' ? !set.metres : !set.attempts);
 
-function Editor({ session, sets, library, today }: { session: Session | null; sets: TrainingSet[]; library: Library; today: string }) {
+/** `longest` is the longest run in all other sessions. */
+function Editor({ session, sets, library, longest, today }: { session: Session | null; sets: TrainingSet[]; library: Library; longest: number; today: string }) {
   const [title, setTitle] = useState(session?.title ?? '');
   const [day, setDay] = useState(session?.day ?? addDays(today, -1));
-  const [minutes, setMinutes] = useState(session ? sessionMinutes(session, sets) : 30);
+  // Null while the length follows the times of the sets.
+  const [typed, setTyped] = useState<number | null>(null);
   const [groups, setGroups] = useState<Group[]>(() => [...new Set(sets.map((s) => s.step_id))].flatMap((stepId) => {
     const exercise = library.find(stepId);
     return exercise ? [{ exercise, sets: sets.filter((s) => s.step_id === stepId).map((s) => ({ ...values(s), key: s.id, id: s.id })) }] : [];
   }));
+  // Sets of exercises this phone doesn't know yet are kept as they are.
+  const unknown = sets.filter((s) => !library.find(s.step_id)).map((s) => ({ ...values(s), id: s.id, step_id: s.step_id }));
+  const minutes = typed ?? followTime(session && { minutes: sessionMinutes(session, sets), sets }, [...groups.flatMap((g) => g.sets), ...unknown], groups.every((g) => !!outdoorKind(g.exercise)));
   const [picking, setPicking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -61,13 +70,12 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
     for (const g of groups) {
       const empty = g.sets.findIndex((s) => isEmpty(g.exercise, s));
       if (empty >= 0) { setMessage(`${name(g, empty)} of ${g.exercise.title.toLowerCase()} is empty. Fill it in or remove it.`); return; }
-      const odd = g.sets.map((s) => oddRun(g.exercise, s)).find(Boolean);
-      if (odd && !await confirm('Is this right?', `${odd} It would count for your records and your plan.`, 'Save it')) return;
+      // Only what was typed or changed just now. A run from GPS needs no question.
+      const changed = g.sets.filter((s) => { const old = sets.find((x) => x.id === s.id); return !old || old.metres !== s.metres || old.seconds !== s.seconds; });
+      if (!await isRunRight(changed.map((s) => oddRun(g.exercise, s, longest)).find(Boolean))) return;
     }
     setSaving(true);
     try {
-      // Sets of exercises this phone doesn't know yet are kept as they are.
-      const unknown = sets.filter((s) => !library.find(s.step_id)).map((s) => ({ ...values(s), id: s.id, step_id: s.step_id }));
       const repo = await getRepo();
       const saved = await repo.saveSession(session?.id ?? null, {
         title: title.trim() || groups.slice(0, 2).map((g) => g.exercise.title).join(' and '), day, minutes: Math.max(1, Math.round(minutes)),
@@ -113,7 +121,7 @@ function Editor({ session, sets, library, today }: { session: Session | null; se
       <Button kind="quiet" icon="plus" style={{ marginTop: space.xl }} title="Add an exercise" onPress={() => setPicking(true)} />
 
       <Section title="How long did it take?">
-        <Stepper label="minutes" unit="minutes" value={minutes} step={5} min={1} max={1440} onChange={setMinutes} />
+        <Stepper label="minutes" unit="minutes" value={minutes} step={5} min={1} max={1440} onChange={setTyped} />
       </Section>
       <View style={{ marginTop: space.xl }}><Field label="Name" value={title} onChangeText={setTitle} maxLength={60} placeholder={groups.slice(0, 2).map((g) => g.exercise.title).join(' and ') || 'Evening strength'} /></View>
     </Screen>

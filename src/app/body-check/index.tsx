@@ -2,18 +2,23 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
+import { CameraSet } from '@/components/CameraSet';
 import { Stopwatch } from '@/components/Stopwatch';
 import { getRepo } from '@/db';
 import { getSetting, setSetting } from '@/db/settings';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, Card, Choice, goBack, Screen, Stepper, Stroke, Text } from '@/design/ui';
+import { canCount } from '@/device/PoseCamera';
 import { TESTS, type Result, type TestId } from '@/domain/bodyCheck';
+import type { CameraMove } from '@/domain/repCount';
 import { confirm } from '@/lib/confirm';
 import { Mo } from '@/mo/Mo';
 
 type Draft = { step: number; results: Result[] };
 const DRAFT = 'body_check_draft';
+/** The tests the camera can count. */
+const FILMED: Partial<Record<TestId, CameraMove>> = { push_ups: 'pushup', plank: 'plank' };
 
 export default function BodyCheckFlow() {
   const theme = useTheme();
@@ -72,6 +77,10 @@ function TestScreen({ index, previous, saving, failed, onAnswer, onBack, onLeave
   const [value, setValue] = useState<number | null>(previous?.value ?? start[test.input] ?? null);
   const send = (v: number | null, pain = false) => onAnswer({ test: test.id as TestId, value: v, pain });
   const last = index === TESTS.length - 1;
+  const [camera, setCamera] = useState(false);
+  const move = canCount() ? FILMED[test.id as TestId] : undefined;
+  // The number comes back to this page, where it can be corrected before it is saved.
+  if (camera && move) return <CameraSet move={move} title={test.title} onDone={async (n) => { setValue(test.input === 'seconds' ? Math.min(n, test.max) : n); setCamera(false); }} onClose={() => setCamera(false)} />;
 
   return (
     <Screen onBack={onBack} right={<Button kind="text" title="Leave" onPress={onLeave} />}
@@ -94,6 +103,7 @@ function TestScreen({ index, previous, saving, failed, onAnswer, onBack, onLeave
       {test.input === 'many' ? <Choice multi options={test.options} selected={test.options.filter((o) => (value ?? 0) & o.value).map((o) => o.value)} onToggle={(bit) => setValue((value ?? 0) ^ bit)} /> : null}
       {test.input === 'reps' ? <Stepper big label={test.title} unit="clean reps" value={value ?? 0} max={300} onChange={(n) => setValue(Math.round(n))} /> : null}
       {test.input === 'seconds' ? <Stopwatch value={value ?? 0} max={test.max} onChange={setValue} /> : null}
+      {move ? <Button kind="quiet" icon="camera" style={{ marginTop: space.l }} title="Use the camera (beta)" onPress={() => setCamera(true)} /> : null}
       {test.input === 'time' ? (
         <View style={{ gap: space.l }}>
           <Stepper label="minutes" unit="minutes" value={Math.floor((value ?? 0) / 60)} min={2} max={30} onChange={(m) => setValue(Math.round(m) * 60 + ((value ?? 0) % 60))} />

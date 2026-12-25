@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Awards } from '@/components/Awards';
 import { ChallengeCard } from '@/components/Challenge';
+import { IdeaToday } from '@/components/combo';
 import { DayCard } from '@/components/DayCard';
 import { LogSheet } from '@/components/LogSheet';
 import { RunCard } from '@/components/RunCard';
@@ -102,7 +103,8 @@ export default function Today() {
         </Press>
         <View style={styles.hero}>
           <View style={{ position: 'absolute', bottom: -sun * 0.42, width: sun, height: sun, borderRadius: sun / 2, backgroundColor: theme.sun }} />
-          <Mo move={move} mood={mood} width={260} height={214} label={`${profile.coach_name}, your coach. Tap to play`} />
+          <Mo move={move} mood={mood} width={260} height={214} label={`${profile.coach_name}, your coach. Tap to talk`} onPress={() => router.push('/talk')} />
+          <Press label={`Talk to ${profile.coach_name}`} onPress={() => router.push('/talk')} round={radius.pill} face={theme.card} border={theme.track} style={styles.talk} inner={styles.talkIn}><Icon name="mic" size={18} color={theme.hue.train.text} width={2.4} /><Text kind="label">Talk</Text></Press>
         </View>
 
         {runFirst ? runCard : null}
@@ -129,9 +131,10 @@ export default function Today() {
         )}
 
         {runFirst ? null : runCard}
-        {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} />
-          // An offer for the first weeks only. Later it is in Progress, so this screen stays short.
-          : days.length && days.length < 10 && !history.challenges.list.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card> : null}
+        {challenge ? <ChallengeCard challenge={challenge.challenge} state={challenge.state} /> : null}
+        {/* One suggestion at a time, so this screen stays short, and none when it's time to rest. A challenge is only offered in the first weeks. Later it is in Progress. */}
+        {days.length && days.length < 10 && !history.challenges.list.length ? <Card style={styles.beside}><Row title="Start a challenge" detail="A few small things every day, for 7 to 75 days" left={<Badge icon="calendar" topic="train" />} last onPress={() => router.push('/challenges')} /></Card>
+          : !open && !track && (advice.kind === 'check' || (advice.kind === 'train' && advice.intensity !== 'light')) ? <IdeaToday history={history} /> : null}
 
         <DayCard history={history} />
 
@@ -148,6 +151,8 @@ export default function Today() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: space.m, alignItems: 'center' },
   hero: { height: 222, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', marginHorizontal: -gutter, marginTop: space.xs },
+  talk: { position: 'absolute', right: gutter, bottom: space.m },
+  talkIn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: space.l },
   plan: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, paddingLeft: 20 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   beside: { marginTop: space.m, paddingVertical: space.xs },
