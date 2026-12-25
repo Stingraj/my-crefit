@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Waiting } from '@/components/State';
 import { LEVELS, type LadderId } from '@/content/path';
-import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { line, radius, space } from '@/design/tokens';
 import { Button, Field, goBack, Screen, tap, Text } from '@/design/ui';
 import { stageOf, type StepState } from '@/domain/evidence';
 import { allProgress } from '@/domain/today';
 import { useHistory } from '@/lib/history';
+import { keep } from '@/lib/keep';
 import { MoPicture } from '@/mo/Mo';
 
 export default function LadderScreen() {
@@ -28,8 +28,7 @@ export default function LadderScreen() {
   const saveName = async () => {
     const next = renaming!.trim();
     const { [id]: _old, ...others } = names;
-    await (await getRepo()).saveProfile({ skill_names: next && next !== ladder.title ? { ...others, [id]: next } : others });
-    setRenaming(null);
+    if (await keep((r) => r.saveProfile({ skill_names: next && next !== ladder.title ? { ...others, [id]: next } : others }))) setRenaming(null);
   };
   const note = (state: StepState, step: (typeof ladder.steps)[number], days: number) =>
     state === 'done' ? 'Proven by your sessions'

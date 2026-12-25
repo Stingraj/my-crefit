@@ -4,21 +4,33 @@ import { challengeState as dayState } from '@/domain/challenge';
 import { monthChallenges } from '@/domain/rewards';
 import { currentPlan } from '@/domain/runPlan';
 import { currentShoe, goalOn, shoeMetres } from '@/domain/running';
-import { syncOnce, unsyncedRows, type Cursors, type Remote } from '@/sync/engine';
+import { Refused, syncOnce, unsyncedRows, type Cursors, type Remote } from '@/sync/engine';
 
 import { EMPTY_HISTORY, EMPTY_SET, openTestDb, PROFILE } from './support/db';
 
+type Stored = Record<string, unknown> & { id: string; synced_at: string; updated_at: string };
+type Server = {
+  offline: boolean; table(name: SyncedTable): Map<string, Stored>; missing: Set<SyncedTable>; uploads: number; remote: Remote;
+  /** Limits of the real tables: one bad row, and Postgres refuses the whole upload. */
+  refuses(name: SyncedTable, row: Record<string, unknown>): boolean;
+  afterPage(): void; stamp(name: SyncedTable, id: string): void;
+};
+
 /** Behaves like the real server: keeps the newer row and stamps its own time. */
 function fakeServer() {
-  type Stored = Record<string, unknown> & { id: string; synced_at: string; updated_at: string };
   const tables = new Map<SyncedTable, Map<string, Stored>>();
   let tick = Date.parse('2026-03-04T12:00:00Z');
   const table = (name: SyncedTable) => tables.get(name) ?? tables.set(name, new Map()).get(name)!;
-  const server = {
+  const server: Server = {
     offline: false, table,
+    refuses: () => false, missing: new Set(), uploads: 0, afterPage: () => undefined,
+    stamp: (name, id) => { table(name).get(id)!.synced_at = new Date((tick += 60_000)).toISOString(); },
     remote: {
       async push(name, rows) {
         if (server.offline) throw new Error('Network request failed');
+        server.uploads++;
+        if (server.missing.has(name)) throw new Refused(`No table ${name}`, true);
+        if (rows.some((row) => server.refuses(name, row))) throw new Refused(`Upload of ${name} refused`);
         for (const row of rows as Stored[]) {
           const old = table(name).get(row.id);
           if (old && Date.parse(row.updated_at) < Date.parse(old.updated_at)) continue;
@@ -26,11 +38,15 @@ function fakeServer() {
           table(name).set(row.id, { ...row, updated_at: String(row.updated_at).replace('Z', '+00:00'), synced_at: new Date((tick += 60_000)).toISOString() });
         }
       },
-      async pull(name, since, offset, limit) {
+      async pull(name, since, after, limit) {
         if (server.offline) throw new Error('Network request failed');
-        return [...table(name).values()].filter((r) => !since || r.synced_at >= since).sort((a, b) => a.synced_at.localeCompare(b.synced_at)).slice(offset, offset + limit);
+        if (server.missing.has(name)) throw new Refused(`No table ${name}`, true);
+        const page = [...table(name).values()].filter((r) => (after ? r.synced_at > after.at || (r.synced_at === after.at && r.id > after.id) : !since || r.synced_at >= since))
+          .sort((a, b) => a.synced_at.localeCompare(b.synced_at) || (a.id < b.id ? -1 : 1)).slice(0, limit).map((r) => ({ ...r }));
+        server.afterPage();
+        return page;
       },
-    } satisfies Remote as Remote,
+    },
   };
   return server;
 }
@@ -92,20 +108,26 @@ describe('sync', () => {
     expect(server.table('water_logs').size).toBe(1);
   });
 
-  it('joins a guest phone with an existing account without making two profiles', async () => {
+  it('keeps the account’s profile when a guest phone joins it, and adds what hurts now', async () => {
     const server = fakeServer();
     const old = await phone(server);
-    await old.repo.saveProfile(PROFILE);
+    await old.repo.saveProfile({ ...PROFILE, pain_areas: ['knee'], height_cm: 172, skill_names: { engine: 'Zone 2' } });
     await old.sync();
     const guest = await phone(server);
     guest.clock.now = new Date('2026-03-04T10:00:00');
-    await guest.repo.saveProfile({ ...PROFILE, name: 'Asha K' });
+    await guest.repo.saveProfile({ ...PROFILE, name: 'New phone', pain_areas: ['wrist'], medical_flag: true });
     await guest.repo.addWater(250);
     await guest.sync();
     expect(server.table('profiles').size).toBe(1);
     expect(server.table('water_logs').size).toBe(1);
     await old.sync();
-    expect((await old.repo.profile())!.name).toBe('Asha K');
+    for (const p of [old, guest]) expect(await p.repo.profile()).toMatchObject({ name: 'Asha', height_cm: 172, skill_names: { engine: 'Zone 2' }, pain_areas: ['knee', 'wrist'], medical_flag: true });
+    // Nothing new to say: the account's profile stays as it is.
+    const third = await phone(server);
+    third.clock.now = new Date('2026-03-04T11:00:00');
+    await third.repo.saveProfile({ ...PROFILE, name: 'Third' });
+    expect((await third.sync()).pushed).toBe(0);
+    expect((await third.repo.profile())!.name).toBe('Asha');
   });
 
   it('moves more rows than fit on one page', async () => {
@@ -251,6 +273,139 @@ describe('sync', () => {
       await syncOnce(b.db, server.remote, saved ? JSON.parse(saved.value) as Cursors : {});
       await a.sync();
       for (const repo of [a.repo, b.repo]) expect(await repo.ownExercises()).toMatchObject([{ id, title: renamed ? 'New name' : 'Skate, then squat', parts: ['sk8-cruise', 'legs-1'], style: 'row' }]);
+    }
+  });
+
+  it('uploads everything else when the server refuses one row', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    server.refuses = (name, row) => name === 'water_logs' && Number(row.ml) > 5000;
+    await a.repo.saveProfile(PROFILE);
+    for (let i = 0; i < 40; i++) await a.repo.addWater(i === 17 ? 9000 : 250);
+    await a.repo.saveWeight(70);
+    const first = await a.sync();
+    expect(first).toMatchObject({ refused: 1, pushed: 41 });
+    expect([server.table('water_logs').size, server.table('weight_logs').size]).toEqual([39, 1]);
+    expect(await unsyncedRows(a.db)).toBe(1);
+    expect(server.uploads).toBeLessThan(20); // It looks for the bad row in halves, not one by one.
+    // The row is tried again, and goes up once it fits.
+    await a.db.run('UPDATE water_logs SET ml = 500 WHERE ml = 9000');
+    expect(await a.sync()).toMatchObject({ refused: 0, pushed: 1 });
+    expect(await unsyncedRows(a.db)).toBe(0);
+  });
+
+  it('asks once and not row by row when the server doesn’t know a table yet', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    server.missing.add('water_logs');
+    await a.db.transaction(async (tx) => {
+      for (let i = 0; i < 700; i++) await tx.run("INSERT INTO water_logs (id, day, ml, created_at, updated_at, dirty) VALUES (?, '2026-03-04', 250, '2026-03-04T08:00:00.000Z', '2026-03-04T08:00:00.000Z', 1)", [`w${i}`]);
+    });
+    await a.repo.saveWeight(70);
+    expect(await a.sync()).toMatchObject({ refused: 700, pushed: 1 });
+    expect(server.uploads).toBe(2);
+    // Nothing is lost: it all goes up once the server knows the table.
+    server.missing.clear();
+    expect(await a.sync()).toMatchObject({ refused: 0, pushed: 700 });
+  });
+
+  it('gets past more refused rows than fit on one page', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    server.refuses = (name, row) => name === 'water_logs' && row.ml === 2;
+    await a.db.transaction(async (tx) => {
+      for (let i = 0; i < 520; i++) await tx.run('INSERT INTO water_logs (id, created_at, updated_at, day, ml) VALUES (?, ?, ?, ?, ?)', [`w${i}`, `2026-03-04T0${i < 510 ? 8 : 9}:00:00.000Z`, '2026-03-04T09:00:00.000Z', '2026-03-04', i < 510 ? 2 : 1]);
+    });
+    expect(await a.sync()).toMatchObject({ refused: 510, pushed: 10 });
+  });
+
+  it('goes on with the other tables when the server doesn’t know one yet', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    server.missing.add('water_logs');
+    await a.repo.addWater(250);
+    await a.repo.saveWeight(70);
+    expect(await a.sync()).toMatchObject({ refused: 1, pushed: 1 });
+    server.missing.clear();
+    expect(await a.sync()).toMatchObject({ refused: 0, pushed: 1 });
+  });
+
+  it('sends whole numbers where the server wants them', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    server.refuses = (name, row) => name === 'profiles' && !Number.isInteger(row.minutes_per_day);
+    await a.repo.saveProfile(PROFILE);
+    await a.db.run('UPDATE profiles SET minutes_per_day = 37.5'); // Saved by an older version of the app.
+    await a.repo.saveWeight(70.5);
+    expect(await a.sync()).toMatchObject({ refused: 0 });
+    expect([...server.table('profiles').values()][0]!.minutes_per_day).toBe(38);
+    expect([...server.table('weight_logs').values()][0]!.kg).toBe(70.5);
+  });
+
+  it('brings over changes and deletions made after the phone’s clock went back', async () => {
+    const server = fakeServer();
+    const [a, b] = [await phone(server), await phone(server)];
+    await a.repo.saveProfile(PROFILE);
+    const session = await a.repo.startSession('Push', []);
+    await a.repo.addSet({ ...EMPTY_SET, session_id: session, step_id: 'push-2', position: 0, reps: 12 });
+    await a.repo.finishSession(session, null);
+    await a.repo.saveShare(session, { title: 'Push', day: '2026-03-04', minutes: 20, results: [] } as never);
+    await a.repo.addChat({ role: 'user', body: 'Hello', card: null, source: 'rules' } as never);
+    for (const p of [a, b]) await p.sync();
+    a.clock.now = new Date('2026-03-03T09:00:00');
+    await a.repo.saveProfile({ name: 'Later' });
+    await a.repo.stopSharing(session);
+    await a.repo.clearChat();
+    await a.sync();
+    expect(server.table('activity_shares').get(session)!.deleted_at).not.toBeNull();
+    await a.repo.saveShare(session, { title: 'Again', day: '2026-03-04', minutes: 20, results: [] } as never);
+    await a.sync();
+    expect(server.table('activity_shares').get(session)).toMatchObject({ title: 'Again', deleted_at: null });
+    await a.repo.deleteSession(session);
+    await a.sync();
+    await b.sync();
+    expect((await b.repo.profile())!.name).toBe('Later');
+    expect(await b.repo.sessions()).toEqual([]);
+    expect(await b.repo.sets()).toEqual([]);
+    expect(await b.repo.chat()).toEqual([]);
+    expect(server.table('activity_shares').get(session)!.deleted_at).not.toBeNull();
+  });
+
+  it('misses no row when another phone uploads in the middle of a download', async () => {
+    const server = fakeServer();
+    const a = await phone(server);
+    await a.db.transaction(async (tx) => {
+      for (let i = 0; i < 1203; i++) await tx.run('INSERT INTO water_logs (id, created_at, updated_at, day, ml) VALUES (?, ?, ?, ?, 1)', [`w${i}`, '2026-03-04T09:00:00.000Z', '2026-03-04T09:00:00.000Z', '2026-03-04']);
+    });
+    await a.sync();
+    const b = await phone(server);
+    let moved = false;
+    server.afterPage = () => { if (!moved && server.table('water_logs').size) { moved = true; for (const id of ['w0', 'w1', 'w2', 'w3']) server.stamp('water_logs', id); } };
+    await b.sync();
+    expect(await b.repo.water('2026-03-04')).toBe(1203);
+  });
+
+  it('gives an updated phone what older versions couldn’t save, also when it was changed there', async () => {
+    for (const changed of [false, true]) {
+      const server = fakeServer();
+      const a = await phone(server);
+      await a.repo.saveProfile({ ...PROFILE, height_cm: 172, coach_name: 'Coach Mo', mo_wears: ['cap'] as never });
+      await a.sync();
+      const [row] = [...server.table('profiles').values()];
+      const stamp = new Date(row!.updated_at).toISOString(), later = new Date(Date.parse(stamp) + 3_600_000).toISOString();
+      const b = await openTestDb(':memory:', 2); // Before height, the coach's name and what Mo wears.
+      const known = (await b.db.all<{ name: string }>('PRAGMA table_info(profiles)')).map((c) => c.name);
+      expect(known).not.toContain('height_cm');
+      const json = (v: unknown) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : typeof v === 'boolean' ? Number(v) : v) as string;
+      const values = known.map((k) => (k === 'updated_at' ? (changed ? later : stamp) : k === 'dirty' ? Number(changed) : k === 'name' && changed ? 'New name' : json(row![k] ?? null)));
+      await b.db.run(`INSERT INTO profiles (${known.join(', ')}) VALUES (${known.map(() => '?').join(', ')})`, values);
+      await b.db.run("INSERT INTO settings (key, value) VALUES ('cursors', ?)", [JSON.stringify({ profiles: row!.synced_at })]);
+      await migrate(b.db);
+      if (changed) await b.repo.saveProfile({ height_cm: 180 }); // Set after the update, before the first sync.
+      const [saved] = await b.db.all<{ value: string }>("SELECT value FROM settings WHERE key = 'cursors'");
+      await syncOnce(b.db, server.remote, saved ? JSON.parse(saved.value) as Cursors : {});
+      await a.sync();
+      for (const repo of [a.repo, b.repo]) expect(await repo.profile()).toMatchObject({ name: changed ? 'New name' : 'Asha', height_cm: changed ? 180 : 172, coach_name: 'Coach Mo', mo_wears: ['cap'] });
     }
   });
 });

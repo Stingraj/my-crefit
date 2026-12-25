@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { BadgeMark } from '@/components/BadgeMark';
 import type { Library } from '@/content/library';
-import { getRepo, type Session, type TrainingSet } from '@/db';
+import type { Session, TrainingSet } from '@/db';
 import { space } from '@/design/tokens';
 import { Choice, Row, Section, Text } from '@/design/ui';
 import { weekOf } from '@/domain/dates';
@@ -12,6 +12,7 @@ import { currentPlan, planState } from '@/domain/runPlan';
 import { weekName } from '@/domain/runText';
 import { distanceIn, formatKm, goalOn, runsOf, shoeMetres } from '@/domain/running';
 import type { Running } from '@/domain/today';
+import { keep } from '@/lib/keep';
 
 type Props = { session: Session; sets: TrainingSet[]; library: Library; sessions: Session[]; running: Running; today: string };
 
@@ -45,7 +46,7 @@ export function RunReview({ session, sets, library, sessions, running, today }: 
       {pairs.length ? (
         <Section title="Which shoes?">
           <Choice options={worn.map(({ shoe, metres: m }) => ({ value: shoe.id, label: shoe.name, detail: formatKm(m) }))} selected={session.shoe_id ? [session.shoe_id] : []}
-            onToggle={(id) => void getRepo().then((r) => r.setSessionShoe(session.id, id === session.shoe_id ? null : id))} />
+            onToggle={(id) => void keep((r) => r.setSessionShoe(session.id, id === session.shoe_id ? null : id))} />
           {old ? <View style={{ marginTop: space.m }}><Text>{old.shoe.name} has {formatKm(old.metres)} on it. Look at the soles, it may be time for a new pair.</Text></View> : null}
         </Section>
       ) : null}

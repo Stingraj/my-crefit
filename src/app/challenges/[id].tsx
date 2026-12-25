@@ -6,7 +6,6 @@ import { DayGrid, TaskList } from '@/components/Challenge';
 import { Confetti } from '@/components/Confetti';
 import { Hero } from '@/components/Hero';
 import { Waiting } from '@/components/State';
-import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, space } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Segments, Speech, Stroke, Text } from '@/design/ui';
@@ -14,6 +13,7 @@ import { challengeState, lastDay, tasksOn, type ChallengeState, type DayChalleng
 import { addDays, describeDay } from '@/domain/dates';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
+import { keep } from '@/lib/keep';
 import type { Mood, MoveName } from '@/mo/Mo';
 
 /** What Mo thinks about it. Kind on bad days, and never a word about failing. */
@@ -51,14 +51,14 @@ export default function ChallengeScreen() {
   const inside = Math.min(width, 560) - gutter * 2;
 
   const stop = async () => {
-    if (await confirm('Stop this challenge?', 'Your complete days stay in the list. You can’t continue it later, but you can start a new one.', 'Stop it')) await (await getRepo()).stopDayChallenge(challenge.id);
+    if (await confirm('Stop this challenge?', 'Your complete days stay in the list. You can’t continue it later, but you can start a new one.', 'Stop it')) await keep((r) => r.stopDayChallenge(challenge.id));
   };
   const remove = async () => {
-    if (await confirm('Delete this challenge?', 'Its ticks are deleted too. Your training, water, sleep and meals stay.', 'Delete')) { await (await getRepo()).deleteDayChallenge(challenge.id); goBack(); }
+    if (await confirm('Delete this challenge?', 'Its ticks are deleted too. Your training, water, sleep and meals stay.', 'Delete')) { if (await keep((r) => r.deleteDayChallenge(challenge.id))) goBack(); }
   };
 
   return (
-    <Screen onBack={goBack} top={<Hero move={says.move} mood={says.mood} height={210} />} over={state.status === 'done' ? <Confetti key={challenge.id} /> : undefined}>
+    <Screen onBack={goBack} top={<Hero move={says.move} mood={says.mood} height={210} />} over={state.status === 'done' && state.doneOn === today ? <Confetti key={challenge.id} /> : undefined}>
       <Speech tail="none" style={{ marginTop: -space.xl }}><Text kind="strong" accessibilityLiveRegion="polite">{says.text}</Text></Speech>
       <Text kind="label" tone="soft" style={{ marginTop: space.l }}>{challenge.title}</Text>
       <Text kind="title">{state.status === 'done' ? `All ${challenge.days} days done` : state.status === 'stopped' ? `${state.count} of ${challenge.days} days` : `Day ${state.number} of ${challenge.days}`}</Text>

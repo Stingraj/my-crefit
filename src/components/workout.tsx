@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Exercise } from '@/content/library';
 import type { Focus, WorkoutDef } from '@/content/workouts';
-import { getRepo, type PlanItem } from '@/db';
+import type { PlanItem } from '@/db';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space, type, type Theme } from '@/design/tokens';
 import { Icon, IconButton, Press, Text } from '@/design/ui';
@@ -11,13 +11,13 @@ import { bestOf, formatAmount, formatBest } from '@/domain/evidence';
 import type { History } from '@/domain/today';
 import { buildWorkout, planKcal } from '@/domain/workouts';
 import { latestWeight } from '@/domain/food';
+import { keep } from '@/lib/keep';
 import { MoPicture } from '@/mo/Mo';
 
 import { Thumb } from './Hero';
 
 export async function startPlan(title: string, plan: PlanItem[]) {
-  const id = await (await getRepo()).startSession(title, plan);
-  router.push(`/session/${id}`);
+  await keep(async (repo) => router.push(`/session/${await repo.startSession(title, plan)}`), 'start');
 }
 
 /** Every kind of workout has its own background behind Mo. */

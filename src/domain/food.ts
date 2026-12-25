@@ -66,6 +66,12 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function addUp(meals: readonly Nutrients[]): Nutrients {
   return meals.reduce<Nutrients>((sum, m) => ({ kcal: sum.kcal + m.kcal, protein: round1(sum.protein + m.protein), carbs: round1(sum.carbs + m.carbs), fat: round1(sum.fat + m.fat) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 }
+/** The most one meal can hold. The account's database refuses more, and nobody eats more. */
+export const MEAL_LIMITS: Nutrients = { kcal: 20_000, protein: 2000, carbs: 5000, fat: 2000 };
+const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fat'] as const;
+export const tooMuch = (x: Nutrients) => NUTRIENTS.some((key) => x[key] > MEAL_LIMITS[key]);
+/** How many servings of a food still fit in one meal, up to 20, in halves. */
+export const mostServings = (food: Nutrients) => Math.max(0.25, Math.min(20, ...NUTRIENTS.map((key) => (food[key] > 0 ? Math.floor((MEAL_LIMITS[key] / food[key]) * 2) / 2 : 20))));
 export const mealsOn = (meals: readonly Meal[], day: Day) => meals.filter((m) => m.day === day);
 
 /** A food as a meal entry, for a number of servings. */

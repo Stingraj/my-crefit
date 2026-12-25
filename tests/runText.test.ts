@@ -1,5 +1,6 @@
 import type { Profile, TrainingSet } from '@/db/repo';
 import { addDays, type Day } from '@/domain/dates';
+import type { OfficialRecord } from '@/domain/officialRecords';
 import { usualDays, type RunPlan } from '@/domain/runPlan';
 import { amountText, challengeLine, challengeTitle, comingDay, daysProblem, planChange, runStatus, todayCard } from '@/domain/runText';
 import { formatKm } from '@/domain/running';
@@ -27,6 +28,15 @@ describe('the run on the Today screen', () => {
 
   it('is done after the run and points to the next one', () => {
     expect(card('2026-03-03', [km('2026-03-03', 3)])).toMatchObject({ label: 'Today’s run', title: 'Done, 3 km', text: 'Next: easy run, 3 km, on Thursday.', action: null });
+  });
+
+  it('waits when a record attempt is close, like the advice above it', () => {
+    const goal = (day: Day): OfficialRecord => ({ id: 'r', title: 'Most push-ups in one go', scope: 'national', organisation: 'Example Book', status: 'goal', step_id: 'push-2', unit: 'count', value: 60, lower_wins: false, beat: null, day, note: '', ready: [] });
+    const at = (today: Day, attempt: Day) => todayCard({ ...EMPTY_HISTORY, profile: SAVED_PROFILE, sets: [BEFORE], today, running: { ...EMPTY_HISTORY.running, plans: [plan()] }, official: [goal(attempt)] });
+    expect(at('2026-03-03', '2026-03-04')).toMatchObject({ title: 'Easy run, 3 km', text: 'Your record attempt is tomorrow, so save your strength. This run can wait until after it.', action: { title: 'Run it anyway', main: false } });
+    expect(at('2026-03-03', '2026-03-20')).toMatchObject({ action: { title: 'Start run', main: true } });
+    // A missed run isn't offered again either.
+    expect(at('2026-03-04', '2026-03-05')!.action).toBeNull();
   });
 
   it('offers a missed run on a free day, without pushing', () => {

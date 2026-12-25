@@ -82,7 +82,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         const result = await syncOnce(db, supabaseRemote(client), getSetting<Cursors>('cursors', {}));
         await setSetting('cursors', result.cursors, db);
         if (result.pulled) notifyChange();
-        setSync({ status: 'idle' });
+        setSync(result.refused ? { status: 'error', message: `${result.refused === 1 ? 'One change' : `${result.refused} changes`} couldn’t be backed up. ${result.refused === 1 ? 'It’s' : 'They’re'} safe on this phone. Update the app, then sync again.` } : { status: 'idle' });
       } catch (error) {
         setSync({ status: 'error', message: explain(error as Error) ?? undefined });
       }
@@ -110,6 +110,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Account>(() => {
     const redirect = Platform.OS === 'web' ? `${globalThis.location?.origin}/auth-callback` : 'motion://auth-callback';
     const wipe = async () => {
+      await running.current; // A download that is still going would put rows back.
       const appearance = getSetting('appearance', 'system');
       const db = await openDb();
       await discardRecording(); // Stops measuring as well.

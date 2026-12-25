@@ -3,6 +3,7 @@ import type { Weight } from '@/db/repo';
 
 import type { Day } from './dates';
 import { targetOf, type Target } from './food';
+import { wayOf } from './outings';
 import { sessionMinutes, type History } from './today';
 import { EFFORT, OUTDOOR_EFFORT } from './workouts';
 
@@ -15,7 +16,8 @@ export const weightOn = (weights: readonly Weight[], day: Day): number | null =>
 const LONGEST = 180;
 /** Walking and running in turns. */
 const WALK_RUN = 6;
-const effortOf = (step: Exercise | null | undefined) => (!step ? EFFORT.skill : step.category === 'running' ? WALK_RUN : (OUTDOOR_EFFORT[step.category] ?? EFFORT[kindOf(step)]));
+const isRun = (step: Exercise | null | undefined) => !!step && wayOf(step) === 'run'; // Joggling too.
+const effortOf = (step: Exercise | null | undefined) => (!step ? EFFORT.skill : isRun(step) ? WALK_RUN : (OUTDOOR_EFFORT[step.category] ?? EFFORT[kindOf(step)]));
 
 /**
  * Energy for each kilo and kilometre, on top of what the body uses at rest.
@@ -37,7 +39,7 @@ export function burnedOn(h: Trained, day: Day): number {
     const efforts: number[] = [];
     for (const set of h.sets.filter((s) => s.session_id === session.id)) {
       const step = h.library.find(set.step_id);
-      if (step?.category === 'running' && set.metres) { kcal += (perKm(set.metres, set.seconds) * kg * set.metres) / 1000; onFoot += set.seconds ?? set.metres * 0.42; }
+      if (isRun(step) && set.metres) { kcal += (perKm(set.metres, set.seconds) * kg * set.metres) / 1000; onFoot += set.seconds ?? set.metres * 0.42; }
       else efforts.push(effortOf(step));
     }
     if (!efforts.length) continue;

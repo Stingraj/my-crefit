@@ -5,6 +5,7 @@ import { Waiting } from '@/components/State';
 import { getRepo, useRepo, type Session } from '@/db';
 import { Button, Field, goBack, Screen, Text } from '@/design/ui';
 import { useLeaveForm } from '@/lib/leave';
+import { refreshShare } from '@/lib/share';
 
 export default function RenameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,7 +22,7 @@ function Editor({ session }: { session: Session }) {
   const ready = !!title.trim() && state !== 'saving'; // A second press would go back twice.
   const save = async () => {
     setState('saving');
-    try { await (await getRepo()).renameSession(session.id, title); goBack(); } catch { setState('failed'); }
+    try { const repo = await getRepo(); await repo.renameSession(session.id, title); await refreshShare(repo, session.id); goBack(); } catch { setState('failed'); }
   };
   return (
     <Screen onBack={back} title="Rename"

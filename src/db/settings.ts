@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { notSaved } from '@/lib/confirm';
+
 import { openDb } from './client';
 import type { Db } from './types';
 
@@ -39,5 +41,5 @@ export function useSetting<T>(key: string, fallback: T): [T, (value: T) => void]
     () => (cache[key] as T | undefined) ?? fallback,
     () => fallback,
   );
-  return [value, (next) => void setSetting(key, next)];
+  return [value, (next) => void setSetting(key, next).catch(notSaved)];
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import type { Library } from '@/content/library';
-import { getRepo, useRepo, type BodyCheck, type Outing, type Session, type TrainingSet } from '@/db';
+import { useRepo, type BodyCheck, type Outing, type Session, type TrainingSet } from '@/db';
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { Button, Choice, goBack, Icon, Row, Screen, Section, Text } from '@/design/ui';
@@ -14,6 +14,7 @@ import { sessionMinutes, sessionReview, type Running } from '@/domain/today';
 import { KINDS } from '@/domain/track';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
+import { keep } from '@/lib/keep';
 
 import { Confetti } from './Confetti';
 import { ShareSection } from './friends/ShareSection';
@@ -54,14 +55,12 @@ export function SessionReview({ session, sets, library, sessions, outings, check
 
   const remove = async () => {
     if (!await confirm('Delete this session?', 'Its sets disappear, and your records are worked out again without them. If you shared it, followers can’t see it any more.', 'Delete')) return;
-    await (await getRepo()).deleteSession(session.id);
-    goBack();
+    if (await keep((r) => r.deleteSession(session.id))) goBack();
   };
 
   const removeRoute = async () => {
     if (!await confirm(routes.length > 1 ? 'Delete these routes?' : 'Delete this route?', 'The line on the map and the charts drawn from it are deleted for good. Distance, time and records stay.', 'Delete')) return;
-    const repo = await getRepo();
-    for (const id of routes) await repo.deleteRoutes(id);
+    await keep(async (r) => { for (const id of routes) await r.deleteRoutes(id); });
   };
   // The way someone went is the picture of the day. Without it, Mo is.
   const mapped = outdoor.find(({ trip }) => routesOf(trip).length);
@@ -82,7 +81,7 @@ export function SessionReview({ session, sets, library, sessions, outings, check
         : <Facts items={[{ label: 'Time', value: String(minutes), unit: 'min' }, { label: 'Sets', value: String(count) },
           records ? { label: records === 1 ? 'New best' : 'New bests', value: String(records) } : firsts ? { label: firsts === 1 ? 'First record' : 'First records', value: String(firsts) } : { label: 'Exercises', value: String(review.length) }]} />}
       <Section title="How did it feel?">
-        <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void getRepo().then((r) => r.rateSession(session.id, feeling))} />
+        <Choice columns={3} options={FEELINGS} selected={session.feeling ? [session.feeling] : []} onToggle={(feeling) => void keep((r) => r.rateSession(session.id, feeling))} />
       </Section>
       {fresh && profile ? <Section title="Your week"><WeekCard days={trainedDays(sets, library)} today={today} goal={profile.days_per_week} /></Section> : null}
       {run ? <RunCharts outings={run.trip.outings} /> : null}

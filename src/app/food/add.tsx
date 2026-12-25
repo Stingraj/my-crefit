@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { amount, FoodFacts, QuickAdd, sayServings, slotName } from '@/components/food';
@@ -12,7 +12,7 @@ import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { bump } from '@/design/touch';
 import { Button, Chip, Chips, Field, goBack, Press, Screen, Stepper, Text } from '@/design/ui';
-import { asMeal, searchFoods, SLOTS, usualFoods } from '@/domain/food';
+import { asMeal, mostServings, searchFoods, SLOTS, usualFoods } from '@/domain/food';
 import { bookOf, type BookFood } from '@/domain/kitchen';
 import { useHistory } from '@/lib/history';
 
@@ -27,6 +27,7 @@ export default function AddFood() {
   const [servings, setServings] = useState(1);
   const [added, setAdded] = useState<{ id: string; name: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const saving = useRef(false);
   const found = useMemo(() => (history ? searchFoods(bookOf(history.kitchen), query) : []), [history, query]);
   if (!history) return <Waiting error={error} retry={retry} />;
 
@@ -40,9 +41,12 @@ export default function AddFood() {
   const rest = book.all.filter((f) => !f.own && fitsDiet(f, history.profile.diet) && f.slots.includes(slot) && !usual.includes(f));
 
   const save = async (food: BookFood, n: number) => {
+    if (saving.current) return; // The second tap of a double tap.
+    saving.current = true;
     try { const id = await (await getRepo()).addMeal({ ...asMeal(food, slot, n), day }); bump('success'); setAdded({ id, name: food.name }); setFailed(false); setShown(false); setQuery(''); } catch { setFailed(true); }
+    setTimeout(() => { saving.current = false; }, 600);
   };
-  const undo = async () => { if (!added) return; try { await (await getRepo()).deleteMeal(added.id); setAdded(null); } catch { setFailed(true); } };
+  const undo = async () => { if (!added) return; try { await (await getRepo()).deleteMeal(added.id); setAdded(null); saving.current = false; } catch { setFailed(true); } };
   const item = (food: BookFood) => {
     const n = portion(food), x = asMeal(food, slot, n);
     const line = `${n === 1 ? `${food.serving}, ` : sayServings(n)}${amount(x.kcal)} kcal, ${Math.round(x.protein)} g protein`;
@@ -84,7 +88,7 @@ export default function AddFood() {
         {chosen ? (
           <View style={{ gap: space.l }}>
             <FoodFacts food={chosen} servings={servings} />
-            <Stepper label="servings" unit={servings === 1 ? 'serving' : 'servings'} value={servings} step={0.5} min={0.25} max={20} onChange={setServings} />
+            <Stepper label="servings" unit={servings === 1 ? 'serving' : 'servings'} value={servings} step={0.5} min={0.25} max={mostServings(chosen)} onChange={setServings} />
             {failed ? <Text tone="error" kind="small" accessibilityLiveRegion="assertive">This wasn’t saved. Try again.</Text> : null}
             <Button title={`Add to ${slotName(slot).toLowerCase()}`} onPress={() => void save(chosen, servings)} />
             {chosen.own ? <Button kind="text" icon="edit" title="Change this food" onPress={() => toOwn(chosen.id)} /> : null}

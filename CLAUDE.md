@@ -19,6 +19,7 @@ node e2e/combos.js     # combining things, the record book, the whole body and M
 node e2e/yoga.js       # yoga sessions, poses, and yoga when something hurts
 node e2e/challenges.js # long challenges, achievements and what Mo wears
 node e2e/safety.js     # pain, health and serious messages
+node e2e/careful.js    # double taps, leaving without saving, deleting by mistake, a full phone
 node e2e/session.js    # doing sets: the timer, the rest, the voice, a small phone
 node e2e/camera.js     # counting with the camera, with joints recorded from real videos
 node e2e/food.js       # logging food, recipes, a meal plan and its shopping list
