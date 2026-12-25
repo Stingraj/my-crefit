@@ -65,6 +65,17 @@ describe('reminders', () => {
     expect(list).not.toContain(MONDAY);
   });
 
+  it('stay away on the days of rest before a record attempt, also when a run is planned', () => {
+    const run: RunPlan = { id: 'p', race: '5k', started_on: MONDAY, schedule: [{ from: MONDAY, days: [1, 3, 5], long: 5 }], ended_on: null };
+    const checks = [{ id: 'k', day: '2026-02-01', results: [] }] as unknown as History['checks'];
+    const attempt = addDays(MONDAY, 4);
+    const official = [{ id: 'r', title: 'Most push-ups in one go', scope: 'national', organisation: 'Example Book', status: 'goal', step_id: 'push-2', unit: 'count', value: 60, lower_wins: false, beat: null, day: attempt, note: '', ready: [] }] as History['official'];
+    const h = history(MONDAY, { checks, official, profile: { ...SAVED_PROFILE, days_per_week: 6 }, running: { ...EMPTY_HISTORY.running, plans: [run] } });
+    const list = planReminders(only('train', { days: [0, 1, 2, 3, 4, 5, 6] }), h, new Date(`${MONDAY}T08:00:00`)).map((r) => toDay(r.at));
+    expect(list).toContain(addDays(MONDAY, 1));
+    for (const n of [2, 3, 4]) expect(list).not.toContain(addDays(MONDAY, n));
+  });
+
   it('about water stop for the day at the target', () => {
     const profile = { ...SAVED_PROFILE, water_target_ml: 2000 };
     expect(plan(only('water'), `${MONDAY}T12:00:00`, { profile }).slice(0, 4)).toEqual(['2026-03-02 14:00', '2026-03-02 17:00', '2026-03-02 20:00', '2026-03-03 11:00']);

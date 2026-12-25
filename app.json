@@ -3,7 +3,7 @@
     "name": "MOTION",
     "slug": "motion",
     "scheme": "motion",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.stingraj.motion",
-      "versionCode": 14,
+      "versionCode": 15,
       "adaptiveIcon": {
         "backgroundColor": "#FFE2C4",
         "foregroundImage": "./assets/android-icon-foreground.png",

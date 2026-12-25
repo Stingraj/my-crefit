@@ -11,6 +11,7 @@ import { getRepo, useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Choice, Field, goBack, Screen, Section, Text } from '@/design/ui';
 import { confirm } from '@/lib/confirm';
+import { keep } from '@/lib/keep';
 import { useLeaveForm } from '@/lib/leave';
 
 const MEASURES: { value: Measure; label: string; detail: string }[] = [
@@ -50,8 +51,7 @@ function Form({ id, start, used }: { id: string | null; start: Draft; used: bool
   };
   const remove = async () => {
     if (!await confirm(`Remove ${draft.title}?`, 'You can’t choose it any more. Everything you recorded with it stays in your history.', 'Remove')) return;
-    await (await getRepo()).deleteExercise(id!);
-    router.dismissTo({ pathname: '/train', params: { view: draft.is_skill ? 'skills' : 'exercises' } });
+    if (await keep((r) => r.deleteExercise(id!))) router.dismissTo({ pathname: '/train', params: { view: draft.is_skill ? 'skills' : 'exercises' } });
   };
 
   return (

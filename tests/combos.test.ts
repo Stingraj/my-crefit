@@ -6,7 +6,10 @@ import { bodyPlan } from '@/domain/body';
 import { clash, comboDraft, comboSteps, danger, riskOf, ideas, ideaOfTheDay, twist, whyNot, type Idea } from '@/domain/combos';
 import { addDays } from '@/domain/dates';
 import { EMPTY_SET, stageOf, type SetEntry } from '@/domain/evidence';
+import { burnedOn } from '@/domain/energy';
 import { outdoorKind, tripsOf } from '@/domain/outings';
+import { runsOf } from '@/domain/running';
+import { totals } from '@/domain/stats';
 import { sorePlaces } from '@/domain/sore';
 import { decide, type History } from '@/domain/today';
 import { buildWorkout, tooHard } from '@/domain/workouts';
@@ -33,7 +36,7 @@ describe('a combo as an exercise', () => {
     const combo = find('combo-skate-juggle');
     expect(combo).toMatchObject({ category: 'combos', style: 'together', parts: ['sk8-cruise', 'bal-juggle'], skill: true, move: 'skateJuggle' });
     expect(needsOf(combo)).toEqual(['skateboard']);
-    expect([...combo.loads].sort()).toEqual(['ankle', 'knee', 'shin']);
+    expect([...combo.loads].sort()).toEqual(['ankle', 'elbow', 'knee', 'shin', 'shoulder', 'wrist']);
     expect(areasOf(combo)).toEqual(['skateboard']);
     expect(combo.caution).toMatch(/helmet/i);
   });
@@ -111,6 +114,16 @@ describe('a combo as an exercise', () => {
     const session = { id: 'x-2026-03-09', day: '2026-03-09', title: 'Joggling', plan: [], started_at: '2026-03-09T08:00:00Z', finished_at: '2026-03-09T09:00:00Z', feeling: null, shoe_id: null };
     const trips = tripsOf('run', { sessions: [session], sets: [set('combo-jog-juggle', '2026-03-09', { metres: 800, seconds: 400 })], library: STANDARD, outings: [] });
     expect(trips).toMatchObject([{ metres: 800, seconds: 400 }]);
+  });
+
+  it('counts joggling as a run everywhere, and as energy', () => {
+    const session = { id: 'x-2026-03-09', day: '2026-03-09', title: 'Joggling', plan: [], started_at: '2026-03-09T08:00:00Z', finished_at: '2026-03-09T08:30:00Z', feeling: null, shoe_id: null };
+    const did = (step: string) => ({ sessions: [session], sets: [{ ...set(step, '2026-03-09', { metres: 4000, seconds: 1800 }), session_id: session.id }], library: STANDARD });
+    const joggled = did('combo-jog-juggle'), ran = did('run-easy');
+    expect(runsOf(joggled.sets, STANDARD)).toEqual(runsOf(ran.sets, STANDARD));
+    expect(totals(joggled, '2026-03-09', '2026-03-09')).toEqual(totals(ran, '2026-03-09', '2026-03-09'));
+    const weights = [{ id: 'w', day: '2026-03-01', kg: 60 }];
+    expect(burnedOn({ ...joggled, weights }, '2026-03-09')).toBe(burnedOn({ ...ran, weights }, '2026-03-09'));
   });
 });
 

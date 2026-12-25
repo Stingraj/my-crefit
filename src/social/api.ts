@@ -120,7 +120,10 @@ export function createSocial(client: SupabaseClient, me: string) {
     async block(person: string) { await read(client.rpc('block_person', { person })); },
     async unblock(person: string) { await read(client.from('blocks').delete().eq('blocked_id', person).eq('blocker_id', me)); },
     async blocked(): Promise<Person[]> {
-      return (await read<{ person: Person }[]>(client.from('blocks').select(`person:people!blocks_blocked_id_fkey(${CARD})`).eq('blocker_id', me).order('created_at'))).map((b) => b.person);
+      // A block outlives the card of the person, so someone who left Friends has no name here until they come back.
+      const ids = (await read<{ blocked_id: string }[]>(client.from('blocks').select('blocked_id').eq('blocker_id', me).order('created_at'))).map((b) => b.blocked_id);
+      const cards = ids.length ? await read<Person[]>(client.from('people').select(CARD).in('user_id', ids)) : [];
+      return ids.flatMap((id) => cards.find((c) => c.user_id === id) ?? []);
     },
     /** False when the person, activity or comment is gone. */
     report: (kind: ReportKind, target: string, reason: ReportReason, note: string) => read<boolean>(client.rpc('send_report', { kind, target, reason, note: note.trim().slice(0, 1000) })),

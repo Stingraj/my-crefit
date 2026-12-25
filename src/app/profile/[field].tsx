@@ -6,6 +6,7 @@ import { Waiting } from '@/components/State';
 import { getRepo, useRepo, type Profile } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Field, goBack, Screen, Stepper, Text } from '@/design/ui';
+import { useLeaveForm } from '@/lib/leave';
 
 export default function ProfileField() {
   const { field } = useLocalSearchParams<{ field: string }>();
@@ -25,13 +26,18 @@ const OTHER: Record<string, { title: string; help: string }> = {
 
 function Editor({ field, profile, kg }: { field: string; profile: Profile; kg: number | null }) {
   const [change, setChange] = useState<Partial<Values>>({});
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<'editing' | 'saving' | 'failed'>('editing');
   const question = QUESTIONS.find((q) => q.id === field);
   const values: Values = { ...profile, kg, ...change };
   const other = OTHER[field];
   const set = (next: Partial<Answers>) => setChange((c) => ({ ...c, ...next }));
 
+  const known: Values = { ...profile, kg };
+  const changed = (Object.keys(change) as (keyof Values)[]).filter((key) => JSON.stringify(change[key]) !== JSON.stringify(known[key]));
+  const back = useLeaveForm(changed.map((key) => [key, change[key]]));
+
   const save = async () => {
+    setState('saving');
     try {
       const { id: _id, updated_at: _at, kg: weight, ...rest } = change;
       const repo = await getRepo();
@@ -39,16 +45,16 @@ function Editor({ field, profile, kg }: { field: string; profile: Profile; kg: n
       if (weighed && (field === 'weight' || weighed !== kg)) await repo.saveWeight(weighed);
       if (Object.keys(rest).length) await repo.saveProfile({ ...rest, ...(rest.name !== undefined && { name: rest.name.trim() }), ...(rest.coach_name !== undefined && { coach_name: rest.coach_name.trim() }) });
       goBack();
-    } catch { setFailed(true); }
+    } catch { setState('failed'); }
   };
 
   if (!question && !other) return <Screen onBack={goBack} title="Not found"><Text>There is no setting at this address.</Text></Screen>;
   return (
-    <Screen onBack={goBack} title={question?.title ?? other!.title}
+    <Screen onBack={back} title={question?.title ?? other!.title}
       footer={
         <>
-          {failed ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your change wasn’t saved. Try again.</Text> : null}
-          <Button title="Save" disabled={question?.ready ? !question.ready(values) : field === 'coach' ? !values.coach_name.trim() : false} onPress={() => void save()} />
+          {state === 'failed' ? <Text kind="small" tone="error" center accessibilityLiveRegion="assertive">Your change wasn’t saved. Try again.</Text> : null}
+          <Button title="Save" busy={state === 'saving'} disabled={question?.ready ? !question.ready(values) : field === 'coach' ? !values.coach_name.trim() : false} onPress={() => void save()} />
         </>
       }>
       <Text tone="soft" style={{ marginBottom: space.xl }}>{question?.help ?? other!.help}</Text>

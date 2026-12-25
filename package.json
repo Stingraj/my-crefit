@@ -1,6 +1,6 @@
 {
   "name": "motion",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",

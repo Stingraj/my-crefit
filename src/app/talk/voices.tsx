@@ -9,6 +9,7 @@ import { setSetting, useSetting } from '@/db/settings';
 import { useTheme } from '@/design/theme';
 import { radius, space } from '@/design/tokens';
 import { Button, goBack, Icon, Press, Screen, Text } from '@/design/ui';
+import { notSaved } from '@/lib/confirm';
 import { MoMouth, readyToTalk } from '@/lib/talk/mouth';
 import { Mo } from '@/mo/Mo';
 
@@ -35,7 +36,7 @@ export default function VoicesScreen() {
   };
   const voice = voiceOf(picked), acting = playing ? voiceOf(playing) : null;
   return (
-    <Screen onBack={goBack} title="Choose a voice" footer={<Button title={picked === saved ? `Keep ${voice.name}` : `Use ${voice.name}`} onPress={() => { mouth.stop(); void setSetting('talk_voice', picked).then(goBack); }} />}>
+    <Screen onBack={goBack} title="Choose a voice" footer={<Button title={picked === saved ? `Keep ${voice.name}` : `Use ${voice.name}`} onPress={() => { mouth.stop(); void setSetting('talk_voice', picked).then(goBack, notSaved); }} />}>
       <View style={{ alignItems: 'center', borderRadius: radius.l, overflow: 'hidden', backgroundColor: theme.sun, marginTop: space.s }}>
         <Mo near attentive move={acting ? acting.moves[1] ?? 'chat' : 'idle'} mood={acting && acting.id !== 'calm' && acting.id !== 'coach' ? 'joy' : 'happy'} mouth={shape} width={320} height={210} label={`${profile.coach_name}, speaking with the voice you tap`} playful={false} />
       </View>

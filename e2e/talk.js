@@ -113,7 +113,11 @@ async function choices(browser) {
 
   // Five voices
   await tell(p, 'change your voice'); ok(await p.see('Choose a voice') && await micOpen(p, false), 'asking for another voice shows all five, with the microphone closed'); await p.shot('199-voices', true);
-  for (const name of ['Sunny', 'Hype', 'Calm', 'Coach', 'Playful']) { await p.tap(new RegExp(`^${name}\\.`), 'radio'); await p.page.waitForTimeout(700); }
+  for (const [i, name] of ['Sunny', 'Hype', 'Calm', 'Coach', 'Playful'].entries()) {
+    await p.tap(new RegExp(`^${name}\\.`), 'radio');
+    // The first time, a sample has to be loaded. The next one stops it, so wait until it is heard.
+    await p.page.waitForFunction((n) => window.played.length > n && window.played[n].at > 0.1, i).catch(() => undefined);
+  }
   const samples = await p.page.evaluate(() => window.played.map(({ src, length, at }) => ({ src, length, at })));
   ok(samples.length === 5 && new Set(samples.map((s) => s.src)).size === 5 && samples.every((s) => s.length > 4 && s.at > 0.1), 'each of the five samples really plays'); await p.shot('200-playful');
   await p.tap('Use Playful');

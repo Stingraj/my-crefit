@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import { AiChoice } from '@/components/AiChoice';
 import { Waiting } from '@/components/State';
 import { DEFAULT_VOICE, voiceOf } from '@/content/voices';
-import { getRepo, useRepo } from '@/db';
+import { useRepo } from '@/db';
 import { useSetting } from '@/db/settings';
 import { space } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Text, Toggle } from '@/design/ui';
 import { usualPace, type Pace } from '@/domain/talk';
 import { confirm } from '@/lib/confirm';
+import { keep as save } from '@/lib/keep';
 import { canHear, onPhoneLanguage } from '@/lib/talk/ears';
 
 const NONE: Pace[] = [];
@@ -26,7 +27,7 @@ export default function TalkSettingsScreen() {
   useEffect(() => { void onPhoneLanguage().then((l) => setLocal(!!l)); }, []);
   if (!data?.profile) return <Waiting error={error} retry={retry} />;
   const name = data.profile.coach_name, pace = usualPace(paces);
-  const clear = async () => { if (await confirm('Delete the whole chat?', 'Everything you and your coach said, typed and spoken. Your training, food and sleep stay as they are.', 'Delete')) await (await getRepo()).clearChat(); };
+  const clear = async () => { if (await confirm('Delete the whole chat?', 'Everything you and your coach said, typed and spoken. Your training, food and sleep stay as they are.', 'Delete')) await save((repo) => repo.clearChat()); };
 
   return (
     <Screen onBack={goBack} title={`Talking to ${name}`}>

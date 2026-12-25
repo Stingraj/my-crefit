@@ -8,6 +8,8 @@ import { sorePlaces } from './sore';
 import { allProgress, itemMinutes, lighten, nextRun, planItem, runItem, type History } from './today';
 
 const HARD_KINDS: Kind[] = ['push', 'pull', 'legs', 'cardio'];
+/** Upside down or on wheels is never light work, also not on the first step. */
+const neverLight = (step: Exercise) => step.ladder === 'handstand' || step.ladder === 'skateboard' || step.category === 'skating';
 const START = { new: 0.7, some: 1, regular: 1.2 } as const;
 
 /** Round numbers are easier to follow: 8 reps, 25 seconds. */
@@ -28,7 +30,7 @@ export function targetFor(step: Exercise, h: Pick<History, 'profile' | 'sets' | 
 }
 
 /** More than light work, which is all a health condition allows. */
-export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || step.level > 1 || !!step.doctorFirst);
+export const tooHard = (step: Exercise, profile: Pick<History['profile'], 'medical_flag'>) => profile.medical_flag && (HARD_KINDS.includes(kindOf(step)) || neverLight(step) || step.level > 1 || !!step.doctorFirst);
 
 export type Built = { plan: PlanItem[]; minutes: number; intensity: Intensity; /** Exercises that were left out, and why. */ left: { title: string; why: string }[] };
 

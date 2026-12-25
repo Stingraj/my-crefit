@@ -1,6 +1,7 @@
 import { VOICES, type VoiceId } from '@/content/voices';
 
 import { exercisesAreSafe, numbersAreKnown, topicOf, type Topic } from './chat';
+import { seriousIn } from './serious';
 import { wordsToDigits } from './speech';
 import type { History } from './today';
 
@@ -24,6 +25,8 @@ export const nextState = (state: TalkState, event: TalkEvent): TalkState => (eve
 export type Command = { kind: 'stop' } | { kind: 'repeat' } | { kind: 'mute' } | { kind: 'bye' } | { kind: 'voice'; voice: VoiceId | null };
 
 export function commandIn(text: string): Command | null {
+  // “Change your voice, I want to die” is not about his voice.
+  if (seriousIn(text)) return null;
   const t = text.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
     .replace(/^(?:(?:hey|ok|okay|please|mo|wait|sorry|now|can you|could you) )+/, '').replace(/(?: (?:please|now|mo|thanks|thank you))+$/, '');
   if (/^(stop|stop (talking|speaking|it|that)|be quiet|quiet|shut up|shush|hush|enough|thats enough|bas|chup)$/.test(t)) return { kind: 'stop' };

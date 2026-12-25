@@ -9,7 +9,6 @@ import { focusTint } from '@/components/workout';
 import { comboMove } from '@/content/combos';
 import { EXPERT } from '@/content/expert';
 import { findWorkout } from '@/content/workouts';
-import { getRepo } from '@/db';
 import { useTheme } from '@/design/theme';
 import { space } from '@/design/tokens';
 import { bump } from '@/design/touch';
@@ -19,6 +18,7 @@ import { asMeal, ideaPrice } from '@/domain/food';
 import { bookOf } from '@/domain/kitchen';
 import { decide, type History } from '@/domain/today';
 import { buildWorkout } from '@/domain/workouts';
+import { keep } from '@/lib/keep';
 
 /** What you can do with an answer. */
 export function ChatCard({ card, history }: { card: Card; history: History }) {
@@ -48,7 +48,7 @@ export function ChatCard({ card, history }: { card: Card; history: History }) {
         return [link(<FoodIcon look={food.look} size={52} />, food.name, `${servings === 1 ? '' : `${servings} servings, `}${x.kcal} kcal, ${Math.round(x.protein)} g protein, ₹${ideaPrice({ food, servings })}`, () => router.push('/food'))];
       })}</View>;
     }
-    case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => { void getRepo().then((r) => r.addWater(250)); bump('success'); }} />;
+    case 'water': return <Button kind="quiet" small icon="drop" title="Add a glass, 250 ml" onPress={() => void keep((r) => r.addWater(250)).then((saved) => { if (saved) bump('success'); })} />;
     case 'sleep': return <Button kind="quiet" small icon="moon" title="Open sleep" onPress={() => router.push('/sleep')} />;
     case 'runs': return <Button kind="quiet" small icon="run" title="See my runs" onPress={() => router.push('/history?filter=run&period=ever')} />;
     case 'progress': return <Button kind="quiet" small icon="progress" title="See my progress" onPress={() => router.push('/progress')} />;

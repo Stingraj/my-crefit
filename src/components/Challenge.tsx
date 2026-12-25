@@ -12,6 +12,7 @@ import type { Day } from '@/domain/dates';
 import { slotAt } from '@/domain/food';
 import { sayLength } from '@/domain/sleep';
 import { decide, type History } from '@/domain/today';
+import { keep } from '@/lib/keep';
 
 export const LOOK: Record<TaskKind, { icon: IconName; topic: Topic }> = {
   move: { icon: 'run', topic: 'train' }, skill: { icon: 'skate', topic: 'train' }, water: { icon: 'drop', topic: 'water' }, sleep: { icon: 'moon', topic: 'sleep' }, food: { icon: 'food', topic: 'food' }, hand: { icon: 'check', topic: 'train' },
@@ -45,8 +46,8 @@ export function TaskList({ challenge, tasks, day, history }: { challenge: DayCha
     const open = (label: string, url: Href) => ({ label, press: () => router.push(url) });
     switch (kind) {
       case 'move': { const advice = decide(history); return advice.kind === 'train' && advice.plan.length ? open('Train', '/workout/today') : open('Easy one', '/workout/morning'); }
-      case 'skill': return open('Skills', '/train?view=skills');
-      case 'water': return { label: '+ 1 glass', press: () => void getRepo().then((r) => r.addWater(250)) };
+      case 'skill': return { label: 'Skills', press: () => router.dismissTo('/train?view=skills') };
+      case 'water': return { label: '+ 1 glass', press: () => void keep((r) => r.addWater(250)) };
       case 'sleep': return open('Log', '/sleep');
       case 'food': return open('Log', { pathname: '/food/add', params: { slot: slotAt(new Date().getHours()) } });
       case 'hand': return null;

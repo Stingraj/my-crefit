@@ -14,6 +14,7 @@ import { planItem } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useLeaveForm } from '@/lib/leave';
 import { readLibrary } from '@/lib/history';
+import { keep } from '@/lib/keep';
 
 export default function EditWorkout() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -44,8 +45,7 @@ function Editor({ workout, library }: { workout: Workout | null; library: Librar
   };
   const remove = async () => {
     if (!await confirm(`Delete ${workout!.title}?`, 'Sessions you already did with it stay in your history.', 'Delete')) return;
-    await (await getRepo()).deleteWorkout(workout!.id);
-    router.dismissTo({ pathname: '/train', params: { view: 'workouts' } });
+    if (await keep((r) => r.deleteWorkout(workout!.id))) router.dismissTo({ pathname: '/train', params: { view: 'workouts' } });
   };
 
   return (

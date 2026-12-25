@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { LevelLines } from '@/components/LevelLines';
 import { Waiting } from '@/components/State';
-import { useRepo, getRepo } from '@/db';
+import { useRepo } from '@/db';
 import { space } from '@/design/tokens';
 import { Button, Card, goBack, Row, Screen, Section, Text } from '@/design/ui';
 import { AREA_NAMES, balanceGap, placements, weakLinks, type Area } from '@/domain/bodyCheck';
@@ -10,6 +10,7 @@ import { describeDay } from '@/domain/dates';
 import { LADDER_BY_ID, LEVELS } from '@/content/path';
 import { confirm } from '@/lib/confirm';
 import { useToday } from '@/lib/history';
+import { keep } from '@/lib/keep';
 
 const MEANING: Record<Area, string> = {
   push: 'It limits every press, and later the handstand.', pull: 'It limits climbing, hanging and your posture.', legs: 'They drive your jumps, landings and runs.',
@@ -36,8 +37,7 @@ export default function BodyCheckResult() {
 
   const remove = async () => {
     if (!await confirm('Delete this Body Check?', 'Its levels disappear from your history. Your training sessions stay.', 'Delete')) return;
-    await (await getRepo()).deleteBodyCheck(check.id);
-    goBack();
+    if (await keep((r) => r.deleteBodyCheck(check.id))) goBack();
   };
 
   return (

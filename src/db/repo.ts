@@ -107,6 +107,13 @@ export async function upsertRow(db: Db, table: SyncedTable, row: Row) {
   );
 }
 
+/**
+ * The newer copy of a row wins, so a change must never look older than the row it changes.
+ * That happens when the phone's clock was ahead and is right again. Then the change counts as one millisecond newer.
+ * It takes the time twice.
+ */
+const STAMP = "updated_at = CASE WHEN ? >= updated_at THEN ? ELSE strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds') END";
+
 /** All reads and writes of the user's own data. Every write marks the row for upload. */
 export function createRepo(db: Db, tools: { newId: () => string; now?: () => Date; changed?: () => void; /** A run or its route was deleted, so copies of it must go too. */ removed?: () => void }) {
   const now = tools.now ?? (() => new Date());
@@ -115,7 +122,9 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
 
   async function insert(table: SyncedTable, values: Record<string, unknown>, to: Db = db): Promise<string> {
     const id = (values.id as string | undefined) ?? tools.newId();
-    const at = now().toISOString();
+    // With an id of its own, the row may be back after it was deleted.
+    const [old] = values.id ? await to.all<{ updated_at: string }>(`SELECT updated_at FROM ${table} WHERE id = ?`, [id]) : [];
+    const at = old && Date.parse(old.updated_at) > now().getTime() ? new Date(Date.parse(old.updated_at) + 1).toISOString() : now().toISOString();
     await upsertRow(to, table, encode(table, { ...values, id, created_at: at, updated_at: at, deleted_at: null, dirty: 1 }));
     return id;
   }
@@ -123,7 +132,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
   async function update(table: SyncedTable, id: string, values: Record<string, unknown>, to: Db = db) {
     const row = encode(table, { ...values, updated_at: now().toISOString(), dirty: 1 });
     const keys = Object.keys(row);
-    await to.run(`UPDATE ${table} SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, [...keys.map((k) => row[k]!), id]);
+    await to.run(`UPDATE ${table} SET ${keys.map((k) => (k === 'updated_at' ? STAMP : `${k} = ?`)).join(', ')} WHERE id = ?`, [...keys.flatMap((k) => (k === 'updated_at' ? [row[k]!, row[k]!] : [row[k]!])), id]);
   }
 
   const remove = (table: SyncedTable, id: string, to: Db = db) => update(table, id, { deleted_at: now().toISOString() }, to);
@@ -140,7 +149,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
   async function removeSet(id: string, to: Db) {
     const at = now().toISOString();
     await remove('training_sets', id, to);
-    await to.run('UPDATE outings SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
+    await to.run(`UPDATE outings SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE id = ? AND deleted_at IS NULL`, [at, at, at, id]);
     await to.run('DELETE FROM routes WHERE id = ?', [id]);
   }
 
@@ -185,8 +194,8 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async deleteBodyCheck(id: string) {
       const at = now().toISOString();
       await db.transaction(async (tx) => {
-        await tx.run('UPDATE body_check_results SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE body_check_id = ?', [at, at, id]);
-        await tx.run('UPDATE body_checks SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?', [at, at, id]);
+        await tx.run(`UPDATE body_check_results SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE body_check_id = ?`, [at, at, at, id]);
+        await tx.run(`UPDATE body_checks SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE id = ?`, [at, at, at, id]);
       });
       changed();
     },
@@ -233,10 +242,10 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async deleteSession(id: string) {
       const at = now().toISOString();
       await db.transaction(async (tx) => {
-        await tx.run('UPDATE training_sets SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
-        await tx.run('UPDATE outings SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL', [at, at, id]);
-        await tx.run('UPDATE training_sessions SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ?', [at, at, id]);
-        await tx.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
+        await tx.run(`UPDATE training_sets SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL`, [at, at, at, id]);
+        await tx.run(`UPDATE outings SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE session_id = ? AND deleted_at IS NULL`, [at, at, at, id]);
+        await tx.run(`UPDATE training_sessions SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE id = ?`, [at, at, at, id]);
+        await tx.run(`UPDATE activity_shares SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE id = ? AND deleted_at IS NULL`, [at, at, at, id]);
         await tx.run('DELETE FROM routes WHERE session_id = ?', [id]);
       });
       changed();
@@ -255,12 +264,12 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     },
     async stopSharing(id: string) {
       const at = now().toISOString();
-      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE id = ? AND deleted_at IS NULL', [at, at, id]);
+      await db.run(`UPDATE activity_shares SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE id = ? AND deleted_at IS NULL`, [at, at, at, id]);
       changed();
     },
     async stopSharingAll() {
       const at = now().toISOString();
-      await db.run('UPDATE activity_shares SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
+      await db.run(`UPDATE activity_shares SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE deleted_at IS NULL`, [at, at, at]);
       changed();
     },
 
@@ -419,7 +428,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async deleteDayChallenge(id: string) {
       const at = now().toISOString();
       await db.transaction(async (tx) => {
-        await tx.run('UPDATE challenge_ticks SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE challenge_id = ? AND deleted_at IS NULL', [at, at, id]);
+        await tx.run(`UPDATE challenge_ticks SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE challenge_id = ? AND deleted_at IS NULL`, [at, at, at, id]);
         await remove('day_challenges', id, tx);
       });
       changed();
@@ -670,7 +679,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     },
     async deleteNight(day: Day) {
       const at = now().toISOString();
-      await db.run('UPDATE sleep_logs SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE day = ? AND deleted_at IS NULL', [at, at, day]);
+      await db.run(`UPDATE sleep_logs SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE day = ? AND deleted_at IS NULL`, [at, at, at, day]);
       changed();
     },
 
@@ -717,7 +726,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
       const at = now().toISOString();
       await db.transaction(async (tx) => {
         await remove('own_foods', id, tx);
-        await tx.run('UPDATE planned_meals SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE food_id = ? AND deleted_at IS NULL', [at, at, id]);
+        await tx.run(`UPDATE planned_meals SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE food_id = ? AND deleted_at IS NULL`, [at, at, at, id]);
       });
       changed();
     },
@@ -735,8 +744,8 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     async replacePlan(meals: Omit<PlannedMeal, 'id'>[]) {
       const at = now().toISOString();
       await db.transaction(async (tx) => {
-        await tx.run('UPDATE planned_meals SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE deleted_at IS NULL', [at, at]);
-        await tx.run("UPDATE shopping_marks SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE state = 'bought' AND deleted_at IS NULL", [at, at]);
+        await tx.run(`UPDATE planned_meals SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE deleted_at IS NULL`, [at, at, at]);
+        await tx.run(`UPDATE shopping_marks SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE state = 'bought' AND deleted_at IS NULL`, [at, at, at]);
         for (const meal of meals) await insert('planned_meals', meal, tx);
       });
       changed();
@@ -773,7 +782,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     },
     async deleteWeight(day: Day) {
       const at = now().toISOString();
-      await db.run('UPDATE weight_logs SET deleted_at = ?, updated_at = ?, dirty = 1 WHERE day = ? AND deleted_at IS NULL', [at, at, day]);
+      await db.run(`UPDATE weight_logs SET deleted_at = ?, ${STAMP}, dirty = 1 WHERE day = ? AND deleted_at IS NULL`, [at, at, at, day]);
       changed();
     },
 
@@ -788,7 +797,7 @@ export function createRepo(db: Db, tools: { newId: () => string; now?: () => Dat
     },
     async clearChat() {
       const at = now().toISOString();
-      await db.run("UPDATE chat_messages SET deleted_at = ?, updated_at = ?, body = '', card = 'null', dirty = 1 WHERE deleted_at IS NULL", [at, at]);
+      await db.run(`UPDATE chat_messages SET deleted_at = ?, ${STAMP}, body = '', card = 'null', dirty = 1 WHERE deleted_at IS NULL`, [at, at, at]);
       changed();
     },
 

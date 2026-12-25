@@ -193,6 +193,26 @@ describe('blocking', () => {
     for (const status of ['pending', 'accepted']) expect((await ravi.client.from('follows').insert({ follower_id: ravi.id, followed_id: asha.id, status })).error?.code).toBe('42501');
   });
 
+  it('lasts when the blocked person leaves Friends and comes back, and so does a no', async () => {
+    const [asha, ravi, mira] = await members('Asha', 'Ravi', 'Mira');
+    await connect(ravi, asha);
+    const hers = await trainAndShare(asha);
+    await asha.social.block(ravi.id);
+    expect(await ravi.social.request(mira.id)).toBe('pending');
+    await mira.social.remove(ravi.id);
+    await ravi.social.leave();
+    expect(await asha.social.blocked()).toEqual([]); // Without a card there is no name to show.
+    const again = `back_${crypto.randomUUID().slice(0, 8)}`;
+    expect(await ravi.social.saveCard({ username: again, name: 'Someone new' })).toBeNull();
+    expect(await ravi.social.request(asha.id)).toBe('not_found');
+    expect(await ravi.social.find(asha.username)).toBeNull();
+    expect(await waysToSee(ravi.client, ravi.id, asha.id, hers)).toEqual([]);
+    expect(await ravi.social.request(mira.id)).toBe('wait');
+    expect(await asha.social.blocked()).toEqual([{ user_id: ravi.id, username: again, name: 'Someone new' }]);
+    await asha.social.unblock(ravi.id);
+    expect(await ravi.social.request(asha.id)).toBe('pending');
+  });
+
   it('brings nothing back after unblocking, until a new request is approved', async () => {
     const [asha, ravi] = await members('Asha', 'Ravi');
     await connect(ravi, asha);

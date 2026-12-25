@@ -2,6 +2,7 @@ import { MAX_RUN_DAYS, RACES, type RaceId, type Workout } from '@/content/runPla
 
 import { daysBetween, describeDay, fromDay, type Day } from './dates';
 import type { Challenge, ChallengeState } from './rewards';
+import { attemptSoon } from './officialRecords';
 import { runToday, type PlannedRun, type PlanState, type RunPlan } from './runPlan';
 import { formatKm } from './running';
 import type { History } from './today';
@@ -49,6 +50,7 @@ export function todayCard(h: History): RunCardText | null {
   const { state, due, catchUp, next, ranToday, paused } = day;
   const base = { week: weekName(state), note: planChange(state), action: null };
   const upcoming = next && `${small(workoutText(next.workout))}`;
+  const attempt = attemptSoon(h);
 
   if (state.status === 'finished') {
     if (daysBetween(state.finishedOn!, today) >= 7) return null;
@@ -57,13 +59,14 @@ export function todayCard(h: History): RunCardText | null {
   if (paused) {
     return { ...base, note: null, label: 'Today’s run', title: 'Your running plan is paused', text: paused.text, action: { title: paused.fix === 'check' ? 'Repeat the Body Check' : 'It’s better now', main: false, to: paused.fix === 'check' ? '/body-check' : '/profile/safety' } };
   }
+  if (due && attempt) return { ...base, label: 'Today’s run', title: workoutText(due.workout), text: `Your record attempt is ${attempt.when}, so save your strength. This run can wait until after it.`, action: { title: 'Run it anyway', main: false, run: due.workout } };
   if (due) {
     const sofar = ranToday ? `${ranToday.metres ? formatKm(ranToday.metres) : `${Math.round(ranToday.seconds / 60)} minutes`} so far today. ` : '';
     return { ...base, label: 'Today’s run', title: workoutText(due.workout), text: sofar + due.workout.how, action: { title: 'Start run', main: true, run: due.workout } };
   }
   if (ranToday) return { ...base, label: 'Today’s run', title: `Done, ${ranToday.metres ? formatKm(ranToday.metres) : `${Math.round(ranToday.seconds / 60)} minutes`}`, text: next ? `Next: ${upcoming}, ${comingDay(next.day, today)}.` : '' };
   if (state.status === 'waiting') return { ...base, label: `Your plan starts ${comingDay(next!.day, today)}`, title: workoutText(next!.workout), text: next!.workout.how };
-  if (catchUp) {
+  if (catchUp && !attempt) {
     return { ...base, label: `Still open from ${weekday(catchUp.day)}`, title: workoutText(catchUp.workout), text: next ? `Or leave it. Next: ${upcoming}, ${comingDay(next.day, today)}.` : 'Or leave it.', action: { title: 'Run it today', main: false, run: catchUp.workout } };
   }
   return next ? { ...base, label: 'No run today', title: `Next: ${upcoming}`, text: `${capital(comingDay(next.day, today))}.` } : null;

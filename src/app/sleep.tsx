@@ -16,6 +16,7 @@ import { bedtimeFor, cyclesOf, QUALITIES, readiness, sayLength, sayTime, sleepMi
 import type { History } from '@/domain/today';
 import { confirm } from '@/lib/confirm';
 import { useHistory } from '@/lib/history';
+import { keep } from '@/lib/keep';
 import { Mo, MoFace } from '@/mo/Mo';
 
 const FACES = ['worried', 'sleepy', 'happy', 'joy'] as const;
@@ -45,7 +46,7 @@ function SleepDay({ history, day, onDay }: { history: History; day: string; onDa
     try { await (await getRepo()).saveNight({ day, ...draft }); bump('success'); setState('saved'); } catch { setState('failed'); }
   };
   const remove = async () => {
-    if (await confirm('Delete this night?', 'Your averages and today’s plan are worked out again without it.', 'Delete')) { await (await getRepo()).deleteNight(day); goBack(); }
+    if (await confirm('Delete this night?', 'Your averages and today’s plan are worked out again without it.', 'Delete')) { if (await keep((r) => r.deleteNight(day))) goBack(); }
   };
 
   return (
@@ -89,8 +90,8 @@ function SleepDay({ history, day, onDay }: { history: History; day: string; onDa
       </Section>
       <Section title="Your sleep goal">
         <Card style={{ gap: space.l }}>
-          <Time wide label="I want to wake up at" value={profile.wake_time} onChange={(wake_time) => void getRepo().then((r) => r.saveProfile({ wake_time }))} />
-          <Nudge label="Sleep each night" text={sayLength(profile.sleep_goal_min)} onLess={() => void getRepo().then((r) => r.saveProfile({ sleep_goal_min: Math.max(360, profile.sleep_goal_min - 15) }))} onMore={() => void getRepo().then((r) => r.saveProfile({ sleep_goal_min: Math.min(660, profile.sleep_goal_min + 15) }))} />
+          <Time wide label="I want to wake up at" value={profile.wake_time} onChange={(wake_time) => void keep((r) => r.saveProfile({ wake_time }))} />
+          <Nudge label="Sleep each night" text={sayLength(profile.sleep_goal_min)} onLess={() => void keep((r) => r.saveProfile({ sleep_goal_min: Math.max(360, profile.sleep_goal_min - 15) }))} onMore={() => void keep((r) => r.saveProfile({ sleep_goal_min: Math.min(660, profile.sleep_goal_min + 15) }))} />
         </Card>
         <Text kind="small" tone="soft" style={{ marginTop: space.m }}>Most adults need seven hours or more. Cycles are counted from the length only, about 90 minutes each. Your phone doesn’t measure your sleep. If you often sleep badly for weeks, talk to a doctor.</Text>
       </Section>

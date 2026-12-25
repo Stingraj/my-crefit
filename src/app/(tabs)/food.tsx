@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { amount, IdeaCard, MealSheet, sayServings, slotName } from '@/components/food';
 import { DIETS, labelOf } from '@/components/questions';
 import { Waiting } from '@/components/State';
-import { getRepo, type Meal, type MealSlot } from '@/db';
+import type { Meal, MealSlot } from '@/db';
 import { Arch } from '@/design/Rings';
 import { useTheme } from '@/design/theme';
 import { gutter, radius, space } from '@/design/tokens';
@@ -17,6 +17,7 @@ import { addUp, asMeal, dayOf, mealsOn, missingForTarget, sameAsBefore, SLOTS, s
 import { foodToday, planDays, shoppingList, upcoming } from '@/domain/shopping';
 import { decide } from '@/domain/today';
 import { useHistory } from '@/lib/history';
+import { keep } from '@/lib/keep';
 
 const SIZES = [150, 250, 500];
 
@@ -53,8 +54,8 @@ export default function FoodScreen() {
   const yesterday = meals.length ? [] : mealsOn(history.meals, before);
 
   const add = (slot: MealSlot) => router.push({ pathname: '/food/add', params: { slot, day } });
-  const log = (idea: MealIdea) => { void getRepo().then((r) => r.addMeal({ ...asMeal(idea.food, idea.slot, idea.servings), day: today })); bump('success'); setPicked(null); };
-  const repeat = (old: Meal[]) => { void getRepo().then((r) => r.addMeals(old.map(({ meal, food_id, name, servings, kcal, protein, carbs, fat }) => ({ day, meal, food_id, name, servings, kcal, protein, carbs, fat })))); bump('success'); };
+  const log = (idea: MealIdea) => { void keep((r) => r.addMeal({ ...asMeal(idea.food, idea.slot, idea.servings), day: today }), 'meal').then((saved) => { if (saved) { bump('success'); setPicked(null); } }); };
+  const repeat = (old: Meal[]) => { void keep((r) => r.addMeals(old.map(({ meal, food_id, name, servings, kcal, protein, carbs, fat }) => ({ day, meal, food_id, name, servings, kcal, protein, carbs, fat }))), 'meal').then((saved) => { if (saved) bump('success'); }); };
   const swap = (idea: MealIdea) => {
     const tried = [...swaps.tried, idea.food.id];
     const next = swapIdea(ideas, idea.slot, tried, profile, target, today, logged, book);
@@ -62,7 +63,7 @@ export default function FoodScreen() {
     if (found.food.id === idea.food.id) { setSwaps({ ...swaps, tried: [], note: next.note }); return; }
     setSwaps({ chosen: planned ? {} : { ...swaps.chosen, [idea.slot]: found }, tried, note: null });
     const row = history.kitchen.plan.find((m) => m.day === today && m.meal === idea.slot);
-    if (planned && row) void getRepo().then((r) => r.updatePlanned(row.id, { food_id: found.food.id, servings: found.servings }));
+    if (planned && row) void keep((r) => r.updatePlanned(row.id, { food_id: found.food.id, servings: found.servings }));
   };
   const has = [food.left.kcal !== null && food.left.kcal > 0 ? `${amount(food.left.kcal)} kcal` : '', food.left.kcal !== null && food.left.kcal > 0 ? `${food.left.protein} g protein` : '', Number.isFinite(food.left.budget) ? `₹${food.left.budget}` : ''].filter(Boolean);
   const haves = has.length > 1 ? `${has.slice(0, -1).join(', ')} and ${has.at(-1)}` : has[0];
@@ -78,7 +79,7 @@ export default function FoodScreen() {
         {[6, 5, 4, 3, 2, 1, 0].map((n) => {
           const d = addDays(today, -n), on = d === day, any = mealsOn(history.meals, d).length > 0;
           return (
-            <Pressable key={d} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={dayLabel(d, today)} onPress={() => { bump('tick'); setPicked(d); }} style={[styles.day, { backgroundColor: on ? theme.ink : 'transparent' }]}>
+            <Pressable key={d} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={dayLabel(d, today)} onPress={() => { bump('tick'); setPicked(d === today ? null : d); }} style={[styles.day, { backgroundColor: on ? theme.ink : 'transparent' }]}>
               <Text kind="small" style={{ color: on ? theme.background : theme.soft }}>{fromDay(d).toLocaleDateString('en-IN', { weekday: 'narrow' })}</Text>
               <Text kind="strong" style={{ color: on ? theme.background : theme.ink }}>{Number(d.slice(8))}</Text>
               <View style={[styles.mark, { backgroundColor: any ? theme.hue.food.main : 'transparent' }]} />
@@ -166,8 +167,8 @@ export default function FoodScreen() {
         <Card style={{ gap: space.m }}>
           <View><Text kind="figure">{amount(water)} ml</Text><Text tone="soft">{water < profile.water_target_ml ? `${amount(profile.water_target_ml - water)} ml to go until ${day === today ? 'today’s' : 'the'} target` : `You reached ${day === today ? 'today’s' : 'the'} target`}</Text></View>
           <Stroke value={water / profile.water_target_ml} color={theme.hue.water.main} label="Water" height={12} />
-          {day === today ? <View style={{ flexDirection: 'row', gap: space.s }}>{SIZES.map((ml) => <Press key={ml} label={`Add ${ml} ml`} onPress={() => void getRepo().then((r) => r.addWater(ml))} face={theme.hue.water.tint} edge={theme.hue.water.main} style={{ flex: 1 }} inner={styles.size}><Text kind="strong" style={{ color: theme.hue.water.text }}>{ml} ml</Text></Press>)}</View> : null}
-          {water > 0 && day === today ? <Button kind="text" title="Undo the last drink" onPress={() => void getRepo().then((r) => r.undoWater())} /> : null}
+          {day === today ? <View style={{ flexDirection: 'row', gap: space.s }}>{SIZES.map((ml) => <Press key={ml} label={`Add ${ml} ml`} onPress={() => void keep((r) => r.addWater(ml))} face={theme.hue.water.tint} edge={theme.hue.water.main} style={{ flex: 1 }} inner={styles.size}><Text kind="strong" style={{ color: theme.hue.water.text }}>{ml} ml</Text></Press>)}</View> : null}
+          {water > 0 && day === today ? <Button kind="text" title="Undo the last drink" onPress={() => void keep((r) => r.undoWater())} /> : null}
         </Card>
       </Section>
 

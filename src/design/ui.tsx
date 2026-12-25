@@ -284,7 +284,7 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, label,
       <View style={styles.stepperValue}>
         <TextInput
           accessibilityLabel={label} value={draft ?? String(value)} keyboardType="decimal-pad" selectTextOnFocus
-          onChangeText={(text) => { const clean = text.replace(',', '.').replace(/[^0-9.]/g, ''); setDraft(clean); const n = Number(clean); if (Number.isFinite(n)) onChange(clamp(n)); }}
+          onChangeText={(text) => { const clean = text.replace(',', '.').replace(/[^0-9.]/g, ''); setDraft(clean); const n = Number(clean); if (clean && Number.isFinite(n)) onChange(clamp(n)); }}
           onFocus={() => setFocused(true)} onBlur={() => { setDraft(null); setFocused(false); }}
           style={[big ? type.count : type.big, styles.number, noOutline, { color: theme.ink, borderColor: focused ? theme.accent : 'transparent' }]}
         />

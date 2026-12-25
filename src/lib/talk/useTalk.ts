@@ -8,6 +8,7 @@ import { getRepo, type ChatMessage } from '@/db';
 import { getSetting, setSetting } from '@/db/settings';
 import { KEPT_PACES, type Pace } from '@/domain/talk';
 import type { History } from '@/domain/today';
+import { notSaved } from '@/lib/confirm';
 
 import { answer, type AskAloud } from './brain';
 import { Conversation } from './conversation';
@@ -40,8 +41,8 @@ export function useTalk(history: History, messages: readonly ChatMessage[], onPh
       ears, mouth,
       answer: (text, said, voice, signal) => answer({ text, history: latest.current.history, messages: said, voice, signal }, getSetting('ai_coach', false) ? askAloud : null),
       save: (message) => { if (getSetting('talk_keep', true)) void getRepo().then((repo) => repo.addChat(message)).catch(() => undefined); },
-      settings: { voice: () => voiceOf(getSetting<string>('talk_voice', DEFAULT_VOICE)).id, setVoice: (v) => void setSetting('talk_voice', v), interrupt: () => getSetting('talk_interrupt', true) },
-      measured: (pace) => void setSetting('talk_paces', [...getSetting<Pace[]>('talk_paces', []), pace].slice(-KEPT_PACES)),
+      settings: { voice: () => voiceOf(getSetting<string>('talk_voice', DEFAULT_VOICE)).id, setVoice: (v) => void setSetting('talk_voice', v).catch(notSaved), interrupt: () => getSetting('talk_interrupt', true) },
+      measured: (pace) => void setSetting('talk_paces', [...getSetting<Pace[]>('talk_paces', []), pace].slice(-KEPT_PACES)).catch(() => undefined),
       chooseVoice: () => latest.current.chooseVoice(),
     }, messages);
     return { conversation, ears, mouth };
@@ -58,7 +59,7 @@ export function useTalk(history: History, messages: readonly ChatMessage[], onPh
       const { hello } = voiceOf(conversation.snapshot().voice);
       // The first conversation starts with the first hello, and later ones take turns.
       const count = getSetting('talk_count', 0);
-      void setSetting('talk_count', count + 1);
+      void setSetting('talk_count', count + 1).catch(() => undefined);
       conversation.start(hello[count % hello.length]!);
     });
     const app = AppState.addEventListener('change', (state) => { if (state === 'background') conversation.end(); });
