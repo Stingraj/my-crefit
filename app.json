@@ -3,7 +3,15 @@
     "name": "MOTION",
     "slug": "motion",
     "scheme": "motion",
+ claude/bold-brown-5g9lmr
+ claude/bold-brown-5g9lmr
+    "version": "0.9.1",
+
+    "version": "0.13.0",
+ claude/relaxed-gauss-vybf06
+
     "version": "0.13.1",
+ claude/relaxed-gauss-vybf06
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +24,15 @@
     },
     "android": {
       "package": "com.stingraj.motion",
+ claude/bold-brown-5g9lmr
+ claude/bold-brown-5g9lmr
+      "versionCode": 11,
+
+      "versionCode": 14,
+ claude/relaxed-gauss-vybf06
+
       "versionCode": 15,
+ claude/relaxed-gauss-vybf06
       "adaptiveIcon": {
         "backgroundColor": "#FFE2C4",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -1,6 +1,14 @@
 {
   "name": "motion",
+ claude/bold-brown-5g9lmr
+ claude/bold-brown-5g9lmr
+  "version": "0.9.1",
+
+  "version": "0.13.0",
+ claude/relaxed-gauss-vybf06
+
   "version": "0.13.1",
+ claude/relaxed-gauss-vybf06
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/bricolage-grotesque": "^0.4.2",

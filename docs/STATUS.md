@@ -1,6 +1,14 @@
 # Status
 
+ claude/bold-brown-5g9lmr
+ claude/bold-brown-5g9lmr
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.9.1: long challenges, achievements for everything you save, things Mo can wear, and reminders, on top of the rebuilt Today, training and finishing. Walks, rides, Friends, and food with a shopping list are part of the same app now.
+
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.13.0: talking with Mo. Version 0.12.0 brought counting push-ups and squats, and timing planks, with the camera. Version 0.11.0 brought a history of everything you did, and one set of running records from every kind of run. Version 0.10.0 brought combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
+ claude/relaxed-gauss-vybf06
+
 Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.13.1 fixes what a full check found: safer advice, syncing that loses nothing, and fewer slips from a double tap or a wrong button. Version 0.13.0 brought talking with Mo. Version 0.12.0 brought counting push-ups and squats, and timing planks, with the camera. Version 0.11.0 brought a history of everything you did, and one set of running records from every kind of run. Version 0.10.0 brought combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
+ claude/relaxed-gauss-vybf06
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
