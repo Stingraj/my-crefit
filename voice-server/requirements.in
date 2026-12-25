@@ -1,0 +1,9 @@
+onnxruntime==1.32.0
+numpy==2.5.5
+misaki==0.9.4
+spacy==3.8.21
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl#sha256=1932429db727d4bff3deed6b34cfc05df17794f4a52eeb26cf8928f7c1a0fb85
+num2words==0.5.14
+soundfile==0.14.0
+starlette==1.11.2
+uvicorn==0.58.0

@@ -103,7 +103,8 @@ export default function Today() {
         </Press>
         <View style={styles.hero}>
           <View style={{ position: 'absolute', bottom: -sun * 0.42, width: sun, height: sun, borderRadius: sun / 2, backgroundColor: theme.sun }} />
-          <Mo move={move} mood={mood} width={260} height={214} label={`${profile.coach_name}, your coach. Tap to play`} />
+          <Mo move={move} mood={mood} width={260} height={214} label={`${profile.coach_name}, your coach. Tap to talk`} onPress={() => router.push('/talk')} />
+          <Press label={`Talk to ${profile.coach_name}`} onPress={() => router.push('/talk')} round={radius.pill} face={theme.card} border={theme.track} style={styles.talk} inner={styles.talkIn}><Icon name="mic" size={18} color={theme.hue.train.text} width={2.4} /><Text kind="label">Talk</Text></Press>
         </View>
 
         {runFirst ? runCard : null}
@@ -150,6 +151,8 @@ export default function Today() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', gap: space.m, alignItems: 'center' },
   hero: { height: 222, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden', marginHorizontal: -gutter, marginTop: space.xs },
+  talk: { position: 'absolute', right: gutter, bottom: space.m },
+  talkIn: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: space.l },
   plan: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, paddingLeft: 20 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   beside: { marginTop: space.m, paddingVertical: space.xs },

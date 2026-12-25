@@ -1,6 +1,6 @@
 # Status
 
-Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.11.0: a history of everything you did, and one set of running records from every kind of run. Version 0.10.0 brought combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
+Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 2026. Version 0.13.0: talking with Mo. Version 0.12.0 brought counting push-ups and squats, and timing planks, with the camera. Version 0.11.0 brought a history of everything you did, and one set of running records from every kind of run. Version 0.10.0 brought combining skills, a record book for national and world records, and a coach for the whole body. Version 0.9.0 brought challenges, achievements, things Mo can wear and reminders.
 
 "Works" means it was used in a browser by an automated walk-through and is covered by tests. For GPS recordings, the walk-through used a simulated signal. **Nothing has been confirmed on a real phone yet.**
 
@@ -13,6 +13,8 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Today | One message from Mo, today's plan with a button that starts it at once, quick start for a run and a skate or walk, one card for training, food, water and sleep, and the week. A glass of water is one tap. The plus button logs anything in two taps |
 | Mo | A 3D tiger who shows the exercises, reacts to what you do and stands still when your phone asks for less motion |
 | Coach | Picks the session by fixed rules, and shows the reason and the records it used. Names what you haven't trained for two weeks. Chat with Mo about your training, food and sleep: he answers by fixed rules from your own records. A cry for help, an emergency, pain, illness and crash diets get a safe answer instead of a workout |
+| Talk with Mo | Tap Mo and talk, in English. He listens, answers aloud and moves his mouth with each sound. Talk over him or tap and he stops. Ask "How many push-ups did I do yesterday?" and he answers from your records, and says so when nothing is saved. "Repeat that", "stop", "mute", "change your voice" and "bye" work. The screen always shows whether the microphone is on, and what you both say can be read and kept |
+| Five voices | Sunny, Hype, Calm, Coach and Playful: five different speakers, each with its own way of talking. Listen to all of them before you choose |
 | Training | Guided sessions: sets, reps, holds, distance, tries, weights. A hold counts you in, fills a ring up to your target and is saved when you stop it. While you rest you see what comes next, can add 15 seconds, and can correct the set. Mo's voice explains the exercise and says when to go, when half is done, when the target is reached and what is next. It stays off until you turn it on, and then stays on. "Something hurts" takes everything that loads the painful place out of the session. Add an exercise on the way. Continue after closing the app |
 | Running plans | A first 5 km in 8 weeks, 10 km in 9 or a half marathon in 12, on 2 to 4 weekdays you choose. Today shows the run and starts it, with GPS or typed in. A run on another day of the week still counts. Miss most of a week, or its long run, and it repeats |
 | Safe running plans | A long run is never planned at more than a quarter above your longest single run of the last six weeks. After a break the plan starts lower, down to build-up weeks of 3 km. The 10 km plan needs a recent run of 3 km and the half marathon one of 5 km and an age of 16. Pain in the hip, knee, shin, calf, foot or ankle, a Body Check test that hurt there, or a health warning pauses the plan. No fast run beside the long run, and no leg training the day before or after it |
@@ -67,6 +69,8 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 | Mo on a real phone | He should move smoothly on Today and not make the phone hot. The browser test draws him without a graphics card, so it says nothing about speed |
 | AI answers in the chat | Off until there is a cloud project with an Anthropic key, and you turn them on in your profile. Your records, also the record book, are then sent to Claude, but no places or routes. Numbers in an answer are checked against your records. Messages about emergencies, pain, illness and crash diets are answered on the phone and not sent. No list of words catches every such message |
 | Android app | Install the test build on a phone |
+| Mo's own voices in a conversation | They need the voice server and an account, see [VOICE.md](VOICE.md). Until then he talks with your phone's own voice. The five samples always work |
+| Talking with Mo | Open Talk on a phone, first in a quiet room, then with noise, over the loudspeaker and with Bluetooth earphones. Talk over him. If he interrupts himself, turn off "Interrupt him by talking" in the settings of Talk. The page there also shows how long his answers take |
 | Reminders | Profile, then Reminders. Turn on one, allow notifications, and set the training time a few minutes ahead. It should come with the app closed, open the right screen when you tap it, and stay away on a day you already trained, on a rest day, and while you are recording. The rules are tested, but a browser can’t show reminders |
 | Practice videos | Open a skill, then "Your record", then "Film now" or "Choose a video". Play it, share a copy, delete it |
 | Camera body tracking | Profile, then "Test camera and GPS". Look for a skeleton that follows you |
@@ -82,6 +86,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 
 | Phase | What |
 |---|---|
+| Talk | A memory you can review and delete, voice commands that start a workout or save something, Mo's own voices during a workout, and spoken check-ins |
 | 4 | Counting pull-ups and lunges with the camera, and the other nine tests of the Body Check. More tips on form than depth, straight arms and the line of a plank |
 | 5 | Cooking steps, foods you want to avoid, ordering from a shop inside the app, logging with a barcode or a photo |
 | 6 | 75 Hard with its exact official rules. The ready 75-day challenge is our own, lighter version. Reminders for meals and for practising a skill |
@@ -91,6 +96,7 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 
 | What | Waiting for |
 |---|---|
+| Mo in Hindi, Telugu and Hinglish | Someone accepts the terms of the Indian speech models on Hugging Face, then tests with real speakers |
 | Accounts and Friends in the phone app | A Supabase project in the cloud. Until then the phone app works as a guest |
 | Friends in a public release | Someone who reads reports and acts on them. Apple and Google ask for this in apps where people write to each other |
 | iPhone app | A Mac or a cloud build, and a paid Apple Developer account. The code is shared, but it has never been compiled for iPhone |
@@ -99,6 +105,8 @@ Phases 3 and 6 of 7, with parts of phases 5 and 7, plus Friends. 24 December 202
 
 ## Known limits
 
+- Your phone's speech recognition turns speech into text. Some phones do that by themselves, others ask Apple or Google. The app says which it is.
+- Android 12 and older can't keep listening, so Mo starts again after each sentence, and some phones beep each time.
 - Reminders are planned for a week ahead each time the app opens or something is saved. Android can deliver them some minutes late to save battery.
 - A challenge follows the clock of the phone. The same challenge on two phones in different time zones can end a day at different times.
 - Small pictures of Mo, for example in the tab bar and in lists, don’t show what he wears.

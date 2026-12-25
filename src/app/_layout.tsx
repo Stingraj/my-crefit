@@ -108,6 +108,9 @@ function Screens() {
           <Stack.Screen name="food/plan" />
           <Stack.Screen name="food/list" />
           <Stack.Screen name="why" />
+          <Stack.Screen name="talk/index" options={{ animation: 'fade_from_bottom' }} />
+          <Stack.Screen name="talk/voices" />
+          <Stack.Screen name="talk/settings" />
           <Stack.Screen name="profile/index" />
           <Stack.Screen name="profile/[field]" />
           <Stack.Screen name="profile/location" />

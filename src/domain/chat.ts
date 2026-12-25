@@ -9,6 +9,7 @@ import { achievements, earnedOnly, nextUp, soFar } from './achievements';
 import { currentChallenge } from './challenge';
 import { bodyPlan, bodyState, movingMinutes, type BodyState } from './body';
 import { clash, comboDraft, danger, ideas, knows, partsIn, sameParts, whyNot, type Idea } from './combos';
+import { countAnswer, countIn, lastDays } from './counted';
 import { describeDay, weekOf, weekStreak } from './dates';
 import { bestOf, describeRule, formatAmount, formatBest } from './evidence';
 import { addUp, asMeal, ideaPrice, latestWeight, missingForTarget, trainingFood } from './food';
@@ -27,7 +28,7 @@ export type Card =
   | { kind: 'challenge'; id: string | null } | { kind: 'achievements' } | { kind: 'reminders' }
   | { kind: 'ideas'; ideas: { id: string | null; title: string; style: Style; parts: string[] }[] } | { kind: 'records' } | { kind: 'body' } | { kind: 'source'; id: string };
 
-export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'risky' | 'reminder' | 'challenge' | 'achievement' | 'combine' | 'official' | 'body' | 'tips' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
+export type Topic = 'emergency' | 'support' | 'pain' | 'ill' | 'crash' | 'risky' | 'reminder' | 'count' | 'well' | 'low' | 'challenge' | 'achievement' | 'combine' | 'official' | 'body' | 'tips' | 'time' | 'bedtime' | 'sleep' | 'food' | 'protein' | 'water' | 'weight' | 'record' | 'howto' | 'week' | 'waiting' | 'yoga' | 'motivation' | 'streak' | 'today' | 'hello' | 'thanks' | 'who' | 'unknown';
 export type ChatReply = { topic: Topic; body: string; card: Card | null; mood: 'happy' | 'joy' | 'sleepy' | 'focus' | 'worried' | 'proud'; move: MoveName };
 
 export const STARTERS = ['What should I train today?', 'Give me a combo idea', 'Is my whole body covered?', 'I only have 10 minutes', 'What should I eat?', 'My next record attempt', 'How many sets should I do?', 'How did I sleep?', 'I feel tired', 'Suggest some yoga', 'Plan my week', 'Show my records', 'Give me a challenge', 'How much water?'];
@@ -150,6 +151,13 @@ const YOGA = /\b(yoga|yogasanas?|asanas?|pranayam\w*|meditat\w*|breathing exerci
 /** Yoga is only mentioned: the question is about food, water or records, or the answer should be anything but yoga. */
 const NOT_YOGA = /\b(eat|eating|foods?|meals?|snacks?|breakfast|lunch|dinner|protein|water|drink\w*|hydrat\w*|calories?|kcal|streak|records?)\b|\b(dont|do not) (want|like|feel like)( to)?( do)?( any)? yoga\b|\b(no|not|hate|instead of) yoga\b(?! mat)/;
 
+/** The whole message is an answer to “How are you?”. */
+const FEELING = (words: string) => new RegExp(`^\\W*(?:(?:yeah|yes|oh|well|hey|hi|mo|im|i am|i feel|feeling|doing|its|it was|been|ive been|today|all|just|a|bit|little|quite|pretty|really|very|so|kind of|not|too)\\W+)*(?:${words})(?:\\W+(?:today|actually|thanks|thank you|and you|you|right now|now|mo|really|day|how about|how are|about))*\\W*$`);
+const WELL = FEELING('good|great|fine|well|amazing|awesome|fantastic|wonderful|happy|excited|alright|energetic|strong|bad');
+const LOW = FEELING('good|great|well|happy|bad|low|down|meh|so so|sad|rough|terrible|awful|horrible|lonely|anxious|stressed|upset|frustrated|overwhelmed');
+/** “Not bad” is good and “not great” isn't. */
+const feelsWell = (t: string) => WELL.test(t) && /\bnot\b/.test(t) === /\bbad\b/.test(t);
+const feelsLow = (t: string) => LOW.test(t) && !feelsWell(t);
 /** Wanting to avoid an injury is not having one. With a body part or any other word for pain, it stays a question about pain. */
 const PREVENT = /\b(prevent|avoid)(ing)? (getting )?(an? |any |sports? |training )?injur(y|ies|ed)\b/;
 const OFFICIAL = /\b(national|world|guinness|official|limca|india book|asia book) (book of )?records?\b|\brecord (attempts?|book)\b|\bguinness\b|\bbreak(ing)? (a|an|the|another) (\w+ ){0,3}record\b/;
@@ -182,6 +190,11 @@ export function topicOf(text: string, library: Library = STANDARD): Topic {
   if (Object.values(RISKY).some(is)) return 'risky';
   if (prevents) return 'tips';
   if (is(OFFICIAL) && !is(DAILY)) return 'official';
+  if (feelsWell(t)) return 'well';
+  if (feelsLow(t)) return 'low';
+  // The day doesn't matter here, only whether something is to be counted.
+  const counted = countIn(text, '2000-01-01');
+  if (counted && countAnswer(counted, { library, sets: [], sessions: [] })) return 'count';
   // “Remind me how to do a push-up” is a question about push-ups.
   if (is(/\bremind(er|ers|ing)?\b(?! me (how|what|which|who|when|where|why|of|about)\b)|\bnotif(y|ication|ications)\b|\balarm\b/)) return 'reminder';
   if (is(/\bchallenges?\b/)) return 'challenge';
@@ -278,6 +291,19 @@ export function reply(text: string, h: History, now: Date): ChatReply {
         : RISKY.weight.test(t) ? 'Not with a weight in your hands. You can’t catch yourself when you trip. Lift standing still, and run or skate with free hands.'
           : 'I won’t plan that one. With sharp or burning things, alcohol, traffic, closed eyes or no helmet, a small slip can become a serious injury. Practise the same move with soft balls or a light wooden staff, on flat, empty ground, and wear a helmet on a board.', null, 'worried', 'think');
     }
+
+    case 'count': {
+      const answer = countAnswer(countIn(text, today)!, h)!;
+      return say(answer.body, answer.exercise ? { kind: 'exercise', id: answer.exercise } : { kind: 'progress' }, 'proud', 'point');
+    }
+
+    case 'well': {
+      const advice = decide(h);
+      return advice.kind === 'train' && advice.plan.length ? say(`That’s good to hear! I have about ${advice.minutes} minutes ready for you today: ${advice.title.toLowerCase()}. Or we just talk.`, { kind: 'today' }, 'joy', 'cheer')
+        : say(`That’s good to hear! ${advice.message}`, advice.kind === 'check' ? { kind: 'check' } : null, 'joy', 'cheer');
+    }
+    case 'low':
+      return say('I’m sorry it’s one of those days. You don’t have to do much. Five quiet minutes of breathing or a short walk is enough, and resting is fine too. If it stays heavy, talk to someone you trust.', { kind: 'workout', id: 'yoga-breath' }, 'worried', 'sit');
 
     case 'reminder':
       return say('I can remind you on your phone to train, drink water, go to bed or finish your challenge. Pick what helps. I stay quiet when it’s already done.', { kind: 'reminders' }, 'happy', 'point');
@@ -538,6 +564,7 @@ export function coachFacts(h: History): string[] {
     ...(advice.plan.length ? [`Planned time: ${advice.minutes} minutes.${kcal ? ` About ${kcal} kcal.` : ''}`] : []),
     `Training days this week: ${weekOf(today).filter((d) => trainedDays(h.sets, h.library).includes(d)).length} of ${profile.days_per_week}.`,
     ...h.library.ladders.filter((l) => l.kind === 'body').map((l) => { const p = progress[l.id]; const s = p.ladder.steps[p.current]; return `${l.title}: level ${LEVELS[p.current]}, now on ${s.title}, goal ${describeRule(s)}.`; }),
+    ...lastDays(h),
     ...recent.flatMap((id) => { const step = h.library.find(id); const line = step && recordLine(step, h); return line ? [`Record. ${line}.`] : []; }),
     ...runRecords(h).map((r) => `Running record. ${r.title}: ${r.value}, ${describeDay(r.day, today)}.`),
     `Whole body, last seven days. ${bodyState(h).map((r) => `${r.title}: ${r.state}${r.goal ? ', part of a goal' : ''}`).join('. ')}.`,

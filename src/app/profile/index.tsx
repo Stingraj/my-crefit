@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
+import { AiChoice } from '@/components/AiChoice';
 import { DIETS, EQUIPMENT, EXPERIENCE, GOALS, labelOf, PARTS } from '@/components/questions';
 import { Waiting } from '@/components/State';
 import { getRepo, useRepo } from '@/db';
@@ -12,7 +13,6 @@ import { Button, Card, Choice, goBack, Row, Screen, Section, Text } from '@/desi
 import { FOOD_GOALS } from '@/domain/food';
 import type { ReminderKind, ReminderSettings } from '@/domain/reminders';
 import { sayLength, sayTime } from '@/domain/sleep';
-import { aiReady } from '@/lib/ai';
 import { confirm } from '@/lib/confirm';
 import { shareExport } from '@/lib/export';
 import { canRemind } from '@/lib/reminders';
@@ -27,9 +27,7 @@ export default function ProfileScreen() {
   const theme = useTheme();
   const { data, error, retry } = useRepo(async (repo) => ({ profile: await repo.profile(), weight: (await repo.weights()).at(-1) ?? null }));
   const profile = data?.profile;
-  const [ai, setAi] = useSetting('ai_coach', false);
   const [reminders] = useSetting<ReminderSettings | null>('reminders', null);
-  const [asking, setAsking] = useState<'idle' | 'busy' | 'missing'>('idle');
   const account = useAccount();
   const [look, setLook] = useSetting('appearance', 'system');
   const [exporting, setExporting] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -45,14 +43,6 @@ export default function ProfileScreen() {
     if (await confirm('Delete everything on this phone?', 'Your profile, training, own exercises, notes, videos, routes, food, sleep, weight, water and chat are deleted, also anything you are recording right now. There is no copy. You can export your data first, but the export has no videos.', 'Delete everything')) await account.wipePhone();
   };
   const signedIn = !!account.email;
-  const turnAi = async (on: boolean) => {
-    if (!on) { setAi(false); setAsking('idle'); return; }
-    if (!await confirm('Turn on AI answers?', 'When you ask something, your question, your last messages and your training, record book, food, sleep and health records are sent to Anthropic’s Claude to write the answer. Your name and email are not sent. Your chat stays in your account.', 'Turn on')) return;
-    setAsking('busy');
-    const ready = await aiReady();
-    setAsking(ready ? 'idle' : 'missing');
-    if (ready) setAi(true);
-  };
 
   return (
     <Screen onBack={goBack} title={profile.name}>
@@ -72,12 +62,9 @@ export default function ProfileScreen() {
       </Section>
 
       <Section title="Your coach">
-        <Card style={{ paddingVertical: 4 }}><Row title="Name" value={profile.coach_name} left={<MoFace size={40} background={theme.sun} />} onPress={() => router.push('/profile/coach')} /><Row title={`What ${profile.coach_name} wears`} detail="Earn new things by training" last onPress={() => router.push('/wardrobe')} /></Card>
+        <Card style={{ paddingVertical: 4 }}><Row title="Name" value={profile.coach_name} left={<MoFace size={40} background={theme.sun} />} onPress={() => router.push('/profile/coach')} /><Row title={`What ${profile.coach_name} wears`} detail="Earn new things by training" onPress={() => router.push('/wardrobe')} /><Row title={`Talking to ${profile.coach_name}`} detail="His voice, the microphone and your conversations" last onPress={() => router.push('/talk/settings')} /></Card>
         <View style={{ marginTop: space.m, gap: space.s }}>
-          <Text kind="strong">How should {profile.coach_name} answer?</Text>
-          {signedIn ? <Choice options={[{ value: 'rules', label: 'Fixed rules', detail: 'From your own records. Works offline, and nothing is sent anywhere.' }, { value: 'ai', label: 'With AI', detail: 'Freer answers, up to 40 questions a day. Your records are sent to Claude.' }]} selected={[ai ? 'ai' : 'rules']} onToggle={(v) => void turnAi(v === 'ai')} />
-            : <Text tone="soft">Fixed rules, from your own records. AI answers need an account.</Text>}
-          {asking === 'busy' ? <Text kind="small" tone="soft" accessibilityLiveRegion="polite">Checking the server…</Text> : asking === 'missing' ? <Text kind="small" tone="error" accessibilityLiveRegion="polite">AI answers couldn’t be reached. The server may not be set up for them yet, or you’re offline.</Text> : null}
+          <AiChoice name={profile.coach_name} />
         </View>
       </Section>
 
