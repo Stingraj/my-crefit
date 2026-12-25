@@ -4,13 +4,13 @@
  * Start the app first (`npm run web`), then: node e2e/combos.js [folder for screenshots]
  * PART=combos, PART=records, PART=coach or PART=looks runs only one.
  */
-const { URL, WAIT, ok, run, phone, onboard } = require('./phone');
+const { URL, ok, run, phone, onboard } = require('./phone');
 
 const visible = (locator) => locator.filter({ visible: true }).last();
 const button = (p, name) => visible(p.page.getByRole('button', { name }));
 const count = (p, name) => p.page.getByRole('button', { name }).filter({ visible: true }).count();
 /** The list is read again after a change, so an entry may take a moment to leave. */
-const gone = async (p, name) => { for (const until = Date.now() + WAIT; Date.now() < until;) { if (!await count(p, name)) return true; await p.page.waitForTimeout(150); } return false; };
+const gone = async (p, name) => { for (let i = 0; i < 20; i++) { if (!await count(p, name)) return true; await p.page.waitForTimeout(150); } return false; };
 const value = (p, label) => visible(p.page.getByLabel(label, { exact: true })).inputValue();
 
 async function offlinePhone(browser, options) {

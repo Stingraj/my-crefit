@@ -130,6 +130,7 @@ Nothing here has run on a real phone. A browser with a pretend microphone tested
 | Interrupting on Android | Android doesn't take his voice out of the microphone the way iPhone does. The app compares the words instead. If he keeps interrupting himself, turn off "Interrupt him by talking" |
 | Android 12 and older | The recogniser can't keep listening. The app starts it again after each sentence, and some phones beep each time |
 | Bluetooth earphones | Switching between speaking and listening can take a moment |
+| Android | Version 0.13.0 compiles into an installable app with the microphone permission, the recogniser and the five samples in it. Nobody has opened it yet |
 | iPhone | Has never been compiled |
 
 ## Not built yet

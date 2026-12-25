@@ -145,4 +145,4 @@ function fakeGps() {
   });
 }
 
-module.exports = { URL, OUT, WAIT, ok, run, phone, onboard, fakeGps, measure };
+module.exports = { URL, OUT, ok, run, phone, onboard, fakeGps, measure };
